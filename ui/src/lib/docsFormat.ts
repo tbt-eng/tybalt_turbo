@@ -151,6 +151,7 @@ export const docPageOrder = [
   "project-requests",
   "division-proposals",
   "rate-sheets",
+  "client-invoices",
   "clients",
   "absorb-proposals",
   "computers",
