@@ -2,6 +2,57 @@
 
 This page is for people who already know Turbo and want a high-level view of recent changes. For details, or to learn how to use Turbo, see the [other Help pages](/docs/start-here).
 
+## November 22 to 28, 2026 (to 4ef4103e)
+
+### Forms
+
+- Forms mark each required field with a red \*. A project request marks the fields that you need before you submit. (v0.3.236)
+
+### Time
+
+- On **Sheets**, select the download button beside **Help** to download all your time entries as a CSV file. (v0.3.233)
+
+### Purchase orders
+
+- The owner of a PO can now close or cancel it. Turbo asks you to confirm first, because you can't undo it. (v0.3.230)
+- PO lists label POs **Stale**, **Expiring** or **Expired**. Only payables staff see the **Stale** and **Expiring (Recurring)** lists. (v0.3.231)
+- PO details show every expense of the PO, not only the first 20. (v0.3.240)
+
+### Project requests
+
+- The request page is now read only. Select **Edit request** to change it. **Save and keep editing** saves and stays on the form. (v0.3.245)
+- The request page says who acts next. It links to the client, the contacts and the rate sheet. (v0.3.246)
+- You can submit a request before procurement awards its proposal. Procurement selects **Award proposal** on the request before it creates the job. (v0.3.246, v0.3.254)
+- The invoicing profile is optional on requests and projects. Procurement can set it on a request in the **Job Create Queue**. (v0.3.248)
+- A new request copies the division hours of its proposal or parent job. (v0.3.247)
+- Procurement can add a client, contact or job owner with the green plus button beside the field. (v0.3.227)
+- Select **Remove PDF** to remove a wrong PDF from your request. (v0.3.244)
+- **Approved** on **Project Requests** shows approvers the jobs and value changes that they approved in the last 30 days. (v0.3.237)
+- Printed Project Authorizations now list the payment methods that the client can use. (v0.3.253)
+- The PDF button beside **Project value** opens the PDF in a new tab. The value history opens the PDF of each earlier value. (v0.3.247)
+
+### Jobs
+
+- **Job Reports** in the menu holds the job reports, such as **Stale Jobs** and **No Invoicing Profile**. (v0.3.249)
+- The job search finds a client's alias. (v0.3.250)
+
+### Clients
+
+- On a client's page, select the count of jobs and requests beside a contact or invoicing profile to list them. (v0.3.238)
+- Procurement can delete an unused invoicing profile, or replace one with another of the client's profiles. (v0.3.239, v0.3.244)
+- If another contact has the same email, Turbo names the client of that contact. (v0.3.252)
+- Clients no longer show a business development lead. (v0.3.226)
+
+### Absorb
+
+- Anyone can propose an absorb of duplicate clients, contacts or vendors. Staff with absorb access review it in **Absorb Proposals**. (v0.3.232, v0.3.234)
+- Staff with absorb access can find probable duplicate clients and vendors. Select the absorb icon beside the search bar on **Clients** or **Vendors**. (v0.3.241, v0.3.242)
+- **History** on **Absorb Actions** shows each committed absorb for 90 days, with who absorbed it. (v0.3.241)
+
+### Accounts
+
+- When someone deactivates an account, Turbo signs that person out at once. (v0.3.255)
+
 ## November 15 to 21, 2026 (to f482f482)
 
 ### Project requests
@@ -132,9 +183,3 @@ This page is for people who already know Turbo and want a high-level view of rec
 ## September 6 to 12, 2026 (to 8d0cb207)
 
 - The **Commit Queue** no longer shows rejected expenses. (v0.3.105)
-
-## August 30 to September 5, 2026 (to c8d6f49f)
-
-- The PO page now shows the approval stage, kind, branch and approvers. (v0.3.100)
-- Staff with KPI access can compare hours across branches in **Staff Branch Hours**. (v0.3.101)
-- On a PO that needs two approvals, the first approver's limit can be below the total. (v0.3.103)
