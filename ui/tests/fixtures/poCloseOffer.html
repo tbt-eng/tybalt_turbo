@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Close PO after commit checks</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module">
+      import { mount } from "svelte";
+      import QueuePage from "../../src/routes/reports/expense/queue/+page.svelte";
+      import DetailsPage from "../../src/routes/expenses/[eid]/details/+page.svelte";
+      import { globalStore } from "$lib/stores/global";
+      import { pb } from "$lib/pocketbase";
+      import "/src/app.css";
+      // ?page=queue (default) mounts the commit queue with one row for each
+      // expense; ?page=details&expense=<id> mounts that expense's details.
+      // ?claims sets the viewer's claims (default commit,payables_admin) and
+      // ?showall turns on Show all UI. The viewer is "committer". The test
+      // answers every request.
+      const query = new URLSearchParams(location.search);
+      const claims = (query.get("claims") ?? "commit,payables_admin").split(",").filter(Boolean);
+      globalStore.set({ claims, showAllUi: query.has("showall") });
+      pb.authStore.save(
+        `${btoa(JSON.stringify({ alg: "none" }))}.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }))}.fixture`,
+        { id: "committer", collectionName: "users" },
+      );
+      const ids = (query.get("rows") ?? "").split(",").filter(Boolean);
+      const row = (id) => ({
+        id,
+        given_name: "Avery",
+        surname: id,
+        submitted: true,
+        approved: "2026-11-20 12:00:00.000Z",
+        rejected: "",
+        approver_name: "Casey Carter",
+        committer_name: "",
+        rejector_name: "",
+        settler_name: "",
+        date: "2026-11-18",
+        description: `Expense ${id}`,
+        attachment: "",
+        allowance_str: "",
+        job_number: "",
+        job_description: "",
+        client_name: "",
+        total: 100,
+        settled_total: 0,
+        currency: "",
+        currency_code: "CAD",
+        currency_symbol: "$",
+        currency_icon: "",
+        currency_rate: 1,
+        currency_rate_date: "",
+        po_number: id === "exp_nopo" ? "" : `PO-${id}`,
+      });
+      const target = document.getElementById("app");
+      if (query.get("page") === "details") {
+        const id = query.get("expense");
+        mount(DetailsPage, {
+          target,
+          props: {
+            data: {
+              leftToReview: 0,
+              expense: {
+                ...row(id),
+                uid: "staff1",
+                creator: "staff1",
+                uid_name: "Avery Able",
+                approver: "approver1",
+                committed: "",
+                payment_type: "OnAccount",
+                vendor: "vendor1",
+                vendor_name: "Acme Supply",
+                vendor_alias: "",
+                purchase_order: id === "exp_nopo" ? "" : `po_${id.slice(4)}`,
+                purchase_order_number: `PO-${id}`,
+                uncommit_request: null,
+              },
+            },
+          },
+        });
+      } else {
+        mount(QueuePage, { target, props: { data: { items: ids.map(row) } } });
+      }
+    </script>
+  </body>
+</html>

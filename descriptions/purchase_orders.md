@@ -657,6 +657,16 @@ Automatic close sets `status = Closed`, `closed` to the commit timestamp of the 
 
 A `payables_admin` holder can convert a One-Time PO to Cumulative while it is `Active`, or after an automatic close. Converting an automatically closed PO reopens it and leaves its committed expense alone. It is refused when committed expenses already use the full PO total, and for imported POs, whose real cause of closure is unknown. Conversion of an `Active` or closed PO is also refused, with code `po_expenses_over_total`, when the expenses of the PO, committed or not, total more than the PO total. Those expenses were saved under the One-Time allowance, and nothing checks them again after the conversion.
 
+### Offer to close after a commit (issue #166)
+
+After a successful commit, the expense details page and the commit queue offer to close the expense's PO in one dialog (`ui/src/lib/components/POCloseOfferPopover.svelte`; the lookup is `ui/src/lib/poCloseOffer.ts`). The commit and the close stay separate requests.
+
+- The offer shows only for a `Cumulative` or `Recurring` PO that is still `Active` after the commit (commit can close it automatically), to a viewer who may close it: its owner or a `payables_admin` holder, the same rule as the close route (`poMayBeClosedBy`). Show all UI does not widen this, because the offer interrupts the commit flow and the server would refuse.
+- The lookup reads `GET /api/purchase_orders/visible/:id` and then `GET /api/purchase_orders/close_blockers/:id`. The commit queue row has no PO id, so the queue first reads the expense details, and only for a row with a PO number. A failed lookup, or one slower than 3 seconds, shows no offer, and the page goes on as before. The queue does not wait for the lookup to refresh its rows, and only the latest commit may open the dialog.
+- `close_blockers` returns the message the close route would refuse with for pending expenses (`pendingPurchaseOrderExpensesMessage`), or an empty message. Only the owner and `payables_admin` holders may read it, so it shows nothing the close route would not. The UI reads it to decide whether to offer, because expense lists hide expenses that await approval from commit and `payables_admin` holders.
+- While that message is not empty there is no offer, so the dialog never appears when the close would be refused. Committing several expenses of one PO from the queue offers once, after the last. A refusal from the close route shows in the dialog. Keep open is the first button, so Enter and Escape keep the PO open. Either way the details page then goes to the commit queue, and the queue stays as refreshed.
+- Usage comes from `ui/src/lib/poUsage.ts`, which the PO details page also uses: committed expenses against the expected number for Recurring, and the committed amount against the total for Cumulative (`total - print_max_amount`).
+
 ## API Endpoints (Non-approver-list)
 
 Implemented in `app/routes/purchase_orders.go` and `app/routes/close_purchase_order.go`, and registered in `app/routes/routes.go`.
@@ -671,6 +681,7 @@ Implemented in `app/routes/purchase_orders.go` and `app/routes/close_purchase_or
 - `GET /api/purchase_orders/pending/:id`
 - `GET /api/purchase_orders/visible`
 - `GET /api/purchase_orders/visible/:id`
+- `GET /api/purchase_orders/close_blockers/:id` (see Closure: offer to close after a commit)
 - `GET /api/purchase_orders/groups`, `GET /api/purchase_orders/groups/:id`, `POST /api/purchase_orders/groups/preview`, `POST /api/purchase_orders/groups` (see Purchase Order Groups)
 
 ## Scope of Services

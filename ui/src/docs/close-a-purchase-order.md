@@ -17,3 +17,5 @@ Turbo closes a One-Time PO when a committer commits its expense. See [PO types](
 4. Select the same button in the warning to confirm.
 
 After this, no expense can use the PO.
+
+Turbo can also offer this after a commit. See [Commit expenses](/docs/commit-expenses#close-the-po-after-a-commit).

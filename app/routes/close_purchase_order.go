@@ -30,24 +30,9 @@ func createClosePurchaseOrderHandler(app core.App) func(e *core.RequestEvent) er
 				}
 			}
 
-			// The owner of the purchase order and payables_admin holders may
-			// close it. The rules below are the same for both.
-			if po.GetString("uid") != authRecord.Id {
-				hasPayablesAdminClaim, err := utilities.HasClaim(txApp, authRecord, "payables_admin")
-				if err != nil {
-					httpResponseStatusCode = http.StatusInternalServerError
-					return &CodeError{
-						Code:    "error_checking_claim",
-						Message: fmt.Sprintf("error checking payables_admin claim: %v", err),
-					}
-				}
-				if !hasPayablesAdminClaim {
-					httpResponseStatusCode = http.StatusForbidden
-					return &CodeError{
-						Code:    "unauthorized_closure",
-						Message: "you are not authorized to close purchase orders",
-					}
-				}
+			if status, codeError := checkMayClosePurchaseOrder(txApp, authRecord, po); codeError != nil {
+				httpResponseStatusCode = status
+				return codeError
 			}
 
 			// Check if purchase order is allowed to be closed manually per spec:
@@ -140,6 +125,60 @@ func createClosePurchaseOrderHandler(app core.App) func(e *core.RequestEvent) er
 			return e.JSON(http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		}
 		return e.JSON(http.StatusOK, closedPO)
+	}
+}
+
+// checkMayClosePurchaseOrder returns an error and its HTTP status when the
+// caller may not close the purchase order. The owner of the purchase order and
+// payables_admin holders may close it. The rules after this are the same for
+// both.
+func checkMayClosePurchaseOrder(app core.App, authRecord *core.Record, po *core.Record) (int, *CodeError) {
+	if po.GetString("uid") == authRecord.Id {
+		return 0, nil
+	}
+	hasPayablesAdminClaim, err := utilities.HasClaim(app, authRecord, "payables_admin")
+	if err != nil {
+		return http.StatusInternalServerError, &CodeError{
+			Code:    "error_checking_claim",
+			Message: fmt.Sprintf("error checking payables_admin claim: %v", err),
+		}
+	}
+	if !hasPayablesAdminClaim {
+		return http.StatusForbidden, &CodeError{
+			Code:    "unauthorized_closure",
+			Message: "you are not authorized to close purchase orders",
+		}
+	}
+	return 0, nil
+}
+
+// createGetPurchaseOrderCloseBlockersHandler returns the message that the close
+// route would refuse with because of pending expenses, or an empty message.
+// After a commit the UI reads it, and offers to close the purchase order only
+// when the message is empty. Only
+// those who may close it can read it, so it shows them nothing that the close
+// route would not. Expense lists can't give this: they hide expenses that
+// await approval from commit and payables_admin holders.
+func createGetPurchaseOrderCloseBlockersHandler(app core.App) func(e *core.RequestEvent) error {
+	return func(e *core.RequestEvent) error {
+		po, err := app.FindRecordById("purchase_orders", e.Request.PathValue("id"))
+		if err != nil {
+			return e.JSON(http.StatusNotFound, map[string]string{
+				"code":    "po_not_found",
+				"message": "purchase order not found",
+			})
+		}
+		if status, codeError := checkMayClosePurchaseOrder(app, e.Auth, po); codeError != nil {
+			return e.JSON(status, map[string]string{"code": codeError.Code, "message": codeError.Message})
+		}
+		message, err := pendingPurchaseOrderExpensesMessage(app, po.Id)
+		if err != nil {
+			return e.JSON(http.StatusInternalServerError, map[string]string{
+				"code":    "error_fetching_expenses",
+				"message": fmt.Sprintf("error fetching pending expenses: %v", err),
+			})
+		}
+		return e.JSON(http.StatusOK, map[string]string{"message": message})
 	}
 }
 

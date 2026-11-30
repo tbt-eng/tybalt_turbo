@@ -243,6 +243,7 @@ func AddRoutes(app core.App) {
 		poGroup.GET("/visible", createGetVisiblePurchaseOrdersHandler(app))
 		poGroup.GET("/visible/{id}", createGetVisiblePurchaseOrderHandler(app))
 		poGroup.GET("/visible/{id}/expenses", createGetPurchaseOrderExpensesHandler(app))
+		poGroup.GET("/close_blockers/{id}", createGetPurchaseOrderCloseBlockersHandler(app))
 		poGroup.GET("/search", createGetSearchablePurchaseOrdersHandler(app))
 		poGroup.GET("/approvers", createGetApproversHandler(app, false))
 		poGroup.GET("/approval_limits", createGetPOApprovalLimitsHandler(app))

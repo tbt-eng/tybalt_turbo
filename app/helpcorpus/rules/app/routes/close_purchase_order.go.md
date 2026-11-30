@@ -1,108 +1,132 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/close_purchase_order.go","sha256":"fc41753dc89038172e92f52e2d6a2bbfdc750a04a2a9086efd89ed060443e5ac","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/close_purchase_order.go","sha256":"62880853f5d6ef4c8cb0c2d72d610be2bb412a1e3a3a04dfb12bed590826a3b0","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/close_purchase_order.go
 
-## Closing a purchase order that does not exist is refused
+## Close is all or nothing
 
-Lines 22-31
+Lines 22-106
 
-Asked as: close a PO that doesn't exist; purchase order not found; po_not_found error; error fetching purchase order
+Asked as: close fails halfway; partial close changes; purchase order changed despite error; rollback on failed close
 
-If the purchase order id is not found, Turbo refuses to close it. The error code is po_not_found and the message starts 'error fetching purchase order:'.
+Turbo runs the close checks and the save in one transaction. When any check fails or the save fails, the purchase order does not change.
 
-## Who may close a purchase order
+## Closing a missing purchase order is refused
 
-Lines 33-51
+Lines 23-31
 
-Asked as: who can close a PO; can't close someone else's purchase order; not authorized to close PO; payables admin close permission
+Asked as: purchase order not found; cannot find PO to close; po_not_found error; missing purchase order close
 
-The person who owns the purchase order (its uid) may close it. A holder of the payables admin claim (payables_admin) may also close it. Anyone else gets "you are not authorized to close purchase orders".
+When Turbo cannot find the purchase order that a person asks to close, it refuses. The message begins "error fetching purchase order:" and the code is po_not_found.
 
-## Order of checks when closing a purchase order
+## Permission check runs before the other close checks
 
-Lines 35-104
+Lines 33-36
 
-Asked as: wrong error when closing PO; why does closing show a different message; order of checks closing PO; which error first closing purchase order
+Asked as: why permission error before checks; authorization checked first; close order of checks; who can close check order
 
-Turbo checks in this order: who may close, One-Time type, at least one committed expense, Active status, then pending expenses. It stops at the first check that fails. A non-Active PO with no committed expense gets the 'only cumulative or recurring purchase orders with at least one associated expense may be closed manually' message, not 'only active purchase orders can be closed'.
+When a person closes a purchase order, Turbo checks first whether that person may close it (owner or payables admin). Only then does it check the PO type, the committed expenses, the status and the pending expenses.
 
 ## One-Time purchase orders cannot be closed manually
 
-Lines 53-61
+Lines 38-46
 
-Asked as: cannot close one-time PO; close a one-time order; one-time purchase order won't close; cancel one-time PO instead
+Asked as: cannot close one-time PO; close one-time order; one-time order won't close; manually close one time
 
-Turbo refuses to close a One-Time purchase order and says "One-Time purchase orders may be cancelled but not manually closed". The same refusal applies to the owner and to payables admins.
+Turbo refuses to close a One-Time purchase order by hand. It says "One-Time purchase orders may be cancelled but not manually closed".
 
-## Closing needs at least one committed expense
+## Closing needs a committed expense
 
-Lines 63-80
+Lines 48-65
 
-Asked as: no committed expense to close PO; close PO with no expenses; purchase order has no committed expenses; cancel the purchase order instead
+Asked as: close PO with no expenses; no expense to close PO; why can't I close empty PO; close needs an expense
 
-A purchase order can be closed only if at least one of its expenses is committed. Otherwise Turbo says "only cumulative or recurring purchase orders with at least one associated expense may be closed manually. Cancel the purchase order instead."
+Closing a purchase order by hand requires at least one committed expense on it. Without one, Turbo says "only cumulative or recurring purchase orders with at least one associated expense may be closed manually. Cancel the purchase order instead."
 
 ## Only Active purchase orders can be closed
 
-Lines 82-89
+Lines 67-74
 
-Asked as: close PO not active; closing a draft or pending PO; only active purchase orders closable; can't close PO status
+Asked as: cannot close draft PO; close PO not active; closing cancelled purchase order; status stops PO closing
 
-Turbo refuses to close a purchase order whose status is not Active and says "only active purchase orders can be closed". This check runs after the type check and the committed-expense check.
+Turbo refuses to close a purchase order whose status is not Active. It says "only active purchase orders can be closed". This check runs after the One-Time and committed-expense checks.
 
 ## Pending expenses block manual closure
 
-Lines 91-104
+Lines 76-89
 
-Asked as: PO won't close pending expenses; expense stopping me closing PO; waiting for approval blocks closing; close button greyed out expense
+Asked as: expenses stop PO closing; pending expense blocks close; why close button refused; waiting expenses prevent closing
 
-Turbo refuses to close a purchase order while any of its expenses is submitted but neither committed nor rejected. Drafts, recalled expenses and rejected expenses do not block closure. Approved expenses that wait for commitment block it too.
+Turbo refuses to close a purchase order while it has pending expenses. It gives a message that names the blockers. The refusal happens inside the closing transaction.
 
-## Closing a purchase order records closer, time and Closed status
+## Closing sets closed time, closer and status
 
-Lines 106-120
+Lines 91-94
 
-Asked as: what happens when PO is closed; record who closed purchase order; PO closed date and closer saved; status changed to closed
+Asked as: who closed the PO; closed date on purchase order; record closer of PO; status changes to closed
 
-When all checks pass, Turbo sets the purchase order's status to Closed (status). It also stores the current time (closed) and the person who closed it (closer). The change is saved in one transaction.
+A successful close sets the purchase order's closed time to now. It records the person who closed it (closer) and sets the status to Closed.
 
-## Successful closure returns the updated purchase order
+## Closed purchase order is returned after closing
 
-Lines 137-142
+Lines 122-127
 
-Asked as: closed PO shows wrong details; view purchase order after closing; confirm PO closed; returned closed purchase order record
+Asked as: what comes back after close; updated PO after closing; closed PO response data; PO details after close
 
-When a manual close succeeds, Turbo reads the purchase order again and returns the saved record. The record shows status Closed, the closed time and the closer.
+After a successful close, Turbo returns the purchase order as it is now saved in the database, with status Closed.
 
-## Pending expense message names approvers and approved expenses awaiting commitment
+## Who may close a purchase order
 
-Lines 150-196
+Lines 135-153
 
-Asked as: why can't I close PO awaiting approval; expenses awaiting approval message; approved expense waiting commitment; which approver is holding PO
+Asked as: who is allowed to close PO; payables admin close rights; which staff can close; PO closing permissions
 
-Closing counts expenses on the PO that are submitted, not committed and not rejected. Unapproved ones give 'This PO has one or more expenses awaiting approval by <approver names>.' Approved ones give 'This PO has one or more approved expenses awaiting commitment.' When both exist, both sentences appear in that order, joined by a space.
+The owner of the purchase order (its uid) may close it. A holder of the payables admin claim (payables_admin) may also close it. Anyone else gets "you are not authorized to close purchase orders".
 
-## Pending-expense approver names are sorted and listed once
+## Owner closes own purchase order without payables claim
 
-Lines 156-169
+Lines 136-138
 
-Asked as: list of approvers blocking PO; duplicate approver names closing; who must approve before closing; approver names order message
+Asked as: close my own PO; owner closing own order; I created this PO can I close; own purchase order close without claim
 
-The message lists each approver once per approval state. Names are sorted by approver name, then by approver id.
+The person whose purchase order it is (uid) may close it without any claim. Turbo checks the payables admin claim (payables_admin) only for other people. The owner then goes through the same later close rules.
 
-## Draft, recalled and rejected expenses do not block closing
+## Close permission refused for other staff
 
-Lines 158-169
+Lines 139-151
 
-Asked as: draft expense blocks closing; rejected expense stops PO closing; recalled expense closing PO; approved expense stops close
+Asked as: cannot close someone else's PO; not authorized to close; colleague's PO close denied; close PO as other staff
 
-Only expenses that are submitted, not committed and not rejected block manual closure. Drafts, recalled expenses and rejected expenses do not block it. Approved expenses that are not yet committed do block it.
+A person who does not own the purchase order and lacks the payables admin claim (payables_admin) cannot close it. Turbo says "you are not authorized to close purchase orders".
 
-## Approver with no name still blocks closing
+## Close blockers check for the UI
 
-Lines 174-188
+Lines 155-183
 
-Asked as: approver name missing closing PO; blank approver name blocks close; unknown approver blocking PO; approver profile has no name
+Asked as: why close button missing; show blockers for PO; close button greyed out; check if PO can close
 
-If an approver's profile name is missing or blank, the expense still blocks closure. The message lists 'an approver whose name is unavailable' in place of the name, after the named approvers.
+A separate route returns the pending-expense message for a purchase order, or an empty message when nothing blocks. Only people who may close the purchase order can read it. Others get the same "you are not authorized to close purchase orders" refusal. Turbo's UI offers closing after a commit only when the message is empty.
+
+## What counts as a pending expense
+
+Lines 185-208
+
+Asked as: which expenses hold up PO; draft expense blocks close; recalled expense still blocking; approved expense stops closing
+
+An expense blocks closure when it is submitted, not committed and not rejected. Approved expenses that are not yet committed also block. Drafts and recalled expenses do not block.
+
+## Approver with no name still blocks
+
+Lines 195-227
+
+Asked as: approver name missing; blank approver blocks close; approver profile missing; unknown approver PO close
+
+If an approver's name is blank or the profile is missing, the message lists "an approver whose name is unavailable". The expense still blocks closure.
+
+## Pending expense message wording
+
+Lines 213-235
+
+Asked as: awaiting approval message; approved not committed message; why expenses awaiting approval; what does blocking message mean
+
+Expenses awaiting approval give "This PO has one or more expenses awaiting approval by" followed by the approver names, separated by commas. Approved expenses not yet committed give "This PO has one or more approved expenses awaiting commitment." When both apply, both sentences appear, approval first.

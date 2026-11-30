@@ -30,6 +30,8 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { expensesEditingEnabled } from "$lib/stores/appConfig";
+  import POCloseOfferPopover from "$lib/components/POCloseOfferPopover.svelte";
+  import { loadPOCloseOffer, type POCloseOffer } from "$lib/poCloseOffer";
 
   export let data: PageData;
   const viewerId = pb.authStore.record?.id ?? "";
@@ -47,6 +49,8 @@
   let uncommitSubmitting = false;
   let uncommitError: string | null = null;
   let showUncommitRequest = false;
+  let closeOffer: POCloseOffer | null = null;
+  let showCloseOffer = false;
 
   $: uncommitRequest = expense.uncommit_request;
   $: holdsCommitClaim = $globalStore.claims.includes("commit");
@@ -120,9 +124,28 @@
     try {
       await pb.send(`/api/expenses/${expense.id}/commit`, { method: "POST" });
       await globalStore.refreshAttentionCounts();
-      await goto(resolve("/reports/expense/queue"));
     } catch (error: any) {
       globalStore.addError(error?.response?.error || "Commit failed");
+      return;
+    }
+    // Offer to close a Cumulative or Recurring PO that is still Active. No
+    // offer, or a failed lookup, goes straight to the queue as before.
+    closeOffer = await loadPOCloseOffer(expense.purchase_order, {
+      claims: $globalStore.claims,
+      userId: viewerId,
+    });
+    if (closeOffer) {
+      showCloseOffer = true;
+    } else {
+      await goToCommitQueue();
+    }
+  }
+
+  async function goToCommitQueue() {
+    try {
+      await goto(resolve("/reports/expense/queue"));
+    } catch (error) {
+      globalStore.addError(getApiErrorMessage(error, "Failed to open the commit queue"));
     }
   }
 
@@ -705,6 +728,7 @@
     onSubmit={uncommitExpense}
     onCancel={closeUncommitConfirm}
   />
+  <POCloseOfferPopover bind:show={showCloseOffer} offer={closeOffer} ondone={goToCommitQueue} />
   <StoredFileHashRepairPopover
     show={showHashRepairPopover}
     recordId={expense.id}

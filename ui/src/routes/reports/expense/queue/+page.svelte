@@ -8,6 +8,8 @@
   import DsActionButton from "$lib/components/DSActionButton.svelte";
   import DsLabel from "$lib/components/DsLabel.svelte";
   import RejectModal from "$lib/components/RejectModal.svelte";
+  import POCloseOfferPopover from "$lib/components/POCloseOfferPopover.svelte";
+  import { loadPOCloseOfferForExpense, type POCloseOffer } from "$lib/poCloseOffer";
   import {
     formatCurrencyAmount,
     formatJobLabel,
@@ -33,11 +35,32 @@
     })) as ExpenseCommitQueueRow[];
   }
 
-  async function commit(id: string) {
+  // After a commit, offer to close the expense's PO when it is a Cumulative
+  // or Recurring PO that is still Active and the viewer may close it. Only an
+  // expense with a PO is looked up. The lookup runs while the rows refresh;
+  // a failed or slow one shows nothing. Only the latest commit may offer.
+  let closeOffer = $state<POCloseOffer | null>(null);
+  let showCloseOffer = $state(false);
+  let latestCommit = 0;
+
+  async function commit(row: ExpenseCommitQueueRow) {
+    const thisCommit = ++latestCommit;
     try {
-      await pb.send(`/api/expenses/${id}/commit`, { method: "POST" });
+      await pb.send(`/api/expenses/${row.id}/commit`, { method: "POST" });
       await globalStore.refreshAttentionCounts();
+      const offerLookup =
+        row.po_number === ""
+          ? Promise.resolve(null)
+          : loadPOCloseOfferForExpense(row.id, {
+              claims: $globalStore.claims,
+              userId: pb.authStore.record?.id ?? "",
+            });
       await refreshRows();
+      const offer = await offerLookup;
+      if (offer && thisCommit === latestCommit && !showCloseOffer) {
+        closeOffer = offer;
+        showCloseOffer = true;
+      }
     } catch (error: unknown) {
       const responseError = error as { response?: { error?: string } };
       globalStore.addError(responseError?.response?.error || "Commit failed");
@@ -64,6 +87,7 @@
 
 <!-- No pay period selector; show all pending items -->
 <RejectModal collectionName="expenses" bind:this={rejectModal} on:refresh={() => refreshRows()} />
+<POCloseOfferPopover bind:show={showCloseOffer} offer={closeOffer} />
 
 <DsList items={rows} search={true} inListHeader="Expense Commit Queue">
   {#snippet searchBarExtra()}
@@ -125,7 +149,7 @@
   {/snippet}
   {#snippet actions(r: ExpenseCommitQueueRow)}
     {#if hasCommitAccess && r.rejected === ""}
-      <DsActionButton action={() => commit(r.id)}>Commit</DsActionButton>
+      <DsActionButton action={() => commit(r)}>Commit</DsActionButton>
     {/if}
     {#if canReject(r)}
       <DsActionButton action={() => openReject(r.id)}>Reject</DsActionButton>

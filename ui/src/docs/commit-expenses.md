@@ -39,6 +39,13 @@ Committers see **Commit Queue**. It lists each approved expense that is ready.
 
 Turbo commits the expense at once. A commit is final.
 
+## Close the PO after a commit
+
+After a commit, Turbo can offer to close the expense's PO. It must be an Active Recurring or Cumulative PO that you can close, with no other expense waiting for approval or commitment.
+
+- Select **Close PO** if no more expenses will use it.
+- Select **Keep open** to leave it Active.
+
 ## If Turbo refuses a commit
 
 - The PO of the expense is no longer Active.

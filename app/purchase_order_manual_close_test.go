@@ -203,3 +203,59 @@ func TestPurchaseOrderManualCloseAfterPendingExpenseProcessed(t *testing.T) {
 		})
 	}
 }
+
+// The UI reads the close blockers before it offers to close a PO. The route
+// gives the message the close route would refuse with, only to those who may
+// close the PO, and changes nothing. It uses the closepending fixtures.
+func TestPurchaseOrderCloseBlockers(t *testing.T) {
+	app := testutils.SetupTestApp(t)
+	t.Cleanup(app.Cleanup)
+	for _, tc := range []struct {
+		name, email, poID string
+		wantStatus        int
+		wantCode, message string
+	}{
+		{name: "payables staff read approval names", email: "book@keeper.com", poID: "closepending001",
+			wantStatus: http.StatusOK, message: "This PO has one or more expenses awaiting approval by Fatty Maclean, Horace Silver."},
+		{name: "payables staff read the commitment block", email: "book@keeper.com", poID: "closepending003",
+			wantStatus: http.StatusOK, message: "This PO has one or more expenses awaiting approval by Horace Silver. This PO has one or more approved expenses awaiting commitment."},
+		{name: "no pending expenses gives an empty message", email: "book@keeper.com", poID: "closepending006",
+			wantStatus: http.StatusOK},
+		{name: "the owner may read it", email: "author@soup.com", poID: "closepending002",
+			wantStatus: http.StatusOK, message: "This PO has one or more approved expenses awaiting commitment."},
+		{name: "others may not", email: "time@test.com", poID: "closepending001",
+			wantStatus: http.StatusForbidden, wantCode: "unauthorized_closure"},
+		{name: "an unknown PO is not found", email: "book@keeper.com", poID: "closepending999",
+			wantStatus: http.StatusNotFound, wantCode: "po_not_found"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			token, err := testutils.GenerateRecordToken("users", tc.email)
+			if err != nil {
+				t.Fatal(err)
+			}
+			response := performTestAPIRequest(t, app, http.MethodGet,
+				"/api/purchase_orders/close_blockers/"+tc.poID, nil,
+				map[string]string{"Authorization": token})
+			if response.Code != tc.wantStatus {
+				t.Fatalf("status=%d, want %d; body=%s", response.Code, tc.wantStatus, response.Body.String())
+			}
+			var body struct {
+				Code    string `json:"code"`
+				Message string `json:"message"`
+			}
+			if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+				t.Fatal(err)
+			}
+			if body.Code != tc.wantCode || (tc.wantStatus == http.StatusOK && body.Message != tc.message) {
+				t.Fatalf("unexpected body %+v; want code=%q, message=%q", body, tc.wantCode, tc.message)
+			}
+		})
+	}
+	po, err := app.FindRecordById("purchase_orders", "closepending001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if po.GetString("status") != "Active" {
+		t.Fatalf("reading the close blockers changed the PO: %v", po.PublicExport())
+	}
+}

@@ -32,6 +32,7 @@
   import { goto, invalidateAll } from "$app/navigation";
   import { resolve } from "$app/paths";
   import POEndPopover from "$lib/components/POEndPopover.svelte";
+  import { poOccurrenceUsage } from "$lib/poUsage";
   let { data }: { data: PageData } = $props();
   const viewerId = pb.authStore.record?.id ?? "";
   let rejectModal: RejectModal;
@@ -97,9 +98,7 @@
       (data.po.status === "Active" || isReopenableOneTime),
   );
   // A Recurring PO closes on its count of committed expenses, not its amount.
-  const showRemainingOccurrences = $derived(
-    data.po.type === "Recurring" && data.po.recurring_expected_occurrences > 0,
-  );
+  const occurrenceUsage = $derived(poOccurrenceUsage(data.po));
   // Commit-time auto-close leaves closer blank and sets closed_by_system. Say
   // which limit closed the PO so the owner knows why it is no longer usable.
   const systemClosureReason = $derived.by(() => {
@@ -372,11 +371,11 @@
           <span class="font-semibold">Total:</span>
           {formatCurrencyAmount(data.po.total, data.po.currency_code)}
         </div>
-        {#if showRemainingOccurrences || data.po.status !== "Closed"}
+        {#if occurrenceUsage || data.po.status !== "Closed"}
           <div>
             <span class="font-semibold">Remaining:</span>
-            {#if showRemainingOccurrences}
-              {data.po.recurring_remaining_occurrences} of {data.po.recurring_expected_occurrences}
+            {#if occurrenceUsage}
+              {occurrenceUsage.remaining} of {occurrenceUsage.expected}
               expenses{#if data.po.status !== "Closed"},{/if}
             {/if}
             {#if data.po.status !== "Closed"}
