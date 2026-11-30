@@ -579,38 +579,35 @@ await runBrowserHarness(
       ["owner", "Owner job 1"],
     ]) {
       await page.goto(`${origin}/clients/${client.id}/jobs?view=${view}`);
-      await page.getByRole("region", { name: "Jobs", exact: true }).waitFor();
-      assert.match(
-        await page.getByRole("region", { name: "Jobs", exact: true }).innerText(),
-        new RegExp(expected),
-      );
       const jobList = page.getByRole("region", { name: "Jobs", exact: true });
+      await jobList.getByRole("searchbox", { name: "Filter jobs" }).waitFor();
+      assert.match(await jobList.innerText(), new RegExp(expected));
+      // All 25 jobs load, and the list pages them 20 at a time with no Rows menu.
       assert.equal(await jobList.locator(".headline_wrapper").count(), 20);
-      await jobList.getByRole("link", { name: "Next →", exact: true }).click();
-      await jobList
-        .getByRole("navigation", { name: "Job pages" })
-        .getByText("Page 2 / 2", { exact: true })
-        .waitFor();
+      assert.equal(await jobList.getByRole("combobox").count(), 0);
+      await jobList.getByRole("button", { name: "Next →", exact: true }).click();
+      await jobList.getByText("Page 2 / 2", { exact: true }).waitFor();
       assert.equal(await jobList.locator(".headline_wrapper").count(), 5);
-      await jobList.getByRole("link", { name: "← Prev", exact: true }).click();
-      await jobList
-        .getByRole("navigation", { name: "Job pages" })
-        .getByText("Page 1 / 2", { exact: true })
-        .waitFor();
-      const pageKey = { projects: "projectsPage", proposals: "proposalsPage", owner: "ownerPage" }[
-        view
-      ];
-      await page.goto(`${origin}/clients/${client.id}/jobs?view=${view}&${pageKey}=999`);
-      await jobList
-        .getByRole("navigation", { name: "Job pages" })
-        .getByText("Page 2 / 2", { exact: true })
-        .waitFor();
-      assert.equal(
-        await jobList.locator(".headline_wrapper").count(),
-        5,
-        "stale pages clamp to the last page",
-      );
+      await jobList.getByRole("button", { name: "← Prev", exact: true }).click();
+      await jobList.getByText("Page 1 / 2", { exact: true }).waitFor();
     }
+    // The filter matches the job number and description, and still pages at 20.
+    await page.goto(`${origin}/clients/${client.id}/jobs`);
+    const projectList = page.getByRole("region", { name: "Jobs", exact: true });
+    const jobFilter = projectList.getByRole("searchbox", { name: "Filter jobs" });
+    await jobFilter.waitFor();
+    for (const [term, rows] of [
+      ["26-001", 1],
+      ["26-01", 10],
+      ["project 2", 7],
+      ["26-0", 20],
+    ]) {
+      await jobFilter.fill(term);
+      assert.equal(await projectList.locator(".headline_wrapper").count(), rows, term);
+    }
+    await jobFilter.fill("no matching job");
+    await projectList.getByText("No jobs match this filter.", { exact: true }).waitFor();
+    assert.equal(await projectList.locator(".headline_wrapper").count(), 0);
     // Each tab is a direct route, including reload and browser history.
     await page.goto(`${origin}/clients/${client.id}/jobs?view=proposals`);
     await page

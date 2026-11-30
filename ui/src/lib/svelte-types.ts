@@ -89,11 +89,6 @@ export type ClientDetailsPageData = {
   notes: ClientNotesResponse[];
   noteJobs: JobsRecord[];
   tab: string;
-  page: number;
-  totalPages: number;
-  projectsPage: number;
-  proposalsPage: number;
-  ownerPage: number;
   counts: {
     projects: number;
     proposals: number;

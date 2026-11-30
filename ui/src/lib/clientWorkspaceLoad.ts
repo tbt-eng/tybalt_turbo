@@ -6,7 +6,6 @@ import type { ClientNote } from "$lib/types/notes";
 import { globalStore } from "$lib/stores/global";
 import {
   parseClientWorkspaceQuery,
-  positivePage,
   type WorkspaceClient,
   type WorkspaceRateSheet,
   type WorkspaceTimeDivision,
@@ -55,16 +54,13 @@ export async function loadClientWorkspace(
   const [divisions, sheets] = await Promise.all([timeDivisions, rateSheets]);
   const base = { client, tab, view, timeDivisions: divisions, rateSheets: sheets };
   // Load only what the open tab shows, so switching tabs stays quick.
-  if (tab === "jobs") return { ...base, ...(await loadJobLists(clientId, view, url)), ...noNotes };
+  if (tab === "jobs") return { ...base, ...(await loadJobLists(clientId, view)), ...noNotes };
   if (tab === "notes") return { ...base, ...noJobs, ...(await loadNotes(clientId)) };
   return { ...base, ...noJobs, ...noNotes };
 }
 
-const perPage = 20;
 const noJobs = {
   jobs: [] as JobsRecord[],
-  page: 1,
-  totalPages: 1,
   counts: { projects: 0, proposals: 0, owner: 0 },
 };
 const noNotes = { notes: [] as ClientNote[], noteJobs: [] as JobsRecord[] };
@@ -82,50 +78,36 @@ async function loadNotes(clientId: string) {
   return { notes, noteJobs };
 }
 
-async function loadJobLists(clientId: string, view: "projects" | "proposals" | "owner", url: URL) {
-  const pages = {
-    projects: positivePage(url.searchParams.get("projectsPage")),
-    proposals: positivePage(url.searchParams.get("proposalsPage")),
-    owner: positivePage(url.searchParams.get("ownerPage")),
-  };
+// The open view loads all its jobs, with only the fields its rows show, and the
+// page filters and pages them. The other views load one job each, only for the
+// count on their tab.
+async function loadJobLists(clientId: string, view: "projects" | "proposals" | "owner") {
   const filters = {
     proposals: pb.filter("client={:client} && number ~ 'P%'", { client: clientId }),
     projects: pb.filter("client={:client} && number !~ 'P%'", { client: clientId }),
     owner: pb.filter("job_owner={:client}", { client: clientId }),
   };
-  const [projects, proposals, owner] = await Promise.all(
-    (["projects", "proposals", "owner"] as const).map((key) =>
-      pb
-        .collection("jobs")
-        .getList<JobsRecord>(key === view ? pages[key] : 1, key === view ? perPage : 1, {
-          filter: filters[key],
-          sort: "-number",
-          requestKey: null,
-        }),
-    ),
-  );
-  const lists = { projects, proposals, owner };
-  let active = lists[view];
-  const totalPages = Math.max(1, Math.ceil(active.totalItems / perPage));
-  // A removed job or stale bookmark can leave the requested page beyond the last page.
-  if (pages[view] > totalPages) {
-    pages[view] = totalPages;
-    active = await pb.collection("jobs").getList<JobsRecord>(totalPages, perPage, {
+  const count = (key: keyof typeof filters) =>
+    key === view
+      ? Promise.resolve(0)
+      : pb
+          .collection("jobs")
+          .getList(1, 1, { filter: filters[key], fields: "id", requestKey: null })
+          .then((list) => list.totalItems);
+  const [jobs, projects, proposals, owner] = await Promise.all([
+    pb.collection("jobs").getFullList<JobsRecord>({
       filter: filters[view],
       sort: "-number",
+      fields: "id,number,description,created",
       requestKey: null,
-    });
-  }
-  return {
-    jobs: active.items,
-    page: pages[view],
-    totalPages,
-    counts: {
-      projects: projects.totalItems,
-      proposals: proposals.totalItems,
-      owner: owner.totalItems,
-    },
-  };
+    }),
+    count("projects"),
+    count("proposals"),
+    count("owner"),
+  ]);
+  const counts = { projects, proposals, owner };
+  counts[view] = jobs.length;
+  return { jobs, counts };
 }
 
 export type ClientWorkspaceData = Awaited<ReturnType<typeof loadClientWorkspace>>;

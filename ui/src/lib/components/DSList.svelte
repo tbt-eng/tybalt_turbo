@@ -12,6 +12,7 @@
     pagination = false,
     page = $bindable(1),
     perPage = $bindable(20),
+    pageSizes = [10, 20, 50],
     onStateChange,
     emptyMessage,
     highlightId,
@@ -40,6 +41,9 @@
     pagination?: boolean;
     page?: number;
     perPage?: number;
+    // The sizes the Rows menu offers. One size fixes the page size and hides
+    // the menu.
+    pageSizes?: number[];
     onStateChange?: (state: { searchTerm: string; page: number; perPage: number }) => void;
     // Shown when nothing matches, grouped or not. Paginated lists fall back to
     // a default; other lists show nothing unless given a message.
@@ -114,10 +118,11 @@
 
   // Pagination is opt-in and applies after filtering the complete flat list.
   const canPaginate = $derived(pagination && groupField === undefined && processorFn === undefined);
-  const pageSizes = [10, 20, 50];
-  const safePerPage = $derived(pageSizes.includes(perPage) ? perPage : 20);
+  const safePerPage = $derived(
+    pageSizes.includes(perPage) ? perPage : pageSizes.includes(20) ? 20 : pageSizes[0],
+  );
   // A list that fits on the smallest page needs no page controls.
-  const showPageControls = $derived(canPaginate && processedItems.length > pageSizes[0]);
+  const showPageControls = $derived(canPaginate && processedItems.length > Math.min(...pageSizes));
   const totalPages = $derived(
     canPaginate ? Math.max(1, Math.ceil(processedItems.length / safePerPage)) : 1,
   );
@@ -321,20 +326,22 @@
 </ul>
 {#if showPageControls}
   <div class="flex flex-wrap items-center justify-between gap-2 bg-neutral-100 p-2">
-    <label class="flex items-center gap-2">
-      Rows
-      <select
-        aria-label={`${searchPlaceholder} rows per page`}
-        class="rounded-sm border border-neutral-300 bg-white p-1"
-        value={safePerPage}
-        onchange={(event) => {
-          perPage = Number(event.currentTarget.value);
-          changeList();
-        }}
-      >
-        {#each pageSizes as size}<option value={size}>{size}</option>{/each}
-      </select>
-    </label>
+    {#if pageSizes.length > 1}
+      <label class="flex items-center gap-2">
+        Rows
+        <select
+          aria-label={`${searchPlaceholder} rows per page`}
+          class="rounded-sm border border-neutral-300 bg-white p-1"
+          value={safePerPage}
+          onchange={(event) => {
+            perPage = Number(event.currentTarget.value);
+            changeList();
+          }}
+        >
+          {#each pageSizes as size}<option value={size}>{size}</option>{/each}
+        </select>
+      </label>
+    {/if}
     <span>Page {activePage} / {totalPages}</span>
     <div class="flex gap-2">
       <button

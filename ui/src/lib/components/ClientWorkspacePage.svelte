@@ -239,11 +239,8 @@
   function profileName(profile: WorkspaceInvoicing) {
     return profile.name || `Send invoices to ${profileRecipient(profile)}`;
   }
-  function jobHref(view: string, requestedPage?: number) {
-    return href({
-      view: view === "projects" ? null : view,
-      ...(requestedPage ? { [`${view}Page`]: requestedPage } : {}),
-    });
+  function jobHref(view: string) {
+    return href({ view: view === "projects" ? null : view });
   }
   function closeClientEditor(saved = false) {
     return goto(href({ edit: null }), { invalidateAll: saved });
@@ -569,35 +566,27 @@
           ]}
         />
       </div>
-      <DsList items={jobs}>
-        {#snippet anchor(job)}<a
-            href={`/jobs/${job.id}/details`}
-            class="text-blue-600 hover:underline">{job.number}</a
-          >{/snippet}
-        {#snippet headline(job)}{job.description}{/snippet}
-        {#snippet byline(job)}<span class="opacity-60"
-            >{job.created ? shortDate(job.created) : ""}</span
-          >{/snippet}
-      </DsList>
-      {#if !data.jobs.length}<p class="p-2 italic">No jobs in this list.</p>{/if}
-      {#if data.totalPages > 1}
-        <nav
-          aria-label="Job pages"
-          class="flex items-center justify-between gap-2 bg-neutral-100 p-2"
+      <!-- A new view or client starts with no filter, on its first page. -->
+      {#key `${data.client.id}:${data.view}`}
+        <DsList
+          items={jobs}
+          search={jobs.length > 0}
+          searchText={(job) => [job.number, job.description].join(" ")}
+          searchPlaceholder="Filter jobs"
+          pagination
+          pageSizes={[20]}
+          emptyMessage={jobs.length ? "No jobs match this filter." : "No jobs in this list."}
         >
-          <span>Page {data.page} / {data.totalPages}</span>
-          <div class="flex gap-2">
-            {#each [{ label: "← Prev", target: data.page - 1 }, { label: "Next →", target: data.page + 1 }] as step}
-              {#if step.target >= 1 && step.target <= data.totalPages}<a
-                  class="rounded-sm bg-neutral-200 px-2 py-1 hover:bg-neutral-300"
-                  href={jobHref(data.view, step.target)}>{step.label}</a
-                >{:else}<span class="rounded-sm bg-neutral-200 px-2 py-1 opacity-40"
-                  >{step.label}</span
-                >{/if}
-            {/each}
-          </div>
-        </nav>
-      {/if}
+          {#snippet anchor(job)}<a
+              href={`/jobs/${job.id}/details`}
+              class="text-blue-600 hover:underline">{job.number}</a
+            >{/snippet}
+          {#snippet headline(job)}{job.description}{/snippet}
+          {#snippet byline(job)}<span class="opacity-60"
+              >{job.created ? shortDate(job.created) : ""}</span
+            >{/snippet}
+        </DsList>
+      {/key}
     </section>
   {:else}
     {#key data.client.id}<ClientNotesSection

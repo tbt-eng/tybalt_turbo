@@ -2,6 +2,14 @@
 
 A client has contacts and invoicing profiles. Jobs and project requests use them.
 
+## Find a job of a client
+
+1. Select **Clients** under **Business**. Select the client.
+2. Select **Jobs**. Select **Projects**, **Proposals** or **Jobs as owner**.
+3. Type part of the job number or description in **Filter jobs**.
+
+Turbo shows 20 jobs on each page.
+
 ## Find where a contact or profile is used
 
 1. Select **Clients** under **Business**. Select the client.
