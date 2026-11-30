@@ -6,7 +6,7 @@ A client has contacts and invoicing profiles. Jobs and project requests use them
 
 1. Select **Clients** under **Business**. Select the client.
 2. Select **Jobs**. Select **Projects**, **Proposals** or **Jobs as owner**.
-3. Type part of the job number or description in **Filter jobs**.
+3. Type in **Filter jobs**. It searches the number, description, location and client, as the jobs list does.
 
 Turbo shows 20 jobs on each page.
 

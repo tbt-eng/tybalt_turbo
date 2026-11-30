@@ -19,6 +19,7 @@ export interface JobApiResponse {
 
 import { createCollectionStore } from "./collectionStore";
 import { pb } from "$lib/pocketbase";
+import { jobSearchIndexOptions } from "$lib/jobSearch";
 
 // Helper that fetches all jobs via the custom endpoint
 const fetchAllJobs = async (): Promise<JobApiResponse[]> => {
@@ -33,8 +34,10 @@ export const jobs = createCollectionStore<any>(
   "jobs",
   {},
   {
-    // client_alias is searched but not stored: nothing shows it.
-    fields: ["number", "description", "location", "client", "client_alias"],
+    // The fields and the matching come from jobSearch.ts, which the Jobs tab
+    // of a client shares. client_alias is searched but not stored: nothing
+    // shows it.
+    ...jobSearchIndexOptions,
     storeFields: [
       "id",
       "number",
@@ -49,11 +52,6 @@ export const jobs = createCollectionStore<any>(
       "outstanding_balance_date",
       "no_invoicing_profile",
     ],
-    extractField: (document, fieldName) =>
-      (document as Record<string, unknown>)[fieldName] as string,
-    searchOptions: {
-      boost: { number: 3 },
-    },
   },
   // onCreate – fetch the full job via the API and add it
   async (item) => {

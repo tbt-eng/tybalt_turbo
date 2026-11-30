@@ -591,7 +591,9 @@ await runBrowserHarness(
       await jobList.getByRole("button", { name: "← Prev", exact: true }).click();
       await jobList.getByText("Page 1 / 2", { exact: true }).waitFor();
     }
-    // The filter matches the job number and description, and still pages at 20.
+    // The filter is the jobs list search: each word must start a word in the
+    // number, description, location, client or client alias. One character is
+    // too short to search. The matches still page at 20.
     await page.goto(`${origin}/clients/${client.id}/jobs`);
     const projectList = page.getByRole("region", { name: "Jobs", exact: true });
     const jobFilter = projectList.getByRole("searchbox", { name: "Filter jobs" });
@@ -599,7 +601,11 @@ await runBrowserHarness(
     for (const [term, rows] of [
       ["26-001", 1],
       ["26-01", 10],
-      ["project 2", 7],
+      ["project 001", 1],
+      ["thunder", 1],
+      ["northwind", 1],
+      ["roject", 0],
+      ["p", 20],
       ["26-0", 20],
     ]) {
       await jobFilter.fill(term);

@@ -8,6 +8,7 @@
     search = false,
     searchTerm = $bindable(""),
     searchText,
+    searchFn,
     searchPlaceholder = "search...",
     pagination = false,
     page = $bindable(1),
@@ -37,6 +38,9 @@
     search?: boolean;
     searchTerm?: string;
     searchText?: (item: T) => string;
+    // Replaces the default match (the term anywhere in the item's text). It
+    // gets every item and the term, and returns the matches in display order.
+    searchFn?: (items: T[], term: string) => T[];
     searchPlaceholder?: string;
     pagination?: boolean;
     page?: number;
@@ -101,19 +105,17 @@
     return fields.join(",").toLowerCase();
   }
 
+  function matching() {
+    // shallow copy https://github.com/vuejs/vuefire/issues/244
+    if (searchFn) return searchFn(items.slice(), searchTerm);
+    return items.slice().filter((p) => searchString(p).indexOf(searchTerm.toLowerCase()) >= 0);
+  }
   const processedItems = $derived.by(() => {
     if (processorFn !== undefined && typeof processorFn === "function") {
       return processorFn(items.slice());
     }
-    if (groupField !== undefined) {
-      const filteredItems = items
-        .slice()
-        .filter((p) => searchString(p).indexOf(searchTerm.toLowerCase()) >= 0);
-      return groupBy(filteredItems, groupField);
-    }
-    return items
-      .slice() // shallow copy https://github.com/vuejs/vuefire/issues/244
-      .filter((p) => searchString(p).indexOf(searchTerm.toLowerCase()) >= 0);
+    if (groupField !== undefined) return groupBy(matching(), groupField);
+    return matching();
   });
 
   // Pagination is opt-in and applies after filtering the complete flat list.

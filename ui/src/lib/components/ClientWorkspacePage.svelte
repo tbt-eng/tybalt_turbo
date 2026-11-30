@@ -38,7 +38,9 @@
     type WorkspaceContact,
     billingName,
   } from "$lib/clientWorkspace";
-  import type { ClientsRecord, JobsRecord } from "$lib/pocketbase-types";
+  import type { ClientsRecord } from "$lib/pocketbase-types";
+  import { createJobFilter } from "$lib/jobSearch";
+  import type { WorkspaceJob } from "$lib/clientWorkspaceLoad";
 
   const { data } = $props<{ data: ClientWorkspaceData }>();
   const workspaceUrl = $derived(currentWorkspaceUrl(data.client.id, page.url, page.state));
@@ -50,7 +52,19 @@
   const contacts = $derived(data.client.contacts as WorkspaceContact[]);
   const profiles = $derived(data.client.invoicing_profiles as WorkspaceInvoicing[]);
   const timeDivisions = $derived(data.timeDivisions as WorkspaceTimeDivision[]);
-  const jobs = $derived(data.jobs as JobsRecord[]);
+  const jobs = $derived(data.jobs as WorkspaceJob[]);
+  // The same search as the jobs list: number, description, location, client
+  // and client alias.
+  const jobFilter = $derived(
+    createJobFilter(jobs, (job) => ({
+      id: job.id,
+      number: job.number ?? "",
+      description: job.description ?? "",
+      location: job.location ?? "",
+      client: job.expand?.client?.name ?? "",
+      client_alias: job.expand?.client?.alias ?? "",
+    })),
+  );
   const filteredProfiles = $derived(
     listState.recipient
       ? profiles.filter((profile) => profile.contact === listState.recipient)
@@ -571,7 +585,7 @@
         <DsList
           items={jobs}
           search={jobs.length > 0}
-          searchText={(job) => [job.number, job.description].join(" ")}
+          searchFn={jobFilter}
           searchPlaceholder="Filter jobs"
           pagination
           pageSizes={[20]}

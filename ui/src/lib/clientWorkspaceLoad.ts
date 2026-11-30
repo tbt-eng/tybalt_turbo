@@ -59,8 +59,13 @@ export async function loadClientWorkspace(
   return { ...base, ...noJobs, ...noNotes };
 }
 
+// A job on the Jobs tab: what its row shows and what its filter searches.
+export type WorkspaceJob = Pick<JobsRecord, "id" | "number" | "description" | "location"> & {
+  created?: string;
+  expand?: { client?: { name?: string; alias?: string } };
+};
 const noJobs = {
-  jobs: [] as JobsRecord[],
+  jobs: [] as WorkspaceJob[],
   counts: { projects: 0, proposals: 0, owner: 0 },
 };
 const noNotes = { notes: [] as ClientNote[], noteJobs: [] as JobsRecord[] };
@@ -78,8 +83,8 @@ async function loadNotes(clientId: string) {
   return { notes, noteJobs };
 }
 
-// The open view loads all its jobs, with only the fields its rows show, and the
-// page filters and pages them. The other views load one job each, only for the
+// The open view loads all its jobs, with only the fields its rows show and its
+// filter searches, and the page filters and pages them. The other views load one job each, only for the
 // count on their tab.
 async function loadJobLists(clientId: string, view: "projects" | "proposals" | "owner") {
   const filters = {
@@ -95,10 +100,11 @@ async function loadJobLists(clientId: string, view: "projects" | "proposals" | "
           .getList(1, 1, { filter: filters[key], fields: "id", requestKey: null })
           .then((list) => list.totalItems);
   const [jobs, projects, proposals, owner] = await Promise.all([
-    pb.collection("jobs").getFullList<JobsRecord>({
+    pb.collection("jobs").getFullList<WorkspaceJob>({
       filter: filters[view],
       sort: "-number",
-      fields: "id,number,description,created",
+      expand: "client",
+      fields: "id,number,description,created,location,expand.client.name,expand.client.alias",
       requestKey: null,
     }),
     count("projects"),

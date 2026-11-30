@@ -2657,6 +2657,8 @@
       "id": "project1",
       "number": "26-001",
       "description": "Project 1",
+      "location": "Thunder Bay",
+      "expand": { "client": { "name": "Workspace Client", "alias": "Northwind" } },
       "created": "2026-09-01 00:00:00.000Z"
     },
     {
