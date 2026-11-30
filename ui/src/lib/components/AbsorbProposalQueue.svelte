@@ -20,7 +20,8 @@
   import DSTextInput from "./DSTextInput.svelte";
 
   // The absorb proposal queue. Absorb holders see every proposal and review
-  // or decline the pending ones; everyone else sees their own and may
+  // or decline the pending ones, and go to Absorb Actions to commit one
+  // already absorbed; everyone else sees their own and may
   // withdraw a pending one. A requester may delete their own proposal once
   // it is decided, with no confirmation: it changes no record.
   let {
@@ -189,6 +190,14 @@
             color="neutral"
           />
         {/if}
+      {:else if row.status === "pending" && row.in_progress && canReview}
+        <!-- The absorb is done and waits for its commit on Absorb Actions. -->
+        <DSActionButton
+          action={resolve("/absorb/actions")}
+          icon="mdi:check"
+          title="Commit"
+          color="green"
+        />
       {:else if row.status !== "pending" && row.requester === viewerId}
         <DSActionButton
           action={() => deleteProposal(row)}

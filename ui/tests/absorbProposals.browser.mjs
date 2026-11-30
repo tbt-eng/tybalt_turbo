@@ -63,6 +63,7 @@ await runBrowserHarness(
     assert.equal(await page.getByTitle("Withdraw", { exact: true }).count(), 1);
     assert.equal(await page.getByTitle("Review", { exact: true }).count(), 0);
     assert.equal(await page.getByTitle("Decline", { exact: true }).count(), 0);
+    assert.equal(await page.getByTitle("Commit", { exact: true }).count(), 0);
     await page.getByTitle("Withdraw", { exact: true }).click();
     await page.waitForFunction(() => window.reloads === 1);
     assert.deepEqual(
@@ -90,6 +91,14 @@ await runBrowserHarness(
     ]);
     await page.getByTitle("Review", { exact: true }).first().click();
     await page.waitForURL("**/clients/clienta00000001/absorb?proposal=proposal0000001");
+
+    // An absorbed proposal has Commit alone, which goes to Absorb Actions.
+    await page.goto(`${origin}/tests/fixtures/absorbProposals.html?view=queue&claims=absorb`);
+    await page.getByText("Absorbed, waiting for commit", { exact: true }).waitFor();
+    assert.equal(await page.getByTitle("Review", { exact: true }).count(), 2);
+    assert.equal(await page.getByTitle("Commit", { exact: true }).count(), 1);
+    await page.getByTitle("Commit", { exact: true }).click();
+    await page.waitForURL("**/absorb/actions");
 
     // Review: the proposal's records are filled in, with no search. Keeping
     // Acme Limited swaps it with the target.

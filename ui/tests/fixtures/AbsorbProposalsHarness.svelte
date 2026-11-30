@@ -45,6 +45,14 @@
       target_name: "Other Co",
       reason: "Same vendor",
     }),
+    // Absorbed and not yet committed: a holder gets Commit, nobody else gets
+    // an action.
+    proposal({
+      id: "proposal0000006",
+      target_name: "Third Co",
+      reason: "Absorbed already",
+      in_progress: true,
+    }),
   ];
   // Decided: the viewer's own withdrawn and declined proposals, and another
   // person's withdrawn one. The viewer can delete their own two.

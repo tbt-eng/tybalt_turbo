@@ -21,6 +21,8 @@ Only staff with absorb access can do this.
 4. Select **Absorb**.
 5. On the **Absorb Actions** page, select **Commit**.
 
+If you leave before you commit, select **Commit** beside the proposal to go back to **Absorb Actions**.
+
 ## Decline a proposal
 
 1. Select **Decline** beside the proposal.
