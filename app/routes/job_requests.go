@@ -74,6 +74,7 @@ func registerJobRequestRoutes(se *core.ServeEvent, app core.App) {
 	r.POST("/{id}/invoicing_profile", requestInvoicingHandler(app))
 	r.DELETE("/{id}", requestDeleteHandler(app))
 	se.Router.GET("/api/project_authorization/approvers", authorizationApproversHandler(app)).Bind(apis.RequireAuth("users"))
+	se.Router.GET("/api/project_authorization/limits", createGetProjectAuthorizationLimitsHandler(app)).Bind(apis.RequireAuth("users"))
 	a := se.Router.Group("/api/job_attachments")
 	a.Bind(apis.RequireAuth("users"))
 	a.BindFunc(workflowResponseErrors)

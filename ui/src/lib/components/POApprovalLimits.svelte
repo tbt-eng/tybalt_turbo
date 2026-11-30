@@ -1,17 +1,23 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { pb } from "$lib/pocketbase";
-  import type { POApprovalLimitField, POApprovalLimitsResponse } from "$lib/poApprovalLimits";
+  import type {
+    POApprovalLimitField,
+    POApprovalLimitsResponse,
+    POApprovalLimitsRow,
+  } from "$lib/poApprovalLimits";
 
   import DSActionButton from "$lib/components/DSActionButton.svelte";
   import DSHelp from "$lib/components/DSHelp.svelte";
+  import DSTable, { type DSTableColumn } from "$lib/components/DSTable.svelte";
 
   let data = $state<POApprovalLimitsResponse | null>(null);
   let loading = $state(true);
   let loadError = $state("");
   let search = $state("");
   let division = $state("");
-  let sortColumn = $state<"name" | "divisions" | POApprovalLimitField>("name");
+  // "name", "divisions" or a limit field.
+  let sortColumn = $state("name");
   let ascending = $state(true);
   let controller: AbortController | undefined;
 
@@ -76,7 +82,7 @@
         const comparison =
           sortColumn === "divisions"
             ? divisionSortLabel(a.divisions).localeCompare(divisionSortLabel(b.divisions))
-            : a[sortColumn] - b[sortColumn];
+            : a[sortColumn as POApprovalLimitField] - b[sortColumn as POApprovalLimitField];
         return (ascending ? comparison : -comparison) || names;
       });
   });
@@ -90,10 +96,18 @@
           .join(", ");
   }
 
-  function sort(column: "name" | "divisions" | POApprovalLimitField) {
-    ascending = column === sortColumn ? !ascending : column === "name" || column === "divisions";
-    sortColumn = column;
-  }
+  // Names and divisions sort A to Z first, amounts largest first.
+  const columns = $derived<DSTableColumn<POApprovalLimitsRow>[]>([
+    { id: "name", label: "Name", rowHeader: true },
+    ...(data?.categories ?? []).map((category) => ({
+      id: category.limit_field,
+      label: category.label,
+      numeric: true,
+      firstSort: "descending" as const,
+      muted: (row: POApprovalLimitsRow) => row.configured && row[category.limit_field] === 0,
+    })),
+    { id: "divisions", label: "Divisions", wide: true },
+  ]);
 </script>
 
 <div>
@@ -148,11 +162,20 @@
       >
     </div>
 
-    <div
-      class="flex flex-wrap items-center justify-between gap-x-3 border-b border-blue-300 bg-blue-200 px-2 text-neutral-700"
+    <DSTable
+      title="PO Approvers"
+      label="PO approval limits"
+      caption="PO approval limits by person and spending category, in CAD"
+      {columns}
+      {rows}
+      key={(row) => row.id}
+      bind:sortColumn
+      bind:ascending
+      emptyMessage={data.items.length === 0
+        ? "No active PO approvers found."
+        : "No approvers match your search and division."}
     >
-      <h1>PO Approvers</h1>
-      <div class="flex items-center gap-2 text-sm">
+      {#snippet titleExtra()}
         <span>Maximum approval · CAD</span>
         <DSHelp label="Help" title="How limits apply">
           <div class="mt-2 space-y-2">
@@ -176,7 +199,7 @@
               below. “None” means that category has no second-approval threshold.
             </p>
             <ul class="list-inside list-disc">
-              {#each data.categories as category (category.id)}
+              {#each data?.categories ?? [] as category (category.id)}
                 <li>
                   {category.label}: {category.second_approval_threshold > 0
                     ? money.format(category.second_approval_threshold)
@@ -186,112 +209,30 @@
             </ul>
           </div>
         </DSHelp>
-      </div>
-    </div>
-
-    {#if data.items.length === 0}
-      <p class="p-4 text-neutral-600">No active PO approvers found.</p>
-    {:else if rows.length === 0}
-      <p class="p-4 text-neutral-600">No approvers match your search and division.</p>
-    {:else}
-      <!-- Keep names visible when the amount columns scroll sideways. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to focus this region to scroll the table.) -->
-      <div class="overflow-x-auto" role="region" aria-label="PO approval limits" tabindex="0">
-        <table class="w-full text-sm">
-          <caption class="sr-only"
-            >PO approval limits by person and spending category, in CAD</caption
-          >
-          <thead class="bg-neutral-100">
-            <tr>
-              <th
-                scope="col"
-                class="sticky left-0 z-10 min-w-40 bg-neutral-100 px-3 py-3 text-left"
-                aria-sort={sortColumn === "name"
-                  ? ascending
-                    ? "ascending"
-                    : "descending"
-                  : "none"}
-              >
-                <button
-                  type="button"
-                  onclick={() => sort("name")}
-                  class="whitespace-nowrap hover:underline"
-                  >Name {sortColumn === "name" ? (ascending ? "↑" : "↓") : ""}</button
-                >
-              </th>
-              {#each data.categories as category (category.id)}
-                <th
-                  scope="col"
-                  class="px-3 py-3 text-right"
-                  aria-sort={sortColumn === category.limit_field
-                    ? ascending
-                      ? "ascending"
-                      : "descending"
-                    : "none"}
-                >
-                  <button
-                    type="button"
-                    onclick={() => sort(category.limit_field)}
-                    class="hover:underline"
-                    >{category.label}
-                    {sortColumn === category.limit_field ? (ascending ? "↑" : "↓") : ""}</button
+      {/snippet}
+      {#snippet cell(row, column)}
+        {#if column.id === "name"}
+          {row.given_name} {row.surname}
+        {:else if column.id === "divisions"}
+          {#if !row.configured}
+            Not configured
+          {:else if row.divisions.length === 0}
+            All divisions
+          {:else}
+            <ul class="flex max-w-56 flex-wrap gap-1">
+              {#each row.divisions as id (id)}<li>
+                  <abbr
+                    title={divisionLabels.get(id) ?? `Unknown division (${id})`}
+                    class="cursor-help rounded-sm bg-neutral-100 px-1.5 py-0.5 no-underline"
+                    >{divisionCodes.get(id) || id}</abbr
                   >
-                </th>
-              {/each}
-              <th
-                scope="col"
-                class="min-w-40 px-3 py-3 text-left"
-                aria-sort={sortColumn === "divisions"
-                  ? ascending
-                    ? "ascending"
-                    : "descending"
-                  : "none"}
-              >
-                <button type="button" onclick={() => sort("divisions")} class="hover:underline">
-                  Divisions {sortColumn === "divisions" ? (ascending ? "↑" : "↓") : ""}
-                </button>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each rows as row (row.id)}
-              <tr class="odd:bg-neutral-200 even:bg-neutral-100">
-                <th
-                  scope="row"
-                  class="sticky left-0 z-10 max-w-52 min-w-40 bg-inherit px-3 py-3 text-left font-semibold"
-                  >{row.given_name} {row.surname}</th
-                >
-                {#each data.categories as category (category.id)}
-                  <td
-                    class="px-3 py-3 text-right whitespace-nowrap tabular-nums"
-                    class:text-neutral-600={row.configured && row[category.limit_field] === 0}
-                    >{row.configured
-                      ? money.format(row[category.limit_field])
-                      : "Not configured"}</td
-                  >
-                {/each}
-                <td class="px-3 py-3">
-                  {#if !row.configured}
-                    Not configured
-                  {:else if row.divisions.length === 0}
-                    All divisions
-                  {:else}
-                    <ul class="flex max-w-56 flex-wrap gap-1">
-                      {#each row.divisions as id (id)}<li>
-                          <abbr
-                            title={divisionLabels.get(id) ?? `Unknown division (${id})`}
-                            class="cursor-help rounded-sm bg-neutral-100 px-1.5 py-0.5 no-underline"
-                            >{divisionCodes.get(id) || id}</abbr
-                          >
-                        </li>{/each}
-                    </ul>
-                  {/if}
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    {/if}
+                </li>{/each}
+            </ul>
+          {/if}
+        {:else}
+          {row.configured ? money.format(row[column.id as POApprovalLimitField]) : "Not configured"}
+        {/if}
+      {/snippet}
+    </DSTable>
   {/if}
 </div>

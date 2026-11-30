@@ -3,6 +3,7 @@
   // models here (or at this file) to see what exists before writing markup.
   import { resolve } from "$app/paths";
   import { globalStore } from "$lib/stores/global";
+  import { formatCurrency } from "$lib/utilities";
   import DSActionButton from "$lib/components/DSActionButton.svelte";
   import DSDoc from "$lib/components/DSDoc.svelte";
   import DSSideNav from "$lib/components/DSSideNav.svelte";
@@ -37,6 +38,7 @@
   import DSSelector from "$lib/components/DSSelector.svelte";
   import DSStatusLabel from "$lib/components/DSStatusLabel.svelte";
   import DSTabBar from "$lib/components/DSTabBar.svelte";
+  import DSTable, { type DSTableColumn } from "$lib/components/DSTable.svelte";
   import DSTextInput from "$lib/components/DSTextInput.svelte";
   import DSToggle from "$lib/components/DSToggle.svelte";
   import DSTokenInput from "$lib/components/DSTokenInput.svelte";
@@ -109,6 +111,32 @@
     { id: "1", name: "First record", detail: "Byline for the first record" },
     { id: "2", name: "Second record", detail: "Byline for the second record" },
   ];
+
+  // DSTable: the page sorts the rows; the table changes the sort.
+  type TableRow = { id: string; name: string; limit: number };
+  const tableColumns: DSTableColumn<TableRow>[] = [
+    { id: "name", label: "Name", rowHeader: true },
+    {
+      id: "limit",
+      label: "Limit",
+      numeric: true,
+      firstSort: "descending",
+      muted: (row) => row.limit === 0,
+    },
+  ];
+  const tableItems: TableRow[] = [
+    { id: "t1", name: "Avery Able", limit: 250000 },
+    { id: "t2", name: "Bailey Baker", limit: 0 },
+    { id: "t3", name: "Casey Carter", limit: 1000000 },
+  ];
+  let tableSort = $state("name");
+  let tableAscending = $state(true);
+  const tableRows = $derived(
+    [...tableItems].sort((a, b) => {
+      const comparison = tableSort === "name" ? a.name.localeCompare(b.name) : a.limit - b.limit;
+      return tableAscending ? comparison : -comparison;
+    }),
+  );
 
   const mergeRows = [
     { id: "m1", label: "Acme Paving", count: 12, href: "/clients/list" },
@@ -793,6 +821,40 @@
           <DSActionButton icon="mdi:edit-outline" title="Edit" color="blue" action={() => {}} />
         {/snippet}
       </DSList>
+    </DSSection>
+
+    <DSSection title="DSTable">
+      <DSTable
+        title="Sample approvers"
+        label="Sample approval limits"
+        caption="Sample approval limits by person"
+        columns={tableColumns}
+        rows={tableRows}
+        key={(row) => row.id}
+        bind:sortColumn={tableSort}
+        bind:ascending={tableAscending}
+        emptyMessage="No approvers."
+      >
+        {#snippet titleExtra()}
+          <span>Limit · CAD</span>
+          <DSHelp doc="project-approvers#approval-limits" label="Help" />
+        {/snippet}
+        {#snippet cell(row, column)}
+          {#if column.id === "name"}{row.name}{:else}{formatCurrency(row.limit)}{/if}
+        {/snippet}
+      </DSTable>
+      <DSTable
+        title="Empty"
+        label="Empty sample"
+        caption="An empty sample"
+        columns={tableColumns}
+        rows={[]}
+        key={(row) => row.id}
+        sortColumn="name"
+        emptyMessage="emptyMessage shows in place of the table."
+      >
+        {#snippet cell(row)}{row.name}{/snippet}
+      </DSTable>
     </DSSection>
 
     <DSCallout tone="info" title="Not shown here">

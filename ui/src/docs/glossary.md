@@ -46,4 +46,4 @@ Use these words in Turbo and in these docs. One word has one meaning.
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Time sheet or expense           | The manager you chose on your profile.                                                                                                               |
 | Purchase order                  | A person you select. Their purchase order limit must cover the amount, unless the PO needs a second approver. Then the second approver's limit must. |
-| Project request or value change | A person you select, whose project limit covers the full value.                                                                                      |
+| Project request or value change | A person you select, whose [project limit](/docs/project-approvers) covers the full value.                                                           |

@@ -385,6 +385,12 @@ export const navSections: NavSection[] = [
         canView: ({ claims }) => canViewPOApprovers(claims),
       },
       {
+        label: "Project Approvers",
+        href: "/job-requests/approvers",
+        buttons: [],
+        canView: jobRequests(() => true),
+      },
+      {
         label: "Admin Profiles",
         href: "/admin_profiles/list",
         buttons: [],

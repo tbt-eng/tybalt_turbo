@@ -77,6 +77,9 @@ await runBrowserHarness(async (page, origin) => {
   has(requests, "Business/Project Requests");
   lacks(requests, "Business/Request Approvals", "Business/Job Create Queue");
   lacks(await labels({ claims: ["job"], jobRequestsEnabled: true }), "Business/Job Create Queue");
+  // Everyone may read Project Approvers while project requests are on.
+  lacks(none, "Business/Project Approvers");
+  has(await labels({ jobRequestsEnabled: true }), "Business/Project Approvers");
 
   // Rate Sheets: procurement, admins and revisers always see it. Requesters
   // and approvers see it while project requests are on.

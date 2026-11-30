@@ -26,6 +26,7 @@
     maxlength = undefined,
     helperText = "", // a line under the field explaining it
     required = false, // a red asterisk after the label; the server still validates
+    hideLabel = false, // for screen readers only, where the row or column names the field
   }: {
     value: string | number;
     type?: "text" | "number" | "password";
@@ -42,12 +43,15 @@
     maxlength?: number;
     helperText?: string;
     required?: boolean;
+    hideLabel?: boolean;
   } = $props();
 </script>
 
 <div class="flex w-full flex-col gap-2 {errors[fieldName] !== undefined ? 'bg-red-200' : ''}">
   <span class="flex w-full {rows ? 'flex-col gap-2' : stacked ? 'flex-col gap-1' : 'gap-2'}">
-    <label class={stacked ? "text-sm font-semibold" : ""} for={`text-input-${thisId}`}
+    <label
+      class={hideLabel ? "sr-only" : stacked ? "text-sm font-semibold" : ""}
+      for={`text-input-${thisId}`}
       >{uiName}{#if required}<DSRequiredMark />{/if}</label
     >
     {#if rows}

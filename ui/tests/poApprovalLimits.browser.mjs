@@ -125,8 +125,8 @@ await runBrowserHarness(async (page, origin) => {
   const sections = JSON.parse(await page.getByTestId("nav-config").textContent());
   const business = sections.find((section) => section.title === "Business").items;
   const approversIndex = business.findIndex((item) => item.label === "PO Approvers");
-  assert.equal(business[approversIndex - 1].label, "Absorb Actions");
-  assert.equal(business[approversIndex + 1].label, "Admin Profiles");
+  assert.equal(business[approversIndex - 1].label, "Absorb Proposals");
+  assert.equal(business[approversIndex + 1].label, "Project Approvers");
   assert.equal((await page.getByTestId("nav-access").textContent()).trim(), "true");
   assert.equal(
     sections

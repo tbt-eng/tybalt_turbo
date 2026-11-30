@@ -169,6 +169,7 @@ const childDocPages: Record<string, { parent: string; label: string }> = {
   "commit-expenses": { parent: "expenses", label: "Review and commit" },
   "proposed-rates": { parent: "project-requests", label: "Proposed rates" },
   "project-value": { parent: "project-requests", label: "Project value" },
+  "project-approvers": { parent: "project-requests", label: "Approvers" },
   "admin-profiles": { parent: "profile", label: "Admin profiles" },
   "rate-sheet-periods": { parent: "rate-sheets", label: "Periods" },
   "rate-sheet-absorb": { parent: "rate-sheets", label: "Duplicates" },

@@ -13,10 +13,9 @@
   <div class="bg-neutral-100 px-3 py-2 text-sm text-neutral-600">
     {data.item.description}
   </div>
-  {#if data.item.name === "project_authorization"}<a
-      class="block p-4 text-blue-700 underline"
-      href="/claims/project-authorization-limits">Set project approval limits</a
-    >{/if}
+  {#if data.item.name === "project_authorization"}<p class="p-4">
+      <a class="link" href={resolve("/job-requests/approvers")}>Set project approval limits</a>
+    </p>{/if}
   {#if data.item.holders.length > 0}
     <DsList items={data.item.holders} search={true} inListHeader="{data.item.name} holders">
       {#snippet searchBarExtra()}
@@ -28,10 +27,7 @@
         </a>
       {/snippet}
       {#snippet headline(holder: ClaimHolder)}
-        <a
-          href={`/admin_profiles/${holder.admin_profile_id}/details`}
-          class="text-blue-600 hover:underline"
-        >
+        <a href={resolve(`/admin_profiles/${holder.admin_profile_id}/details`)} class="link">
           {holder.given_name}
           {holder.surname}
         </a>

@@ -309,6 +309,40 @@ A small icon button that copies a value, such as a code, to the clipboard. It si
 - It has `data-print-hide`, so it never prints.
 - `copyText()` in `ui/src/lib/clipboard.ts` does the copy and returns whether it worked. Use it for any other copy control.
 
+#### `DSTable`
+
+A table of records under a blue title bar, as on **PO Approvers** and **Project Approvers**. Each header sorts its column; `aria-sort` and an arrow show the order. The row header column stays in view while the other columns scroll sideways, and the rows are striped. The caller sorts the rows by `sortColumn` and `ascending`, which the table changes, so a page can keep rows without a value last in both directions.
+
+```ts
+// DSTableColumn<T>
+{
+  id: string;
+  label: string;
+  rowHeader?: boolean;              // the row's name: a sticky <th scope="row">
+  numeric?: boolean;                // right aligned, tabular figures, no wrap
+  wide?: boolean;                   // at least 10rem, for chips
+  muted?: (row: T) => boolean;      // grey cell, such as $0.00
+  firstSort?: "ascending" | "descending"; // the first click; default ascending
+}
+
+// DSTable
+{
+  title: string;
+  titleExtra?: Snippet;             // right of the title: a note and DSHelp
+  label: string;                    // the scrolling region's accessible name
+  caption: string;                  // screen readers only
+  columns: DSTableColumn<T>[];
+  rows: T[];
+  key: (row: T) => string;
+  cell: Snippet<[T, DSTableColumn<T>]>;
+  sortColumn: string;               // $bindable
+  ascending?: boolean;              // $bindable
+  emptyMessage: string;             // shown in place of the table
+}
+```
+
+A toolbar, such as a search and a filter, goes above it, outside the component.
+
 #### `DSMergeGroup`
 
 A dense grey box of records where one is kept and others are ticked to merge

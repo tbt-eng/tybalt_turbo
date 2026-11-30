@@ -65,12 +65,15 @@ func TestClaimDetailsReturnHolderAssignment(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("failed to decode claim details response: %v", err)
 	}
-	if len(body.Holders) != 1 {
-		t.Fatalf("holders = %#v, want the one fixture approver", body.Holders)
+	// Other fixture holders cover a missing limit and an inactive profile.
+	var holder ClaimHolder
+	for _, h := range body.Holders {
+		if h.UserClaimID == "paucapprover001" {
+			holder = h
+		}
 	}
-	holder := body.Holders[0]
 	if holder.UserClaimID != "paucapprover001" || holder.UID != "6bq4j0eb26631dy" || holder.GivenName != "Tier" || holder.Surname != "Two" {
-		t.Fatalf("holder = %#v", holder)
+		t.Fatalf("holders = %#v, want the fixture approver", body.Holders)
 	}
 }
 
