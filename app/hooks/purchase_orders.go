@@ -32,6 +32,10 @@ func CleanPurchaseOrder(app core.App, purchaseOrderRecord *core.Record) error {
 	// changed if the PO is recurring.
 	purchaseOrderRecord.Set("approval_total", purchaseOrderRecord.GetFloat("total"))
 	purchaseOrderRecord.Set("occurrences", 0)
+	// The scope prints as typed, so only blank lines at the start and
+	// whitespace at the end are dropped. A parent and its child are stored the
+	// same way, so they still match.
+	purchaseOrderRecord.Set("scope_of_services", utilities.NormalizeScopeOfServices(purchaseOrderRecord.GetString("scope_of_services")))
 	homeCurrencyID := ""
 	if homeCurrency, err := utilities.FindHomeCurrency(app); err == nil && homeCurrency != nil {
 		homeCurrencyID = homeCurrency.Id
@@ -810,8 +814,8 @@ func shouldResetPurchaseOrderApprovals(record *core.Record) bool {
 // revisionChangeNeedsApproverEmail reports whether an update to a revision that
 // has no first approval changes what its approver must do or was told: a
 // resubmission after rejection, a new approver, or a new total, currency, job,
-// description, division, category or attachment. A blank currency means the
-// home currency, so filling it in changes nothing.
+// description, scope of services, division, category or attachment. A blank
+// currency means the home currency, so filling it in changes nothing.
 func revisionChangeNeedsApproverEmail(app core.App, record *core.Record) bool {
 	original := record.Original()
 	if record.IsNew() || original == nil || !utilities.IsPurchaseOrderRevision(original) {
@@ -822,7 +826,7 @@ func revisionChangeNeedsApproverEmail(app core.App, record *core.Record) bool {
 		utilities.EffectiveCurrencyCode(app, original.GetString("currency")) != utilities.EffectiveCurrencyCode(app, record.GetString("currency")) {
 		return true
 	}
-	for _, field := range []string{"approver", "job", "description", "division", "category"} {
+	for _, field := range []string{"approver", "job", "description", "scope_of_services", "division", "category"} {
 		if original.GetString(field) != record.GetString(field) {
 			return true
 		}

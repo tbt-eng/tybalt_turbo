@@ -655,6 +655,7 @@ Implemented in `app/routes/purchase_orders.go` and `app/routes/close_purchase_or
 - It is saved through the collection API on create and edit, like `description`. A change to it is a meaningful change, so it resets a first approval.
 - `GET /api/purchase_orders/visible/:id` returns it (`visible_po_by_id.sql`) only when it is filled in. The list routes leave it out, so long text doesn't travel with every row.
 - Duplicating a PO (`/pos/add?template=`) copies it. A child PO copies it from its parent, and the create and update hooks require it to match (see Child PO Semantics).
+- `CleanPurchaseOrder` stores it with `utilities.NormalizeScopeOfServices`: blank lines at the start and whitespace at the end are dropped, and text of only whitespace is blank. Project requests store their scope the same way.
 - A revision can change it, except on a child PO. The approval email does not carry the text: it says that the scope was added, changed or removed (`ScopeOfServices`).
 - Legacy manual entries, PO groups and the legacy writeback don't carry it.
 

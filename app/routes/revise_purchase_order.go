@@ -167,7 +167,9 @@ func createRevisePurchaseOrderHandler(app core.App) func(e *core.RequestEvent) e
 			}
 			scopeOfServices := po.GetString("scope_of_services")
 			if req.ScopeOfServices != nil {
-				scopeOfServices = *req.ScopeOfServices
+				// Stored as CleanPurchaseOrder stores it, so that spaces
+				// alone can't start a revision.
+				scopeOfServices = utilities.NormalizeScopeOfServices(*req.ScopeOfServices)
 			}
 			division := po.GetString("division")
 			if req.Division != nil {

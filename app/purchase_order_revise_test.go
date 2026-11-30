@@ -231,6 +231,7 @@ func TestRevisePurchaseOrder(t *testing.T) {
 			{name: "child PO changes its job", poID: "25046ft47x49cc2", body: `{"total": 126, "job": "` + reviseNewJob + `"}`, asAuthor: true, status: http.StatusBadRequest, code: "child_po_job_locked"},
 			{name: "division is not allocated to the new job", poID: revisePOID, body: `{"total": 132.1, "job": "u09fwwcg07y03m7", "division": "hcd86z57zjty6jo"}`, status: http.StatusBadRequest, code: `"division":{"code":"division_not_allowed"`},
 			{name: "category belongs to the old job", poID: revisePOID, body: `{"total": 132.1, "job": "` + reviseCategoryJob + `", "category": "kyed8fha9uaha27"}`, status: http.StatusBadRequest, code: `"category":{"code":"must_match_job"`},
+			{name: "a scope of only spaces is no change", poID: revisePOID, body: `{"total": 132.1, "scope_of_services": "  \n "}`, status: http.StatusBadRequest, code: "revision_unchanged"},
 			{name: "nothing changes", poID: revisePOID, body: `{"total": 132.1, "description": "` + reviseOldDescription + `", "division": "fy4i9poneukvq9u", "category": "kyed8fha9uaha27"}`, status: http.StatusBadRequest, code: "revision_unchanged"},
 			{name: "description is too short", poID: revisePOID, body: `{"total": 132.1, "description": "abc"}`, status: http.StatusBadRequest, code: `"description":{`},
 			{name: "division is not allocated to the job", poID: revisePOID, body: `{"total": 132.1, "division": "` + reviseMFDivision + `"}`, status: http.StatusBadRequest, code: `"division":{"code":"division_not_allowed"`},
@@ -1013,6 +1014,21 @@ func TestRevisePurchaseOrder(t *testing.T) {
 		reviseTestRequest(t, app, http.MethodPatch, recordPath, `{"description": "Buy three things for the job"}`, creator, http.StatusOK)
 		if got := revisionEmails(); got != before+1 {
 			t.Fatalf("description change without a first approval: revision emails = %d, want %d", got, before+1)
+		}
+		before = revisionEmails()
+		reviseTestRequest(t, app, http.MethodPatch, recordPath, `{"scope_of_services": "Supply:\n  three things"}`, creator, http.StatusOK)
+		if got := revisionEmails(); got != before+1 {
+			t.Fatalf("scope change without a first approval: revision emails = %d, want %d", got, before+1)
+		}
+		// Whitespace at the end is dropped when the scope is stored, so it is
+		// no change and sends no email.
+		before = revisionEmails()
+		reviseTestRequest(t, app, http.MethodPatch, recordPath, `{"scope_of_services": "Supply:\n  three things  \n\n"}`, creator, http.StatusOK)
+		if got := revisionEmails(); got != before {
+			t.Fatalf("scope with only new whitespace at its end: revision emails = %d, want %d", got, before)
+		}
+		if got := reviseTestPOField(t, app, revisePOID, "scope_of_services"); got != "Supply:\n  three things" {
+			t.Fatalf("scope_of_services = %q, want it stored without the whitespace at its end", got)
 		}
 
 		for i, want := range []string{"added", "replaced"} {

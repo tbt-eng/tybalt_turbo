@@ -1,372 +1,452 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/hooks/purchase_orders.go","sha256":"367ad178c76c68cdbc2b5b9012133782cc4c6f1b13b9941aa89b20aa5fe49d1c","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/hooks/purchase_orders.go","sha256":"5333f2393b56c4f1ff7e35fb83c02ae49751e3326a17bb5c8b4991f559e1ab8c","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/hooks/purchase_orders.go
 
-## Purchase order approval total and occurrences are calculated
+## Approval total equals total except on recurring POs
 
-Lines 33-70
+Lines 30-34
 
-Asked as: approval total wrong; recurring PO total is wrong; occurrences showing 0; my entered total ignored
+Asked as: approval total wrong; approval total not matching total; occurrences showing 0; number of occurrences wrong
 
-Turbo sets a purchase order's approval total (approval_total) equal to its total and its occurrences to 0. For a Recurring PO, it replaces them with the occurrences and total value that CalculateRecurringPurchaseOrderTotalValue returns. Turbo ignores the values the request sends for these fields.
+On save, Turbo sets a purchase order's approval total (approval_total) to its total. For a Recurring PO, Turbo calculates the approval total and the number of occurrences from the dates and frequency. For other types, occurrences is set to 0.
+
+## Scope of Services is trimmed on save
+
+Lines 35-38
+
+Asked as: scope of services spaces; blank lines in scope; scope whitespace removed; scope formatting changed
+
+Turbo drops blank lines at the start and whitespace at the end of the Scope of Services (scope_of_services) when a purchase order is saved. The rest prints as typed. A parent PO and its child are stored the same way, so they still match.
 
 ## One-Time and Cumulative POs have no end date or frequency
 
-Lines 44-47
+Lines 46-51
 
-Asked as: end date disappeared; frequency cleared after saving; one-time PO has end date; cumulative PO frequency removed
+Asked as: end date disappeared; one-time PO end date cleared; frequency removed from one-time; cumulative PO no frequency
 
-When a purchase order is One-Time or Cumulative, Turbo clears its end date (end_date) and frequency on save.
+Turbo clears the end date (end_date) and frequency of a One-Time or Cumulative purchase order when it saves it.
 
-## Purchase order currency falls back to parent, then home currency
+## Recurring PO approval total and occurrences are calculated
 
-Lines 72-84
+Lines 52-74
 
-Asked as: PO currency blank; currency copied from parent; no currency on purchase order; which currency is used by default
+Asked as: recurring PO total wrong; recurring approval total incorrect; recurring occurrences miscalculated; recurring total calculation error
 
-When a purchase order has no currency, Turbo uses its parent PO's currency if there is one. If it still has none, Turbo uses the home currency.
+On a Recurring purchase order, Turbo sets the approval total (approval_total) and the number of occurrences (occurrences) from a calculation (utilities.CalculateRecurringPurchaseOrderTotalValue) instead of from the entered total. If the calculation fails, the save is refused with the error "error calculating recurring PO total value" unless the calculation gave its own error.
 
-## Purchase order currency must exist and have a rate
+## Currency defaults to parent's, then home currency
 
-Lines 86-108
+Lines 76-88
 
-Asked as: currency not found on PO; foreign currency no rate; can't save currency; missing exchange rate error
+Asked as: currency blank on PO; PO currency not filled in; which currency is used; currency defaults to home
 
-Turbo refuses a purchase order whose currency is not found: "referenced currency not found". It also refuses a foreign currency that has no exchange rate: "selected foreign currency is missing an exchange rate". Turbo then sets the approval total in home currency (approval_total_home) as the approval total times the currency rate, using 1 when CurrencyRateOrOne gives no rate.
+When a purchase order has no currency, Turbo uses its parent PO's currency if there is one. If it is still blank, Turbo uses the home currency.
 
-## Saving a purchase order clears rejection
+## Currency must exist and have a rate
 
-Lines 110-118
+Lines 90-111
 
-Asked as: rejection still showing after resubmit; rejected PO still marked rejected; rejection reason didn't clear; resubmitting rejected purchase order
+Asked as: currency not found error; no exchange rate error; foreign currency rate missing; currency doesn't exist
 
-Each create or update of a purchase order through this process clears its rejected date, rejection reason and rejector. Turbo assumes the creator is about to resubmit.
+Turbo refuses to save a purchase order whose currency is not found: "referenced currency not found". It refuses a foreign currency that has no exchange rate: "selected foreign currency is missing an exchange rate".
 
-## Purchase order branch comes from its job
+## Approval total in home currency is calculated
 
-Lines 120-147
+Lines 112-112
 
-Asked as: branch changed to job's branch; PO branch not what I picked; job has no branch; job not found when saving PO
+Asked as: home currency total wrong; approval total home incorrect; converted total in home currency; exchange rate conversion wrong
 
-When a purchase order has a job, Turbo sets its branch to the job's branch, whatever the request sends. Turbo refuses the save if the job is not found ("referenced job not found") or has no branch ("referenced job is missing a branch").
+Turbo sets approval_total_home to the approval total times the currency's exchange rate. It uses a rate of 1 when the currency has none (home currency).
 
-## Purchase order without a job uses owner's default branch when blank
+## Saving a PO clears its rejection
 
-Lines 148-171
+Lines 114-122
 
-Asked as: branch filled in automatically; no job so which branch; my default branch not set; admin profile missing branch
+Asked as: rejection cleared after edit; rejected PO resubmit; rejection reason gone; rejection lost on edit
 
-When a purchase order has no job and no branch, Turbo uses the default branch (default_branch) on the owner's admin profile. It refuses the save if the admin profile can't be found ("error looking up admin profile") or has no default branch ("your admin_profiles record is missing a default_branch"). A branch the user chose is kept.
+Each time a user creates or edits a purchase order, Turbo clears the rejected date, the rejection reason and the rejector. The creator is assumed to be preparing a resubmission.
 
-## Purchase order requires a vendor
+## PO with a job takes the job's branch
 
-Lines 199-210
+Lines 124-151
 
-Asked as: can't save PO without supplier; supplier missing error; save fails no vendor; pick a supplier
+Asked as: branch changed to job branch; PO branch wrong; job has no branch; job branch error
 
-Turbo refuses a purchase order with no vendor: "vendor is required".
+When a purchase order has a job, Turbo sets its branch to the job's branch. It refuses with "referenced job not found" if the job is missing, and with "referenced job is missing a branch" if the job has no branch.
 
-## Purchase order requires a valid expenditure kind
+## PO without a job uses the owner's default branch only if blank
 
-Lines 212-238
+Lines 152-175
 
-Asked as: no expense type; kind missing on PO; wrong expenditure type; expenditure type not recognised
+Asked as: default branch missing; admin profile default branch; branch blank on PO; no branch on PO
 
-Turbo refuses a purchase order with no kind ("kind is required") or with a kind that does not exist ("invalid expenditure kind").
+When a purchase order has no job and no branch, Turbo uses the default branch of the owner's admin profile. It refuses with "your admin_profiles record is missing a default_branch" if the profile has none. A branch the user chose is kept.
 
-## Expenditure kind must allow a job; project kind needs one
+## Vendor is required and must be active
 
-Lines 239-264
+Lines 203-297
 
-Asked as: kind doesn't allow job; can't attach job to this kind; project kind needs job; job not allowed for this type
+Asked as: vendor required; vendor not active; vendor missing error; inactive supplier
 
-Turbo refuses a purchase order that has a job when its kind does not allow jobs (allow_job): "selected kind does not allow job". It also refuses the project expenditure kind without a job: "a job is required for the project expenditure kind".
+A purchase order needs a vendor: "vendor is required". The vendor must exist ("vendor not found") and have status Active ("provided vendor is not active").
 
-## Purchase order vendor must exist and be Active
+## Kind is required and must suit the job
 
-Lines 266-293
+Lines 216-268
 
-Asked as: supplier inactive; vendor not active; can't use this supplier; vendor cannot be found
+Asked as: kind required; invalid expenditure kind; kind not allowed for job; project kind needs job
 
-Turbo refuses a purchase order whose vendor is not found ("vendor not found") or whose status is not Active ("provided vendor is not active").
+A purchase order needs an expenditure kind: "kind is required", or "invalid expenditure kind" if unknown. A PO with a job must use a kind that allows jobs: "selected kind does not allow job". The project kind requires a job: "a job is required for the project expenditure kind".
 
-## Purchase order total must be above zero
+## Total must be greater than 0
 
-Lines 295-307
+Lines 299-311
 
-Asked as: zero amount PO; PO amount is zero; negative total refused; total can't be zero
+Asked as: total zero error; total must be positive; total too high; over maximum approval
 
-Turbo refuses a purchase order whose total is 0 or less: "total must be greater than 0".
+Turbo refuses a purchase order whose total is 0 or less: "total must be greater than 0". The total also cannot exceed the maximum approval total (MAX_APPROVAL_TOTAL).
 
-## Child PO parent must be an active Cumulative top-level PO
+## Child PO parent must be an active Cumulative PO
 
-Lines 309-363
+Lines 313-367
 
-Asked as: parent PO rejected; child PO parent not cumulative; parent PO inactive; can't link to parent PO
+Asked as: child PO parent not found; parent must be cumulative; parent PO not active; child of a child
 
-A child PO's parent must exist ("parent PO not found"). The parent must not itself be a child ("parent PO cannot be itself a child"), must be Active ("parent PO must be active"), and must be Cumulative ("parent PO must be cumulative").
+The parent of a child PO must exist ("parent PO not found"), must not itself be a child ("parent PO cannot be itself a child"), must be Active ("parent PO must be active") and must be Cumulative ("parent PO must be cumulative").
 
-## Child PO must match its parent's fields and currency
+## Child PO must match parent's fields and currency
 
-Lines 365-433
+Lines 369-437
 
-Asked as: child PO fields differ from parent; child currency doesn't match; child must be one-time; copy parent details to child
+Asked as: child fields must match parent; child currency mismatch; field must match parent PO; child PO different vendor
 
-A child PO must have the same job, payment type, category, description, scope of services, vendor and kind as its parent. Otherwise Turbo says "field X must match parent PO's X". A blank child currency takes the parent's currency. Child currency must match the parent's: "child PO currency must match parent PO currency". A child must be type One-Time ("child POs must be of type One-Time").
+A child PO must have the same job, payment type, category, description, Scope of Services, vendor and kind as its parent. Otherwise Turbo says "field X must match parent PO's X". Its currency must match too: "child PO currency must match parent PO currency". A child with no currency takes its parent's.
 
 ## Only one open child PO per parent
 
-Lines 369-399
+Lines 373-403
 
-Asked as: second child PO blocked; already have a child PO; parent has open child; child PO already open
+Asked as: second child PO blocked; another open child PO; only one child open; existing child still open
 
-Turbo refuses a child PO when another child of the same parent is not Closed or Cancelled: "other child POs that are not 'Closed' or 'Cancelled' already exist". The child being edited or revised does not count against itself.
+A child PO is refused if another child of the same parent is not Closed or Cancelled: "other child POs that are not 'Closed' or 'Cancelled' already exist". The record being edited does not count, so an existing child can be edited or revised.
 
-## Purchase order date must be valid
+## PO date must be valid
 
-Lines 436-448
+Lines 440-452
 
-Asked as: bad date on PO; date not accepted; invalid PO date format; date format error
+Asked as: invalid PO date; date format error; date must be YYYY-MM-DD; bad date on PO
 
-Turbo refuses a purchase order whose date is not a valid YYYY-MM-DD date: "date must be a valid date".
+The purchase order date must be a valid date in YYYY-MM-DD format: "date must be a valid date".
 
 ## Owner, approver and second approver must be active users
 
-Lines 451-519
+Lines 454-523
 
-Asked as: approver is inactive; creator not active user; second approver deactivated; staff member not active
+Asked as: owner not active user; approver inactive; second approver not active; staff member inactive
 
-Turbo refuses a purchase order if its creator is not an active user ("the selected staff member is not an active user"), if its approver is not active ("the selected approver is not an active user"), or if its priority second approver is not active ("The selected priority second approver is not an active user").
+The staff member who owns the PO ("the selected staff member is not an active user"), the approver ("the selected approver is not an active user") and the priority second approver ("The selected priority second approver is not an active user") must be active users.
 
-## Recurring PO end date and frequency rules
+## Recurring POs need end date and frequency
 
-Lines 501-516
+Lines 505-520
 
-Asked as: recurring PO end date; recurring frequency required; end date too far away; end date before start
+Asked as: recurring PO missing end date; frequency required for recurring; end date too far away; end date before start
 
-A Recurring PO requires an end date ("end_date is required for recurring purchase orders") and a frequency ("frequency is required for recurring purchase orders"). The end date must not be before the start date. It must be within RECURRING_MAX_DAYS days of the start date: "end date must be within N days of the start date". Non-recurring POs must have no end date or frequency.
+A Recurring PO needs an end date ("end_date is required for recurring purchase orders") and a frequency ("frequency is required for recurring purchase orders"). The end date must be after the start date and within RECURRING_MAX_DAYS days of it. Non-recurring POs cannot have either.
 
-## Purchase order description minimum length
+## Description needs at least 4 characters
 
-Lines 517-517
+Lines 521-521
 
-Asked as: description too short; PO description error; not enough description text; minimum description length
+Asked as: description too short; description minimum characters; description needs 4 characters; short description error
 
-A purchase order description must have at least 4 characters.
+A purchase order description must be at least 4 characters: "must be at least 4 characters".
 
-## Purchase order total has a maximum
+## Total limit is checked against the maximum approval total
 
-Lines 520-520
+Lines 524-524
 
-Asked as: PO total too high; amount over maximum; total exceeds limit; approval limit exceeded
+Asked as: total above maximum; total exceeds limit; max approval total reached; total limit error
 
-A purchase order total must not exceed MAX_APPROVAL_TOTAL.
+A purchase order's total (total) must not be more than the maximum approval total (constants.MAX_APPROVAL_TOTAL). A total equal to the maximum passes the check.
 
-## Division must be allocated to the job only on create or change
+## Child POs must be One-Time
 
-Lines 524-545
+Lines 525-525
 
-Asked as: division not on job; division mismatch error; old PO can't change division; division not allocated to job
+Asked as: child must be one-time; child PO type error; child PO not one-time; child type wrong
 
-Turbo checks that the PO's division is allocated to its job only when the PO is created or when its job or division changes. Older POs with a legacy allocation mismatch can still be edited for other fields.
+A child PO must have type One-Time: "child POs must be of type One-Time".
 
-## Purchase order job must be Active and match branch
+## PO job must be Active and match branch and division
 
-Lines 533-547
+Lines 528-551
 
-Asked as: job is closed; job not active; branch doesn't match job; wrong branch for job
+Asked as: job not active; job status must be active; branch must match job; invalid job reference
 
-When a purchase order has a job, the job must exist ("invalid job reference") and have status Active ("Job status must be Active"). The PO branch must match the job's branch: "branch must match the selected job".
+A job on a purchase order must exist ("invalid job reference") and have status Active ("Job status must be Active"). The PO branch must match the job's branch ("branch must match the selected job"). The division must be allocated to the job, but Turbo checks this only when the PO is created or its job or division changes.
 
-## Category must belong to the PO's job
+## Category must belong to the job, checked on create or change
 
-Lines 549-553
+Lines 553-557
 
-Asked as: category not on job; category doesn't match job; no category without job; category not found error
+Asked as: category not found; category wrong for job; category must belong to job; category on PO without job
 
-Turbo checks the category only when the PO is created or its job or category changes. The category must exist ("category not found") and belong to the PO's job ("category must belong to the selected job"). A PO with no job can't have a category.
+A category must exist ("category not found") and belong to the PO's job ("category must belong to the selected job"). A PO with no job cannot have a category. Turbo checks this only when the PO is created or its job or category changes, so older POs can be edited for other fields.
 
-## Covered within project budget needs a project job
+## Budget confirmation needs a project job
 
-Lines 555-568
+Lines 559-572
 
-Asked as: covered within budget not allowed; budget confirmation rejected; covered in project budget error; budget tick needs project
+Asked as: covered within project budget; budget confirmation refused; project budget checkbox; budget confirmation proposal job
 
-Turbo refuses "covered within project budget" on a PO with no job, or whose job is a proposal. The message is "covered within project budget may only be confirmed for purchase orders linked to a project job".
+"Covered within project budget" can be confirmed only on a PO linked to a project job. It is refused with no job, or when the job is a proposal.
 
-## Approver must be valid for the first approval stage
+## Validation stops early if division or kind failed
 
-Lines 576-614
+Lines 574-578
 
-Asked as: approver not allowed; wrong first approver; can't pick this approver; approver invalid for stage
+Asked as: approvers not checked after error; division error stops approvers; kind error skips approver check; validation stopped early
 
-Turbo refuses an approver who is not a first-stage approver for the PO's division, total in home currency, kind and job presence: "selected approver is not valid for first-stage approval". A permitted bypass for the owner also counts as valid.
+If the division or the kind already failed validation, Turbo returns those errors and does not check the approvers against the approval policy.
 
-## Second approval requires a valid priority second approver
+## Approver must suit the approval policy
 
-Lines 616-627
+Lines 580-618
 
-Asked as: second approval needed; no second approver; second approver invalid; no approvers available
+Asked as: approver not first-stage; approver policy rejects approver; selected approver not valid; approver fails approval policy
 
-When the approval policy requires a second approval, the PO needs a priority second approver: "priority second approver is required when second approval is required". That person must be a valid second-stage approver: "selected priority second approver is not valid for second-stage approval". Turbo reports an empty first-stage pool ("no configured first-stage approvers are available for this purchase order") only when the chosen approver is not valid for the stage. It reports an empty second-stage pool ("no configured second-stage approvers are available for this purchase order"). Policy checks run only outside legacy mode.
+Turbo checks the first approver against the approval policy for the division, approval total (home currency), kind and job presence. The approver must be a first-stage approver or valid by bypass: "selected approver is not valid for first-stage approval". Turbo skips this check in legacy mode.
 
-## Priority second approver cleared when not needed
+## Approval checks skipped in legacy mode
 
-Lines 628-630
+Lines 580-580
 
-Asked as: second approver still set; remove second approver; unwanted second approver; second approver not needed
+Asked as: legacy mode approver check; legacy validation approvers skipped; approver checks off in legacy; legacy mode validation
 
-When no second approval is required, Turbo clears any priority second approver that was set.
+When ValidatePurchaseOrder runs in legacy mode, Turbo skips the approver and second approver policy checks. All other validations still run.
 
-## Editing a first-approved PO resets its approvals
+## Second approval rules
 
-Lines 636-808
+Lines 620-634
 
-Asked as: approval lost after editing; edit resets approval; approver gets email again; approved PO changed back
+Asked as: second approval required; priority second approver required; second approver not second-stage; remove second approver when not needed
 
-When a PO is Unapproved with a first approval and no second approval, a meaningful edit clears the approvals (approved, second approval and second approver) and sends the approver a new request. The submitted approver stays. Changes to approval, rejection, cancel, close, number and status fields don't count as meaningful. A PO without a first approval is not reset, so edits to drafts send no new email.
+When the policy requires a second approval, a priority second approver is required ("priority second approver is required when second approval is required") and must be a second-stage approver. Turbo refuses if no first-stage or second-stage approvers are configured. When second approval is not required, Turbo clears any priority second approver.
 
-## Revised purchase order allows only certain field changes
+## Invalid or missing second approver pool and approver
 
-Lines 656-711
+Lines 620-631
 
-Asked as: can't edit revision field; revision field locked; can't change revised PO; revision changes refused
+Asked as: no second-stage approvers; no first-stage approvers configured; second approver pool empty; approver pool missing
 
-On a revision awaiting approval, the creator may change only the total, currency, approvers, description, scope of services, division, category, job and attachment. A budget confirmation may change only with a new job. Any other change is refused with the message in revisionFieldLockedMessage.
+When second approval is required, the priority second approver is required. It must be valid for second-stage approval. If no second-stage approvers are configured, Turbo refuses with "no configured second-stage approvers are available for this purchase order". If no first-stage approvers are configured and the chosen approver is not valid either, Turbo refuses with "no configured first-stage approvers are available for this purchase order".
 
-## Revision job can be swapped but not added or removed
+## Only first-approved Unapproved POs reset approval on edit
 
-Lines 713-732
+Lines 640-658
 
-Asked as: can't add job to revision; can't remove job; change job on revision; child PO job changed
+Asked as: PO reset after edit; editing resets approval; approvals cleared after edit; approver asked again
 
-A revision can move a PO from one job to another. It cannot add a job ("a revision cannot add a job to a purchase order that has none") or remove one ("a revision cannot remove the job"). A child PO must keep its parent's job ("a child purchase order must keep the job of its parent").
+A meaningful edit resets approvals only when the PO is Unapproved, has a first approval (approved) and has no second approval. A PO with no first approval keeps its state and does not re-notify the approver. Changes only to the status, approval, rejection, cancel, close fields or po_number do not count as meaningful.
+
+## Revisions can change only some fields
+
+Lines 660-715
+
+Asked as: revision field can't change; only some fields on revision; revised PO field refused; budget confirmation on revision
+
+On a revision that awaits approval, the creator can change only the total, currency, approvers, description, scope of services, division, category, job and attachment. The budget confirmation can change only with a new job. Other changes are refused with "only the total, currency, approvers, description, scope of services, division, category, job and attachment can change on a revised purchase order, and the budget confirmation only with a new job".
+
+## Revision locked fields cannot change
+
+Lines 692-715
+
+Asked as: revision_field_locked; locked field on revision; can't change revised PO field; revision lock message
+
+On a revision, changing a field outside the allowed list is refused with code revision_field_locked. The message says only the total, currency, approvers, description, scope of services, division, category, job and attachment can change, and the budget confirmation only with a new job. Created and updated dates are ignored.
+
+## Revision job changes are limited
+
+Lines 717-736
+
+Asked as: add job to revision; remove job from revision; child keeps parent job; move revision to other job
+
+A revision can move a PO to another job but cannot add or remove a job. A child PO must keep its parent's job. Messages: "a revision cannot add a job to a purchase order that has none", "a revision cannot remove the job", "a child purchase order must keep the job of its parent".
+
+## Revision with a new job: category and budget confirmation reset unless re-sent
+
+Lines 737-786
+
+Asked as: category cleared after job change; budget confirmation reset new job; revised job removes category; new job resets budget
+
+When a revision changes the job of a purchase order, Turbo clears the category if the request does not send a category. Turbo also sets the budget confirmation (covered_within_project_budget) to false if the request does not send it. Both belonged to the old job.
+
+## Category is checked against the job only on create or change
+
+Lines 738-771
+
+Asked as: category check on edit; old PO category mismatch; category wrong without job; category not found on edit
+
+Turbo checks that a PO's category belongs to its job only when the PO is new or its job or category changes. An older PO with a mismatched category can still be edited for other fields. Turbo refuses a category on a PO without a job with the message "category must belong to the selected job", and an unknown category with "category not found".
+
+## Meaningful edit resets first approval
+
+Lines 787-812
+
+Asked as: edit clears approvals; meaningful edit resets approval; first approval cleared on edit; resubmit rejected resets approval
+
+When a PO has a first approval but no second approval and is still Unapproved, a meaningful edit clears the approvals and the approver is asked again. Edits to approval, rejection, cancel, close, number and status fields do not count. A PO with no first approval is not reset. Resubmitting a rejected revision resets approval even with no changes.
 
 ## Resubmitting a rejected revision restarts approval
 
-Lines 801-805
+Lines 805-809
 
-Asked as: resubmit rejected revision; revision approval restarts; rejected revision sent again
+Asked as: resubmit rejected revision; approval restarts after rejection; rejected revision saved again; first approver notified again
 
-Resubmitting a rejected revision restarts its approval even when nothing changed, if it already had a first approval.
+When a revision that has been rejected is saved again by the creator, Turbo restarts its approval even if nothing changed, so that the first approver is asked and told.
 
-## Revision email goes to approver after approval-relevant changes
+## Revision approver email on changes
 
-Lines 810-982
+Lines 814-835
 
-Asked as: approver emailed after revision; revision email not sent; what changed email; approver told about edit
+Asked as: revision approver email; approver emailed on revision edit; email on revision change; blank currency email
 
-When a revision with no first approval is updated, Turbo emails the approver if it was rejected before, or if the approver, total, currency, job, description, division, category or attachment changed. A blank currency counts as the home currency. The email shows the previous value of each changed field. Turbo names a scope of services change as added, changed or removed.
+An edit to a revision with no first approval emails the approver when it is a resubmission after rejection, or the approver, total, currency, job, description, scope of services, division, category or attachment changes. A blank currency counts as home currency.
 
-## New PO sends approval email to approver
+## Revision changes that trigger a new approver email
 
-Lines 984-1008
+Lines 819-835
 
-Asked as: new PO email to approver; approver not notified; notification when PO created; revision notification sent
+Asked as: approver email again; revision changed notification; email after rejected revision; currency blank no email
 
-When a PO is created with an approver, Turbo sends that approver a notification. The revision template is used for revisions. Turbo creates the notification before saving and sends it after the save succeeds.
+For a revision with no first approval, Turbo emails the approver again when the revision was rejected, or when the total, the currency, the approver, the job, the description, the scope of services, the division, the category or the attachment changes. A blank currency counts as the home currency, so filling it in does not trigger an email.
 
-## Expense editing lock blocks purchase order saves
+## Attachment change is described as added, replaced or removed
 
-Lines 1017-1019
+Lines 841-858
 
-Asked as: expenses lock blocks PO; can't save PO expenses locked; editing locked by expenses; expense edit block
+Asked as: attachment added replaced removed; attachment change label; file replaced message; attachment name changed
 
-Turbo refuses to create or update a purchase order when checkExpensesEditing refuses. This file does not show the rule that decides it.
+Turbo treats an update as an attachment change when a new file is uploaded or the attachment name differs. It calls the change "added" when there was no attachment before, "removed" when the file is cleared without a new upload, and "replaced" otherwise.
 
-## Only the creator can edit an unapproved purchase order
+## Approver email text uses approval total with currency
 
-Lines 1023-1102
+Lines 860-864
 
-Asked as: someone else's PO; can't edit colleague's PO; not my purchase order; PO already approved can't edit
+Asked as: approval email amount; email shows approval total; email currency wrong; email shows per occurrence total
 
-On create, the PO's uid must equal the signed-in user's id, or Turbo says "uid must be equal to the authenticated user's id". On update, only the creator can edit: "only the creator can edit this purchase order". The creator (uid) cannot be changed: "uid cannot be changed". Only POs with status Unapproved can be edited: "only unapproved purchase orders can be edited". Sign-in is required.
+The approval email and the approval total text show the approval total (approval_total), not the per-occurrence total, in the PO's currency. A blank currency means the home currency.
 
-## Revised purchase order refuses changes to locked fields
+## Revision approval email shows previous values
 
-Lines 1103-1118
+Lines 908-986
 
-Asked as: revision field locked error; can't change field on revision; revision locked fields; revised PO change refused
+Asked as: revision email previous values; email shows none; old value in email; scope changed email
 
-When the creator saves an Unapproved revision, Turbo compares the submitted values with the original. If a field outside the editable list changed, Turbo refuses with code revision_field_locked and the message "only the total, currency, approvers, description, scope of services, division, category, job and attachment can change on a revised purchase order, and the budget confirmation only with a new job". This check runs before the record is cleaned.
+The approval email for a revision shows each previous value only when it changed. A blank previous value shows as "none". The email names scope changes as added, changed or removed, and attachment changes as added, replaced or removed.
 
-## Revision job change must pass the job-change check
+## New POs notify the approver
 
-Lines 1119-1127
+Lines 988-1012
 
-Asked as: revision job change refused; job change error on revision; can't switch job on revision; job field error on revision
+Asked as: new PO email approver; approver notified on create; no email after create; approver email on save
 
-When the creator saves an Unapproved revision, Turbo calls RevisionJobChangeRefusal with the original PO and the submitted job. If it returns a code, Turbo refuses the save and shows that code and message on the job field. The function's own rules are not repeated here.
+When a PO is created, Turbo notifies its approver by email after the save succeeds. It sends nothing if there is no approver.
 
-## Revision job change resets category and budget confirmation
+## Only the creator can create or edit a PO
 
-Lines 1128-1137
+Lines 1019-1093
 
-Asked as: category cleared after job change; budget confirmation reset; job change clears category; category removed when changing job
+Asked as: only creator can edit; uid cannot be changed; can't change PO owner; not my PO to edit
 
-When a revision changes the job, Turbo clears the category and the covered-within-budget confirmation unless the request sets them again.
+A new PO's owner (uid) must be the signed-in user: "uid must be equal to the authenticated user's id". Only the creator can edit it: "only the creator can edit this purchase order". The owner cannot be changed: "uid cannot be changed". Sign-in is required.
 
-## PO group cannot be set or changed here
+## Division must be active and user must be allowed the branch
 
-Lines 1141-1159
+Lines 1020-1023
 
-Asked as: add PO to group; move PO group; group not saving; can't set group
+Asked as: division inactive; user not allowed branch; expense editing closed; division must be active
 
-A create or update cannot join a PO to a group or move it between groups: "po_group can only be set when a purchase order group is created". Only the purchase order groups route assigns a group.
+On save, Turbo requires the division to be active and checks that the user can use the PO's branch. It also refuses edits when expense editing is closed (checkExpensesEditing).
 
-## Create and update keep status Unapproved
+## Editing is blocked during expense editing lock
 
-Lines 1161-1175
+Lines 1021-1023
 
-Asked as: status wrong on save; can't set status to active; save PO as active; status must be unapproved
+Asked as: expense editing locked; can't save PO locked; expense editing lock; checkExpensesEditing refused
 
-Create and update requests must send status Unapproved: "status must be Unapproved when creating or updating purchase orders". A PO becomes Active, Cancelled or Closed only through the dedicated action endpoints.
+Before saving a PO, Turbo runs a check on whether expense editing is allowed (checkExpensesEditing) and refuses the save if that check fails. The rule for the check lives in another file.
 
-## Purchase order creator must be allowed to use the branch
+## New PO's owner must be the signed-in user
 
-Lines 1186-1240
+Lines 1026-1053
 
-Asked as: can't use PO branch; branch not allowed for me; division inactive validation error; validation error on save
+Asked as: created PO owner wrong; uid must match user; authentication required create PO; sign in required to create
 
-After cleaning, Turbo checks via EnsureUserCanUseRecordBranch that the signed-in user may use the PO's branch. It also requires the division to be active through EnsureActiveDivision, and fails with "Validation error" if it is not.
+When a PO is created, its owner (uid) must equal the signed-in user, or Turbo refuses with "uid must be equal to the authenticated user's id". A request with no signed-in user is refused with "authentication is required".
 
-## Duplicate attachment file refused
+## Only Unapproved POs can be edited
 
-Lines 1200-1233
+Lines 1095-1179
 
-Asked as: file already uploaded; duplicate attachment; same document attached twice; attachment already used
+Asked as: only unapproved can edit; can't edit approved PO; status must be unapproved; edit approved PO refused
 
-Turbo hashes a new attachment and refuses it if another purchase order has the same file: "This file has already been uploaded to another purchase order". Removing the attachment clears the stored hash. Otherwise the hash stays.
+Editing a purchase order is refused unless it is Unapproved: "only unapproved purchase orders can be edited". Create and update requests must keep status Unapproved: "status must be Unapproved when creating or updating purchase orders". Other status changes use the dedicated actions.
 
-## Division must be active when saving a purchase order
+## Job change on a revision clears category and budget confirmation
 
-Lines 1235-1240
+Lines 1132-1141
 
-Asked as: division inactive on PO; can't use division; division field error; inactive division save
+Asked as: job change revision clears category; revision new job budget cleared; changed job reset category; revision job change resets
 
-Turbo checks that the purchase order's division is active (EnsureActiveDivision) before validation. If the check fails, Turbo refuses the save with a "Validation error" for the division field.
+When a revision changes the job, Turbo clears the category and the budget confirmation unless the request sets them again.
 
-## Purchase order approval-required email is sent after save
+## PO group cannot be changed by edit
 
-Lines 1241-1274
+Lines 1145-1163
 
-Asked as: approval email not received; email after failed save; no email on save error; approval email timing
+Asked as: po_group can't change; po group error; set po group on update; po group only on group creation
 
-When an approval email is needed, the notification record is created while the purchase order is processed. Turbo sends it only after the save succeeds, so a failed save sends no email.
+A PO's group (po_group) cannot be set or changed on create or update: "po_group can only be set when a purchase order group is created".
 
-## Purchase order saves pass through validation before email
+## Status must stay Unapproved on create or edit
 
-Lines 1241-1245
+Lines 1165-1179
 
-Asked as: no notification sent; validation failed no email; notification after checks; PO email after validation
+Asked as: status must be unapproved create; status change refused on save; create PO status error; unapproved status required
 
-After the attachment, division and validation checks (ValidatePurchaseOrder with legacyMode false), Turbo creates the approval notification. A record that fails any check gets no notification.
+Create and edit requests must keep the status Unapproved. Otherwise Turbo refuses with "status must be Unapproved when creating or updating purchase orders".
 
-## Unchanged edits send no approval email
+## Resetting approval keeps the submitted approver
 
-Lines 1265-1273
+Lines 1181-1202
 
-Asked as: editing PO sends email; no email on unchanged edit; unexpected approver email; why email sent on update
+Asked as: approvals reset keeps approver; second approver cleared on reset; approver kept after reset; reset clears second approval
 
-An update to an existing purchase order sends an approval email only when its approvals were reset or a revision change needs the approver told (revisionChangeNeedsApproverEmail). Otherwise Turbo sends no email.
+When a meaningful edit resets approval, Turbo clears the first approval, the second approval and the second approver. Turbo keeps the approver that the creator submitted as the next first-stage approver.
+
+## Duplicate attachment refused
+
+Lines 1204-1237
+
+Asked as: duplicate attachment; file already uploaded another PO; same file twice; attachment already used
+
+Turbo hashes a new attachment and refuses it if another purchase order has the same file: "This file has already been uploaded to another purchase order". Removing the attachment clears the hash.
+
+## Attachment hash is set or cleared
+
+Lines 1204-1236
+
+Asked as: attachment hash; hash cleared on remove; file hash stored; hash kept when file kept
+
+When a new attachment is uploaded, Turbo calculates its hash and stores it as attachment_hash. When the attachment is removed, Turbo clears the hash. When the file is kept, the hash stays.
+
+## Which PO saves send an approver email
+
+Lines 1255-1277
+
+Asked as: which saves email approver; approver emailed on update; update sends email; revision email template
+
+A new PO emails its approver, if it has one. An update emails the approver when approvals are reset or when a revision changes what the approver must do. A revision gets the revision email template. Other updates send no email.

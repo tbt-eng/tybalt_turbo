@@ -11,7 +11,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	validation "github.com/pocketbase/ozzo-validation/v4"
@@ -281,25 +280,13 @@ func applyRequestData(r *core.Record, data map[string]any) error {
 const scopeOfServicesMax = 5000
 
 // cleanScopeOfServices checks a Scope of Services and returns it as it is
-// stored. Staff line it up with spaces in a fixed-width box, and it prints
-// as typed, so only blank lines at the start and spaces at the end are
-// dropped. Text of only spaces is blank.
+// stored: see utilities.NormalizeScopeOfServices.
 func cleanScopeOfServices(value any) (string, error) {
 	scope, ok := value.(string)
 	if !ok {
 		return "", workflowError("Scope of Services must be text.")
 	}
-	scope = strings.TrimRightFunc(scope, unicode.IsSpace)
-	for {
-		line, rest, found := strings.Cut(scope, "\n")
-		if !found || strings.TrimSpace(line) != "" {
-			break
-		}
-		scope = rest
-	}
-	if strings.TrimSpace(scope) == "" {
-		return "", nil
-	}
+	scope = utilities.NormalizeScopeOfServices(scope)
 	if utf8.RuneCountInString(scope) > scopeOfServicesMax {
 		return "", workflowError(fmt.Sprintf("Scope of Services must be %d characters or fewer.", scopeOfServicesMax))
 	}
