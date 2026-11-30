@@ -19,8 +19,20 @@ Select **Inactive** to list people who are not active.
 
 You can change your own admin profile in the same way.
 
+## Make a person a project approver
+
+Only an admin can do this.
+
+1. Find the person in **Admin Profiles**.
+2. Select **Edit**.
+3. In **Add Claim**, select **project_authorization**.
+4. Enter the **Project Approval Limit** in whole dollars.
+5. Select **Save**.
+
+Turbo saves a project approver only with a limit. A project approver who has no limit must get one before the next save.
+
 ## Who can change what
 
-- An admin changes every value, and the person's claims and PO approval limits.
+- An admin changes every value, and the person's claims, PO approval limits and project approval limit.
 - HR changes most values, but not claims or limits.
 - Staff who manage time off change **Opening Date**, **Opening OP**, **Opening OV** and **Payroll ID**.

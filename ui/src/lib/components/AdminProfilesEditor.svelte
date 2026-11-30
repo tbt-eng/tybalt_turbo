@@ -6,6 +6,8 @@
   import DsActionButton from "$lib/components/DSActionButton.svelte";
   import DsDateInput from "$lib/components/DSDateInput.svelte";
   import DsLabel from "$lib/components/DsLabel.svelte";
+  import ProjectLimitInput from "$lib/components/jobs/ProjectLimitInput.svelte";
+  import { validProjectLimit, wholeCAD } from "$lib/jobRequests";
   import {
     DATE_INPUT_MIN,
     currentYearStartMinusDays,
@@ -22,6 +24,7 @@
     UserClaimsResponse,
     DivisionsResponse,
     PoApproverPropsResponse,
+    ProjectAuthorizationPropsResponse,
     SelectOption,
   } from "$lib/pocketbase-types";
   import type { AdminProfilesEditPageData } from "$lib/svelte-types";
@@ -34,6 +37,9 @@
   import { resolve } from "$app/paths";
 
   const PO_APPROVER_CLAIM_NAME = "po_approver";
+  const PROJECT_AUTHORIZATION_CLAIM_NAME = "project_authorization";
+  // The save sends the limit under this key, and a refusal names it.
+  const PROJECT_LIMIT_FIELD = "project_authorization_max_value";
   const HR_EDITABLE_FIELDS = [
     "active",
     "allow_personal_reimbursement",
@@ -141,6 +147,9 @@
   let selectedClaimId = $state("");
   let poApproverUserClaimId = $state<string | null>(null);
   let claimsLoaded = $state(false);
+  // The project approval limit. It is saved with the claims, in one step on
+  // the server, which refuses a holder without a limit.
+  let projectLimit = $state<number | null>(null);
 
   const initialPoApproverMaxAmount = untrack(() =>
     normalizeNumber(data.item.po_approver_max_amount),
@@ -194,6 +203,12 @@
     const claimId = getPoApproverClaimId();
     return claimId !== "" && stagedClaimIds.includes(claimId);
   });
+  const projectAuthorizationClaimId = $derived(
+    allClaims.find((c) => c.name === PROJECT_AUTHORIZATION_CLAIM_NAME)?.id ?? "",
+  );
+  const hasProjectAuthorizationClaim = $derived(
+    projectAuthorizationClaimId !== "" && stagedClaimIds.includes(projectAuthorizationClaimId),
+  );
 
   onMount(async () => {
     await branchesStore.init();
@@ -373,7 +388,7 @@
       stagedClaimIds = list.map((uc) => uc.cid);
       const poEntry = list.find((uc) => uc.expand?.cid?.name === PO_APPROVER_CLAIM_NAME);
       poApproverUserClaimId = poEntry?.id ?? poApproverUserClaimId;
-      await reloadPoApproverProps();
+      await Promise.all([reloadPoApproverProps(), reloadProjectLimit(list)]);
     } catch {
       originalUserClaims = [];
       stagedClaimIds = [];
@@ -381,6 +396,23 @@
       resetPoApproverPropsState();
     } finally {
       claimsLoaded = true;
+    }
+  }
+
+  // The limit is admin-only, as is the claims section that shows it.
+  async function reloadProjectLimit(claims: UserClaimsResponse[]) {
+    projectLimit = null;
+    const entry = claims.find((uc) => uc.expand?.cid?.name === PROJECT_AUTHORIZATION_CLAIM_NAME);
+    if (!isAdmin || !entry) return;
+    try {
+      const props = await pb
+        .collection("project_authorization_props")
+        .getFirstListItem<ProjectAuthorizationPropsResponse>(
+          pb.filter("user_claim = {:id}", { id: entry.id }),
+        );
+      projectLimit = props.max_value ?? null;
+    } catch {
+      // No limit yet: the field shows empty and the save asks for one.
     }
   }
 
@@ -568,6 +600,11 @@
         ? `${poApproverDivisions.length} division`
         : `${poApproverDivisions.length} divisions`;
     return `po_approver • ${divisionsLabel}`;
+  }
+
+  function projectAuthorizationClaimLabel(): string {
+    const limit = validProjectLimit(projectLimit) ? wholeCAD(projectLimit) : "No limit set";
+    return `${PROJECT_AUTHORIZATION_CLAIM_NAME} • ${limit}`;
   }
 
   async function persistPoApproverProps() {
@@ -797,6 +834,8 @@
         body: {
           admin_profile: payload,
           claim_ids: stagedClaimIds,
+          // Sent, even when empty, only while the claim is staged.
+          ...(hasProjectAuthorizationClaim ? { [PROJECT_LIMIT_FIELD]: projectLimit } : {}),
         },
       });
 
@@ -1074,9 +1113,17 @@
         <h2 class="text-lg font-semibold">Claims</h2>
         <div class="flex flex-row flex-wrap gap-2">
           {#each stagedClaimIds as cid (cid)}
+            {@const isProjectClaim = cid === projectAuthorizationClaimId}
+            {@const projectLimitMissing = isProjectClaim && !validProjectLimit(projectLimit)}
             <span class="flex items-center gap-1">
-              <DsLabel color={cid === getPoApproverClaimId() ? "purple" : "cyan"}
-                >{cid === getPoApproverClaimId() ? poApproverClaimLabel() : claimNameFor(cid)}
+              <DsLabel
+                tone={projectLimitMissing ? "warning" : undefined}
+                color={cid === getPoApproverClaimId() || isProjectClaim ? "purple" : "cyan"}
+                >{cid === getPoApproverClaimId()
+                  ? poApproverClaimLabel()
+                  : isProjectClaim
+                    ? projectAuthorizationClaimLabel()
+                    : claimNameFor(cid)}
                 <DsActionButton
                   transparentBackground={true}
                   title="Remove claim"
@@ -1101,6 +1148,23 @@
         >
           {#snippet optionTemplate(item)}{item.name}{/snippet}
         </DsSelector>
+
+        {#if hasProjectAuthorizationClaim}
+          <ProjectLimitInput
+            bind:value={
+              () => projectLimit,
+              (next) => {
+                projectLimit = next;
+                clearFieldError(PROJECT_LIMIT_FIELD);
+              }
+            }
+            uiName="Project Approval Limit"
+            fieldName={PROJECT_LIMIT_FIELD}
+            {errors}
+            required
+            noLimit
+          />
+        {/if}
       </div>
 
       {#if hasPoApproverClaim}

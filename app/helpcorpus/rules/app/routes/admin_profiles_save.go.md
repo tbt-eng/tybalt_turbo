@@ -1,220 +1,252 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/admin_profiles_save.go","sha256":"1ca476a6327881951e1919f61268c388b1da055c7c20835426ad28ccbdd19b6e","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/admin_profiles_save.go","sha256":"6a88886d9f8324009ba563353801875d193f4b938c1cac47de685f3ef84ffe5a","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/admin_profiles_save.go
 
-## HR can edit only a fixed set of admin profile fields
+## Project approval limit errors show on the project approval limit field
 
-Lines 22-38
+Lines 29-31
 
-Asked as: HR edit fields; hr can change which profile fields; limited fields for HR; HR staff salary edit
+Asked as: project approval limit error; limit error on wrong field; admin profile validation error; max value field error
 
-A person with the HR claim (hr) can change only these admin profile fields through the limited save: active, allow_personal_reimbursement, default_branch, default_charge_out_rate, job_title, mobile_phone, off_rotation_permitted, opening_date, opening_op, opening_ov, payroll_id, personal_vehicle_insurance_expiry, salary, skip_min_time_check and time_sheet_expected.
+When Turbo refuses a save because of the project approval limit, it reports the error on the field project_authorization_max_value. The message that Turbo gives is "admin profile validation error". The limit is part of the request for a save with claims.
 
-## Time off manager can edit only four admin profile fields
+## Project approval limit left out keeps stored limit; null clears it
 
-Lines 40-45
+Lines 33-54
 
-Asked as: time off manager edit; time off fields only; opening balance edit for time off; time off manager permissions
+Asked as: leave limit blank; clear approval limit; null approval limit; limit not changing on save
 
-A person with the time off manager claim (time_off_manager) can change only opening_date, opening_op, opening_ov and payroll_id through the limited save.
+When an admin saves an admin profile with claims, a project approval limit (project_authorization_max_value) that the request leaves out means keep the stored limit. A limit sent as null means no limit. For a holder of the project approval claim (project_authorization), null is refused as 'A project approver needs a project approval limit.'
+
+## HR can edit a set list of profile fields
+
+Lines 56-72
+
+Asked as: what can HR edit; HR profile fields; HR edit salary and phone; edit payroll fields
+
+A holder of the hr claim can edit: active, allow_personal_reimbursement, default_branch, default_charge_out_rate, job_title, mobile_phone, off_rotation_permitted, opening_date, opening_op, opening_ov, payroll_id, personal_vehicle_insurance_expiry, salary, skip_min_time_check and time_sheet_expected.
+
+## Time off manager can edit only four profile fields
+
+Lines 74-79
+
+Asked as: time off manager edit rights; time off manager fields; what can time off manager change; time off only fields
+
+A holder of the time off manager claim can edit only opening_date, opening_op, opening_ov and payroll_id. A person with both claims gets both lists.
 
 ## Only admins can save an admin profile with claims
 
-Lines 49-55
+Lines 83-89
 
-Asked as: save profile with claims; claims permission denied; not allowed to set claims; save admin profile roles
+Asked as: cannot save admin profile; no permission admin save; save claims not allowed; only admins save claims
 
 Saving an admin profile together with its claims requires the admin claim. Anyone else gets the message "you do not have permission to save admin profiles with claims".
 
-## Invalid request body is refused on admin profile save
+## Save with claims creates or updates in one transaction
 
-Lines 57-63
+Lines 99-124
 
-Asked as: bad request body; cannot read request; malformed profile save; invalid body on save
+Asked as: save claims transaction; new admin profile creation; update profile and claims together; record id blank create
 
-Both admin profile saves refuse a request body that cannot be read, with the message "invalid request body".
+The save with claims runs in one transaction: the claims, the project approval limit and the profile are saved together. A request with no record id creates a new admin profile. A request with an id updates that profile.
 
-## Admin profile save is all or nothing
+## Save with claims: errors from the save are shown as validation errors
 
-Lines 67-84
+Lines 109-118
 
-Asked as: partial save; save half done; changes rolled back; nothing saved after error
+Asked as: validation error on save; save with claims failed; changes rolled back after error; claims not saved after failure
 
-Turbo saves the admin profile and its claim changes in one transaction. If any step fails, nothing is saved. Validation failures show "Validation error".
+When saving with claims fails a validation, Turbo shows a 'Validation error' with the failing fields. Errors that carry their own message and fields, such as 'admin profile validation error', are returned as they are. The transaction does not commit the claim and limit changes when the save fails.
 
-## Saving without a record id creates a profile
+## Limited save needs HR or time off manager claim
 
-Lines 86-90
+Lines 130-140
 
-Asked as: create new admin profile; add new profile; no id on profile save; new profile created
+Asked as: cannot save limited fields; limited save permission denied; no permission limited save; who can use limited save
 
-When the admin save has no record id, Turbo creates a new admin profile and answers as created. With an id, it updates that profile.
+The limited admin profile save requires the hr claim or the time off manager claim (time_off_manager). Anyone else gets "you do not have permission to save limited admin profile fields".
 
-## Limited admin profile save needs HR or time off manager claim
+## Limited save requires a record id and changes
 
-Lines 96-106
+Lines 142-165
 
-Asked as: cannot save limited profile; no hr rights to edit profile; limited edit permission denied; hr or time off access
+Asked as: record id missing; no fields changed error; limited save needs id; nothing to save profile
 
-Turbo refuses a limited admin profile save unless the person has the HR claim (hr) or the time off manager claim (time_off_manager). The message is "you do not have permission to save limited admin profile fields".
+The limited save needs a record id ("record id is required"). It also needs at least one field change ("at least one admin profile field change is required").
 
-## Limited admin profile save requires a record id
+## Limited save checks the fields before it saves
 
-Lines 108-114
+Lines 167-169
 
-Asked as: missing record id; no id for limited save; record id needed profile
+Asked as: one field refused whole save; disallowed field in request; fields checked before save; partial save blocked
 
-Turbo refuses a limited admin profile save with no record id. The message is "record id is required".
+In the limited save, Turbo checks every field in the request against the fields allowed for the person's claims (HR, time off manager, or both) before it starts the save. One disallowed field refuses the whole request, and Turbo saves nothing.
 
-## Limited save needs at least one field change
+## Limited save returns 'Validation error' for invalid values
 
-Lines 123-131
+Lines 180-189
 
-Asked as: nothing to change profile; empty profile update; no fields submitted; blank admin profile change
+Asked as: invalid value in limited save; limited save validation; bad value profile field; field value rejected
 
-Turbo refuses a limited admin profile save that has no field changes (missing or empty admin_profile). The message is "at least one admin profile field change is required".
-
-## Limited save refuses fields outside the person's claims
-
-Lines 133-135
-
-Asked as: field not allowed to edit; edit forbidden field profile; some fields not permitted; mixed allowed and blocked fields
-
-If a limited save includes any field the person's claims do not allow, Turbo refuses the whole save. The message is "you do not have permission to edit one or more admin profile fields". A person with both claims may edit the combined set of fields.
-
-## Limited admin profile save is all or nothing
-
-Lines 138-155
-
-Asked as: limited save rollback; failed profile update keeps old data; partial limited update
-
-Turbo saves a limited admin profile change in one transaction. When the save fails, it stores none of the changes. A failed save returns the hook error or a "Validation error".
+When a limited save fails a validation, Turbo shows a 'Validation error' with the failing fields. The save is in a transaction, so no change is kept.
 
 ## Limited save returns only the fields the person may edit
 
-Lines 157-160
+Lines 191-194
 
-Asked as: what fields come back; limited save response fields; returned profile fields after save
+Asked as: limited save response fields; what does save return; editable fields returned; response after profile edit
 
-After a limited save, Turbo returns the record id and only the fields that the person's claims allow them to edit, not the full profile.
+After a limited save, the response lists only the person's editable fields and their saved values.
 
-## Admin profile to update must exist
+## Save with claims: no record id creates a new admin profile
 
-Lines 180-192
+Lines 209-213
 
-Asked as: profile not found; update unknown profile; missing admin profile id
+Asked as: add new admin profile; create profile without id; new profile uid change; make new admin profile
 
-Turbo refuses to update an admin profile whose id is not found, with the message "admin profile not found". The limited save does the same.
+When a save with claims has no record id, Turbo starts a new admin profile (admin_profiles) from the fields sent. When a record id is given, Turbo loads that profile and updates it. A new profile has no earlier uid, so the rule that a uid cannot change applies only to updates.
 
-## Admin profile uid cannot be changed
+## Updating a missing admin profile is refused
 
-Lines 193-225
+Lines 214-226
 
-Asked as: change uid; uid mismatch on profile; edit user id profile
+Asked as: profile not found; wrong record id; admin profile missing; update nonexistent profile
 
-When Turbo updates an existing admin profile, it refuses a uid that differs from the stored one. The message is "uid cannot be changed".
+When the record id matches no admin profile, the save with claims or the limited save fails with "admin profile not found".
 
-## Admin profile requires a uid
+## Missing admin_profile in a save with claims is treated as empty
 
-Lines 201-213
+Lines 230-233
 
-Asked as: blank uid; no uid on profile; uid missing profile save
+Asked as: no admin profile fields; empty profile in save; save claims without profile details; blank profile data
 
-Turbo refuses an admin profile save when uid is empty after trimming spaces. The message is "uid is required".
+If a save with claims has no admin_profile fields, Turbo treats them as empty. It still needs the uid of an existing profile or a uid in the fields.
 
-## Claim list is trimmed and de-duplicated
+## Admin profile needs a uid
 
-Lines 227-227
+Lines 235-247
 
-Asked as: duplicate claims; empty claim entries; claim list cleanup
+Asked as: uid required; missing user on profile; profile has no user; user field required
 
-Turbo trims each claim id, drops empty ones and removes duplicates before it syncs the claims.
+A save with claims is refused when the admin profile has no uid (the user). The error is "uid is required" on the field uid.
 
-## Saving a profile replaces the user's claims
+## Admin profile uid cannot change
 
-Lines 228-230
+Lines 248-259
 
-Asked as: remove user claims; replace roles on profile; clear all claims; claims sync on save
+Asked as: change user on profile; uid changed error; cannot switch user; different uid on update
 
-The admin save makes the user's claims match the submitted list. It deletes claims not in the list and adds missing ones, and it keeps claims already held. An empty list removes all of the user's claims.
+When an admin updates an existing admin profile, Turbo refuses a different uid. The error is "uid cannot be changed".
 
-## Claim sync runs before profile validation
+## Save with claims replaces the person's claims with the list sent
 
-Lines 228-244
+Lines 261-264
 
-Asked as: claims changed before error; claim change rollback; order of claim save
+Asked as: remove claims on save; claims list replaces old; clear all claims; claims not updated after save
 
-The admin save changes the user's claims before it runs the profile processing and the save. Both are in one transaction, so a later failure undoes the claim changes.
+Turbo ignores blank and duplicate claim ids. It deletes the person's claims that are not in the list and adds the ones they lack. An empty list removes all their claims.
 
-## Admin profile rules run before saving
+## Removing a claim is applied even if the profile save later fails
 
-Lines 232-244
+Lines 261-281
 
-Asked as: profile processing error; hook blocks profile save; profile rules fail save
+Asked as: claim removed despite error; claim removal after failed save; limit saved though save failed; partial claim change
 
-Both admin profile saves run the admin profile processing (hooks.ProcessAdminProfile) on the record before they save it. Any error from it stops the save.
+Claims and the project approval limit are synced before the profile is saved. A failure in a later step rolls back the whole transaction, so none of it is saved.
 
-## Admin profile save returns validation errors
+## Admin profile hooks run before every save
 
-Lines 239-244
+Lines 269-274
 
-Asked as: field validation errors; profile validation message; claim validation failed
+Asked as: profile processing hook; hooks before save; admin profile processing; processing step on save
 
-When saving the admin profile record or a user claim fails validation, Turbo returns "Validation error" with the field errors.
+Both the save with claims and the limited save run the admin profile processing (hooks.ProcessAdminProfile) on the record before they save it. The result of that processing is not shown in this file.
 
-## Limited save changes only the submitted fields
+## Project approver must have a project approval limit
 
-Lines 255-288
+Lines 294-316
 
-Asked as: keep other profile fields; only changed fields saved; limited save keeps claims
+Asked as: approver needs limit; project approver no limit; approval limit required; approver limit missing
 
-A limited save loads the existing profile, sets only the submitted fields and leaves claims untouched.
+A person who holds the project authorization claim (project_authorization) after the save needs a project approval limit. If the request sends null, or leaves it out when none is stored, Turbo refuses with "A project approver needs a project approval limit."
 
-## Limited save refuses an unknown admin profile
+## Limit sent for a non-approver is ignored
 
-Lines 255-267
+Lines 295-302
 
-Asked as: limited save unknown id; profile id does not exist; no such profile limited
+Asked as: limit for non approver; limit ignored no claim; why limit not saved; limit on non project user
 
-When a person saves limited fields and no admin profile has the given record id, Turbo refuses with "admin profile not found".
+A person without the project authorization claim after the save needs no limit. A limit sent for them is not saved.
 
-## Limited save runs admin profile rules before saving
+## Project approval limit must be a number
 
-Lines 273-285
+Lines 312-314
 
-Asked as: profile rules on limited save; limited save rules refuse; processing blocks limited change
+Asked as: limit not a number; approval limit text; limit must be numeric; letters in approval limit
 
-Turbo runs the admin profile processing rules (ProcessAdminProfile) on the changed record before it saves. When these rules refuse, the profile stays unchanged.
+A project approval limit that is not a JSON number is refused with "The project approval limit must be a number." This applies to a person who holds the project authorization claim.
 
-## Limited save checks every submitted field
+## Omitted project limit keeps the stored limit
 
-Lines 298-308
+Lines 315-319
 
-Asked as: check fields before save; forbidden field in limited save; blocked field in update
+Asked as: limit left out; keep existing limit; approval limit disappeared; limit reset on save
 
-Turbo refuses the whole limited save with "you do not have permission to edit one or more admin profile fields" when any submitted field is outside the person's allowed set. It checks this before it saves anything.
+When the request leaves out the project approval limit and one is already stored, Turbo keeps the stored limit. Sending null means no limit and is refused for a project approver.
 
-## Limited fields shown depend on the person's claims
+## Project limit is saved only when it changes
 
-Lines 310-323
+Lines 321-343
 
-Asked as: which fields can I edit; what can hr edit; time off editable fields; see editable profile fields
+Asked as: limit not updated; limit same value; limit record created; approval limit rejected
 
-The limited editable field set is empty without the HR claim or the time off manager claim. An HR person (the hr claim) gets the HR fields. A time off manager (the time_off_manager claim) gets the four time off fields. A person with both claims gets the union of the two sets.
+Turbo creates the limit record if the person has none. It rewrites it only when the new value differs from the stored one. A limit that the limit rules reject is refused on the field project_authorization_max_value.
 
-## Claim list ignores blank and repeated ids
+## Limited save does not change claims or project limit
 
-Lines 325-335
+Lines 357-396
 
-Asked as: duplicate claim ids; blank claim ids; repeated roles in list
+Asked as: limited save claims change; limited save limit change; does limited save touch claims; limited save keeps limit
 
-Turbo trims each claim id. It drops blank ids and repeated ids and keeps the first of each.
+The limited save changes only the allowed profile fields. It does not read claims or the project approval limit.
 
-## Claims not in the new list are removed
+## Limited save refuses an unknown profile id
 
-Lines 337-392
+Lines 363-375
 
-Asked as: remove old claims; claims dropped on save; add missing claims to user
+Asked as: unknown profile id; profile id not found; wrong profile id limited; bad id limited save
 
-When Turbo saves a profile with claims, it deletes each current claim of the user that is not in the new claim list (user_claims). It adds the claims that the user does not have yet. An empty list removes all claims of the user.
+When the profile id in a limited save does not match any admin profile, Turbo refuses with 'admin profile not found'.
+
+## Limited save refuses fields outside the allowed set
+
+Lines 406-416
+
+Asked as: field not permitted; cannot edit this field; permission denied edit fields; field outside allowed list
+
+If any submitted field is outside the person's allowed fields, Turbo refuses the whole save with "you do not have permission to edit one or more admin profile fields".
+
+## Limited save: fields allowed to a person with both claims
+
+Lines 418-431
+
+Asked as: hr and time off both; which fields with both claims; combined claims edit rights; no claims edit nothing
+
+A person who holds the HR claim (hr) may edit the HR field list. A person who holds the time off manager claim (time_off_manager) may edit the four time off manager fields. A person who holds both may edit every field in either list. A person with neither claim may edit no field.
+
+## Claim list is cleaned before it is applied
+
+Lines 433-479
+
+Asked as: duplicate claim ids; blank claim id; claim list spaces; trim claim ids
+
+Turbo trims each claim ID in the list, and ignores blank and repeated IDs, before it compares the list with the person's claims. An empty list removes all the person's claims.
+
+## New claims are created for the person
+
+Lines 485-498
+
+Asked as: add claim to person; give person new claim; assign claim to user; new claim assignment
+
+When the list of claims has a claim that the person does not hold, Turbo creates a claim assignment for that person's uid. Claims that the person already holds are left as they are.

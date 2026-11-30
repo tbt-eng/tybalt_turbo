@@ -1,6 +1,9 @@
 package routes
 
 import (
+	"bytes"
+	"database/sql"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -17,6 +20,37 @@ import (
 type saveAdminProfileWithClaimsRequest struct {
 	AdminProfile map[string]any `json:"admin_profile"`
 	ClaimIDs     []string       `json:"claim_ids"`
+	// ProjectAuthorizationMaxValue is the project approval limit of a holder
+	// of the project_authorization claim. It is saved in the same transaction
+	// as the claims. The save with claims reads it; the limited save does not.
+	ProjectAuthorizationMaxValue projectLimitInput `json:"project_authorization_max_value"`
+}
+
+// projectAuthorizationLimitField is the request key of the project approval
+// limit and the key of its error in a refused save.
+const projectAuthorizationLimitField = "project_authorization_max_value"
+
+// projectLimitInput tells a limit that the request leaves out (keep the stored
+// limit) from one that it sends as null (no limit). A value that is not a JSON
+// number is kept as NotNumber, so the save can refuse it with a field error.
+type projectLimitInput struct {
+	Sent      bool
+	Value     *float64
+	NotNumber bool
+}
+
+func (p *projectLimitInput) UnmarshalJSON(data []byte) error {
+	p.Sent = true
+	if string(bytes.TrimSpace(data)) == "null" {
+		return nil
+	}
+	var value float64
+	if err := json.Unmarshal(data, &value); err != nil {
+		p.NotNumber = true
+		return nil
+	}
+	p.Value = &value
+	return nil
 }
 
 var hrLimitedEditableFields = map[string]struct{}{
@@ -228,6 +262,9 @@ func saveAdminProfileWithClaims(
 	if err := syncUserClaims(app, uid, claimIDs); err != nil {
 		return nil, err
 	}
+	if err := saveProjectAuthorizationLimit(app, uid, req.ProjectAuthorizationMaxValue); err != nil {
+		return nil, err
+	}
 
 	if err := hooks.ProcessAdminProfile(app, &core.RecordRequestEvent{
 		RequestEvent: &core.RequestEvent{App: app, Auth: authRecord},
@@ -244,6 +281,77 @@ func saveAdminProfileWithClaims(
 	}
 
 	return record, nil
+}
+
+// saveProjectAuthorizationLimit runs after the claims are synced, in the same
+// transaction. A person who holds project_authorization after the save must
+// have a limit: the one in the request, or the stored one when the request
+// leaves it out. Without one the save is refused, so the claim and its limit
+// are never saved apart. The props hooks and the collection check the value.
+// A person without the claim needs no limit, and a limit sent for them is not
+// saved. When the claim is removed, its props record goes with it, because
+// the relation to user_claims deletes in cascade.
+func saveProjectAuthorizationLimit(app core.App, uid string, input projectLimitInput) error {
+	assignment, err := app.FindFirstRecordByFilter(
+		"user_claims",
+		"uid = {:uid} && cid.name = 'project_authorization'",
+		dbx.Params{"uid": uid},
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	props, err := app.FindFirstRecordByData("project_authorization_props", "user_claim", assignment.Id)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+
+	switch {
+	case input.NotNumber:
+		return projectLimitFieldError("invalid", "The project approval limit must be a number.")
+	case input.Sent && input.Value == nil, !input.Sent && props == nil:
+		return projectLimitFieldError("required", "A project approver needs a project approval limit.")
+	case !input.Sent:
+		return nil
+	}
+
+	if props == nil {
+		collection, err := app.FindCollectionByNameOrId("project_authorization_props")
+		if err != nil {
+			return err
+		}
+		props = core.NewRecord(collection)
+		props.Set("user_claim", assignment.Id)
+	} else if props.GetFloat("max_value") == *input.Value {
+		return nil
+	}
+	props.Set("max_value", *input.Value)
+	if err := app.Save(props); err != nil {
+		var hookErr *errs.HookError
+		if errors.As(err, &hookErr) {
+			return projectLimitFieldError("invalid", hookErr.Message)
+		}
+		if ve, ok := asValidationErrors(err); ok {
+			if fieldErr, ok := ve["max_value"]; ok {
+				return projectLimitFieldError("invalid", fieldErr.Error())
+			}
+		}
+		return err
+	}
+	return nil
+}
+
+func projectLimitFieldError(code string, message string) error {
+	return &errs.HookError{
+		Status:  http.StatusBadRequest,
+		Message: "admin profile validation error",
+		Data: map[string]errs.CodeError{
+			projectAuthorizationLimitField: {Code: code, Message: message},
+		},
+	}
 }
 
 func saveLimitedAdminProfile(

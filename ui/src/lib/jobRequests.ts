@@ -130,6 +130,11 @@ export function wholeCAD(value: unknown): string {
       }).format(value)
     : "Not provided";
 }
+// A project approval limit is whole CAD dollars, $1 or more. The server and
+// the project_authorization_props collection check the same.
+export function validProjectLimit(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1;
+}
 export function printMissing(detail: RequestDetail): string[] {
   const r = detail.request,
     d = detail.related;

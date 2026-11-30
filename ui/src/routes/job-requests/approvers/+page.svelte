@@ -4,14 +4,14 @@
   import { pb } from "$lib/pocketbase";
   import { globalStore } from "$lib/stores/global";
   import { workflowError } from "$lib/clientEditors";
-  import { wholeCAD } from "$lib/jobRequests";
+  import { validProjectLimit, wholeCAD } from "$lib/jobRequests";
   import type { ProjectAuthorizationPropsResponse } from "$lib/pocketbase-types";
   import DSActionButton from "$lib/components/DSActionButton.svelte";
   import DSCallout from "$lib/components/DSCallout.svelte";
   import DSHelp from "$lib/components/DSHelp.svelte";
   import DSTable, { type DSTableColumn } from "$lib/components/DSTable.svelte";
-  import DSTextInput from "$lib/components/DSTextInput.svelte";
   import DsLabel from "$lib/components/DsLabel.svelte";
+  import ProjectLimitInput from "$lib/components/jobs/ProjectLimitInput.svelte";
 
   // One active holder of the project_authorization claim. id is the claim
   // assignment, which keys the limit record.
@@ -79,13 +79,11 @@
   });
 
   const name = (row: Approver) => `${row.given_name} ${row.surname}`.trim();
-  const valid = (value: number | null | undefined): value is number =>
-    typeof value === "number" && Number.isInteger(value) && value >= 1;
   const current = (row: Approver) => (row.has_limit ? row.max_value : null);
   const valueFor = (row: Approver) => (row.id in drafts ? drafts[row.id] : current(row));
 
-  function edit(id: string, next: unknown) {
-    drafts[id] = typeof next === "number" && !Number.isNaN(next) ? next : null;
+  function edit(id: string, next: number | null) {
+    drafts[id] = next;
     saved[id] = "";
     errors[id] = "";
   }
@@ -102,7 +100,7 @@
     event.preventDefault();
     const id = row.id,
       value = valueFor(row);
-    if (!valid(value) || value === current(row)) return;
+    if (!validProjectLimit(value) || value === current(row)) return;
     saving = id;
     saved[id] = "";
     errors[id] = "";
@@ -180,42 +178,30 @@
           <div class="space-y-2">
             <!-- One line: the field, then the amount it holds with commas, as
                  readers see it, then Save and Cancel once it changes. -->
-            <form class="flex items-center gap-2" onsubmit={(event) => save(row, event)}>
-              <div class="w-32 shrink-0">
-                <DSTextInput
-                  type="number"
-                  min={1}
-                  step={1}
-                  hideLabel
-                  uiName={`Limit for ${name(row)}`}
-                  placeholder="e.g. 250000"
-                  errors={{}}
-                  fieldName={`limit-${row.id}`}
-                  bind:value={() => value ?? "", (next) => edit(row.id, next)}
-                />
-              </div>
-              <span class="shrink-0" data-testid="limit-value">
-                {#if value === null}
-                  {#if !row.has_limit}<DsLabel tone="warning" size="sm">No limit set</DsLabel>{/if}
-                {:else if valid(value)}
-                  {wholeCAD(value)}
-                {:else}
-                  Enter whole dollars, $1 or more.
-                {/if}
-              </span>
-              {#if changed(row)}
-                <DSActionButton
-                  type="submit"
-                  color="green"
-                  loading={saving === row.id}
-                  disabled={(saving !== "" && saving !== row.id) || !valid(value)}
-                  >Save</DSActionButton
-                >
-                <!-- The default chip: a neutral one is lost on the grey rows. -->
-                <DSActionButton action={() => cancel(row.id)} disabled={saving === row.id}
-                  >Cancel</DSActionButton
-                >
-              {/if}
+            <form onsubmit={(event) => save(row, event)}>
+              <ProjectLimitInput
+                hideLabel
+                uiName={`Limit for ${name(row)}`}
+                fieldName={`limit-${row.id}`}
+                noLimit={!row.has_limit}
+                bind:value={() => value, (next) => edit(row.id, next)}
+              >
+                {#snippet actions()}
+                  {#if changed(row)}
+                    <DSActionButton
+                      type="submit"
+                      color="green"
+                      loading={saving === row.id}
+                      disabled={(saving !== "" && saving !== row.id) || !validProjectLimit(value)}
+                      >Save</DSActionButton
+                    >
+                    <!-- The default chip: a neutral one is lost on the grey rows. -->
+                    <DSActionButton action={() => cancel(row.id)} disabled={saving === row.id}
+                      >Cancel</DSActionButton
+                    >
+                  {/if}
+                {/snippet}
+              </ProjectLimitInput>
             </form>
             {#if saved[row.id]}
               <div role="status"><DSCallout tone="success">{saved[row.id]}</DSCallout></div>

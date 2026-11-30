@@ -14,4 +14,4 @@ Only an admin can set a limit.
 2. Enter the limit in the person's row.
 3. Select **Save**.
 
-To add an approver, select **Assign more approvers**, then **Bulk Assign**.
+To add an approver, give them the claim and a limit in their [admin profile](/docs/admin-profiles#make-a-person-a-project-approver). To add several, select **Assign more approvers**, then **Bulk Assign**. Then set each limit here.
