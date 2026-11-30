@@ -67,6 +67,7 @@ No rule. Nobody can do this through the API, except a PocketBase superuser.
 | `time_and_materials_set` | bool |  |
 | `fn_agreement_answer` | select | values ["Yes","No"]; maxSelect 1 |
 | `notes` | text | min 10; max 1000 |
+| `scope_of_services` | text | max 5000 |
 
 ## Indexes: job_requests
 

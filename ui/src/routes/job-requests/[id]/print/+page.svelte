@@ -95,8 +95,10 @@
           <section>
             <h2>Project / scope of work</h2>
             <p class="preserve">{shown(r.description)}</p>
-            {#if data.includeNotes && r.notes?.trim()}<h3>Additional details</h3>
-              <p class="preserve">{r.notes}</p>{/if}
+            <!-- The scope prints as typed in its fixed-width box. The
+              request notes are internal and never print. -->
+            {#if r.scope_of_services?.trim()}<h3>Scope of Services</h3>
+              <p class="preserve typed">{r.scope_of_services}</p>{/if}
             <p><strong>Location (Plus Code):</strong> {shown(r.location)}</p>
           </section>
           {#if d.proposal || d.parent || r.client_po || r.client_reference_number}<section
@@ -296,6 +298,11 @@
   }
   .preserve {
     white-space: pre-wrap;
+  }
+  /* Text typed in a fixed-width box, so spaces line it up as on screen. */
+  .typed {
+    font-family: "Courier New", Courier, monospace;
+    font-size: 10pt;
   }
   .columns {
     display: grid;

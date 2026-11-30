@@ -1660,7 +1660,9 @@ export type JobRequestsRecord = {
   proposal: RecordIdString;
   invoicing_information: RecordIdString;
   description: string;
-  /** Optional, 10 to 1000 characters. Printed only on request; becomes the job's first client note. */
+  /** Optional, up to 5000 characters. Prints under the description on the Project Authorization, as typed. */
+  scope_of_services: string;
+  /** Optional, 10 to 1000 characters. Internal: never printed; becomes the job's first client note. */
   notes: string;
   location: string;
   client_po: string;

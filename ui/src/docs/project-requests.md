@@ -42,7 +42,7 @@ The invoicing profile is optional. Select one only if you know who receives the 
 2. Upload it as one PDF.
 3. Select **Submit**.
 
-You can use **Print Project Authorization** or another document. The approver and procurement must accept it.
+You can use the [Project Authorization](/docs/project-authorization) or another document. The approver and procurement must accept it.
 
 Include the rate appendix for time and materials work.
 

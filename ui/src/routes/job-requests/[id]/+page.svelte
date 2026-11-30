@@ -28,7 +28,6 @@
   import DSCardGrid from "$lib/components/DSCardGrid.svelte";
   import DSField from "$lib/components/DSField.svelte";
   import DSFieldList from "$lib/components/DSFieldList.svelte";
-  import DsCheck from "$lib/components/DsCheck.svelte";
   import DSList from "$lib/components/DSList.svelte";
   import DSStatusLabel from "$lib/components/DSStatusLabel.svelte";
   import DsLabel from "$lib/components/DsLabel.svelte";
@@ -91,8 +90,6 @@
     actionError = $state(""),
     confirmingDelete = $state(false),
     confirmingRemovePDF = $state(false),
-    // Notes may be internal, so the printout leaves them out unless chosen.
-    printNotes = $state(false),
     // Procurement's invoicing profile dialog, for a request in the Job Create Queue.
     settingInvoicing = $state(false);
   let checklist = $state<Record<string, boolean>>({}),
@@ -142,13 +139,6 @@
   const allChecked = $derived(
     questions.length > 0 && questions.every((question) => checklist[question.key]),
   );
-  // The page is reused when a link opens another request. Ask again there,
-  // but keep the choice when this request reloads, as an upload does.
-  const requestId = $derived(request.id);
-  $effect(() => {
-    requestId;
-    printNotes = false;
-  });
   $effect(() => {
     // The server digest includes submission_token. Resubmission changes it even
     // when the request version/PDF are unchanged; require fresh answers. Every
@@ -161,6 +151,7 @@
   // The name starts as the saved name. A reload gives related new objects, so
   // the effect depends only on the saved name and the request id, which are
   // strings: it resets the typed name only when either of them changes.
+  const requestId = $derived(request.id);
   const savedRateSheetName = $derived(
     related.rate_sheet_proposed ? (related.rate_sheet?.name ?? "") : "",
   );
@@ -388,10 +379,7 @@
       : "",
   );
   async function print() {
-    const printPage = { id: request.id };
-    // eslint-disable-next-line svelte/no-navigation-without-resolve -- query on a resolved path
-    if (printNotes) await goto(`${resolve("/job-requests/[id]/print", printPage)}?notes=1`);
-    else await goto(resolve("/job-requests/[id]/print", printPage));
+    await goto(resolve("/job-requests/[id]/print", { id: request.id }));
   }
 </script>
 
@@ -406,16 +394,6 @@
       approver: {fullName(related.approver) || "Not selected"}
     {/snippet}
     {#snippet actions()}
-      {#if request.notes}
-        <div>
-          <DsCheck
-            bind:value={printNotes}
-            errors={{}}
-            fieldName="print_notes"
-            uiName="Include notes"
-          />
-        </div>
-      {/if}
       <DSActionButton action={print}>Print Project Authorization</DSActionButton>
       {#if canEdit}
         <DSActionButton action={editHref}>Edit request</DSActionButton>
@@ -524,8 +502,14 @@
         {:else}
           <DSField label="Proposal" value="None" />
         {/if}
+        <!-- The client sees the scope on the printout; the notes stay internal. -->
+        <DSField
+          label="Scope of Services (prints for the client)"
+          value={request.scope_of_services}
+          preformatted
+        />
         {#if request.notes}
-          <DSField label="Notes">
+          <DSField label="Internal notes (do not print)">
             <span class="whitespace-pre-wrap">{request.notes}</span>
           </DSField>
         {/if}

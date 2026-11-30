@@ -76,6 +76,8 @@
   // Sample form state. Nothing here is saved.
   const errors = { sample_error: { message: "This field shows its error here." } };
   let text = $state("Sample text");
+  // Lined up with spaces, for DSField preformatted.
+  const typedText = "1. Survey      2 days\n2. Report      1 day";
   let errorText = $state("");
   let selected = $state("b");
   const selectorItems = [
@@ -258,6 +260,7 @@
             <DSField label="With hint" value="$125,000.00" hint="as of Oct 1, 2026" />
             <DSField label="Empty, hidden" value="" />
             <DSField label="Empty with showEmpty" value={null} showEmpty />
+            <DSField label="Preformatted" value={typedText} preformatted />
           </DSFieldList>
         </DSCard>
         <DSCard title="columns: 2" span={2}>

@@ -388,9 +388,11 @@ func TestJobRequestNotesBecomeFirstJobNote(t *testing.T) {
 	if r.GetString("notes") != legal || r.GetInt("version") != 2 {
 		t.Fatalf("notes=%q version=%d, want trimmed notes and a new version", r.GetString("notes"), r.GetInt("version"))
 	}
-	printed := clientSetupJSON(t, app, http.MethodGet, "/api/job_requests/"+id+"/print", creator, nil, http.StatusOK)
-	if printed["request"].(map[string]any)["notes"] != legal {
-		t.Fatal("print data does not include notes")
+	// Notes are internal and the printout leaves them out, but the request page
+	// shows them.
+	detail := clientSetupJSON(t, app, http.MethodGet, "/api/job_requests/"+id, creator, nil, http.StatusOK)
+	if detail["request"].(map[string]any)["notes"] != legal {
+		t.Fatal("request data does not include notes")
 	}
 	clientSetupJSON(t, app, http.MethodPost, "/api/job_requests/"+id+"/submit", creator, requestActionData(t, app, id), http.StatusOK)
 	clientSetupJSON(t, app, http.MethodPost, "/api/job_requests/"+id+"/approve", workflowApprover, requestActionData(t, app, id), http.StatusOK)
@@ -404,6 +406,57 @@ func TestJobRequestNotesBecomeFirstJobNote(t *testing.T) {
 	note := notes[0]
 	if note.GetString("note") != legal || note.GetString("uid") != r.GetString("creator") || note.GetString("client") != job.GetString("client") || note.GetString("job_status_changed_to") != "" {
 		t.Fatalf("job note does not carry the request notes and creator: %#v", note.PublicExport())
+	}
+}
+
+// Scope of Services is reviewed request data that prints for the client. The
+// save keeps it as typed, with its spaces and line breaks, and the request
+// page and the printout both get it.
+func TestJobRequestScopeOfServices(t *testing.T) {
+	app := newWorkflowTestApp(t, true)
+	const scopeOnCreate = "Phase 1\n  Survey the site"
+	created := clientSetupJSON(t, app, http.MethodPost, "/api/job_requests", workflowAuthor, map[string]any{"request": map[string]any{"description": "Scope on create", "scope_of_services": scopeOnCreate}}, http.StatusOK)
+	newID, _ := created["id"].(string)
+	if request, ok := created["request"].(map[string]any); ok {
+		newID, _ = request["id"].(string)
+	}
+	if got := workflowRecord(t, app, "job_requests", newID).GetString("scope_of_services"); got != scopeOnCreate {
+		t.Fatalf("scope on create = %q, want %q", got, scopeOnCreate)
+	}
+
+	// parequest000001 is a fixture draft by time@test.com at version 1. This
+	// test edits it through the save API.
+	const id = "parequest000001"
+	const creator = "time@test.com"
+	for _, scope := range []any{42, strings.Repeat("x", 5001)} {
+		clientSetupJSON(t, app, http.MethodPatch, "/api/job_requests/"+id, creator, map[string]any{"version": 1, "request": map[string]any{"scope_of_services": scope}}, http.StatusBadRequest)
+	}
+	if r := workflowRecord(t, app, "job_requests", id); r.GetInt("version") != 1 || r.GetString("scope_of_services") != "" {
+		t.Fatal("invalid scope changed the request")
+	}
+	// Blank lines at the start and spaces at the end go. The indent of the
+	// first line, the runs of spaces and the inner blank line stay.
+	const scope = "  1. Topographic survey      2 days\n\n  2. Report                  1 day"
+	clientSetupJSON(t, app, http.MethodPatch, "/api/job_requests/"+id, creator, map[string]any{"version": 1, "request": map[string]any{"scope_of_services": "\n   \n" + scope + "  \n\n"}}, http.StatusOK)
+	r := workflowRecord(t, app, "job_requests", id)
+	if r.GetString("scope_of_services") != scope || r.GetInt("version") != 2 {
+		t.Fatalf("scope=%q version=%d, want the scope as typed and a new version", r.GetString("scope_of_services"), r.GetInt("version"))
+	}
+	// The same scope again is no change, so the version stays.
+	clientSetupJSON(t, app, http.MethodPatch, "/api/job_requests/"+id, creator, map[string]any{"version": 2, "request": map[string]any{"scope_of_services": scope}}, http.StatusOK)
+	if version := workflowRecord(t, app, "job_requests", id).GetInt("version"); version != 2 {
+		t.Fatalf("unchanged scope advanced the version to %d", version)
+	}
+	for _, path := range []string{"", "/print"} {
+		got := clientSetupJSON(t, app, http.MethodGet, "/api/job_requests/"+id+path, creator, nil, http.StatusOK)
+		if got["request"].(map[string]any)["scope_of_services"] != scope {
+			t.Fatalf("GET %s does not return the scope", path)
+		}
+	}
+	// Only spaces and line breaks is a blank scope.
+	clientSetupJSON(t, app, http.MethodPatch, "/api/job_requests/"+id, creator, map[string]any{"version": 2, "request": map[string]any{"scope_of_services": "  \n \t\n"}}, http.StatusOK)
+	if r := workflowRecord(t, app, "job_requests", id); r.GetString("scope_of_services") != "" || r.GetInt("version") != 3 {
+		t.Fatalf("scope=%q version=%d, want a blank scope and a new version", r.GetString("scope_of_services"), r.GetInt("version"))
 	}
 }
 

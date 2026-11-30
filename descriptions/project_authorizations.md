@@ -104,7 +104,7 @@ work may break across pages. Use this section order:
 | --- | --- |
 | Document reference | Request ID, request version, and date generated. Label the ID **Request reference**, not project number. Show **Project number: To be assigned**. Repeat the request reference on continuation pages. |
 | Client | Client name, followed by its alias in parentheses when it has one, and available postal address. Show the project owner's name separately when set and different from the client. The client remains the party asked to sign. |
-| Project and scope | Full project description under **Project / scope of work**. The request form calls this field **Description**, as the job form does. Use the description as the project name as well; add no separate name field. Show the location, including the stored Plus Code. Preserve paragraph breaks. Print the request notes after the description under **Additional details** only when staff choose to include them. |
+| Project and scope | Full project description under **Project / scope of work**. The request form calls this field **Description**, as the job form does. Use the description as the project name as well; add no separate name field. Show the location, including the stored Plus Code. Preserve paragraph breaks. Print the request's **Scope of Services** after the description, under that heading, when it is filled in (issue 218). Request notes never print. |
 | References | Linked proposal number and description when present; client PO and client reference number when supplied. For a subjob, show the parent project number and description. Omit unused optional references. |
 | Project contacts | Client project contact name, email, and available phone. Show the TBT project manager's name, available business email/phone, and branch name. Do not substitute the internal approver as the TBT contact or signatory. |
 | Fees | Prominent **Project value (CAD, before tax)** with thousands separators and whole dollars. Show **Fee basis: Fixed fee** when T&M is false, or **Fee basis: Time and materials** when true. State **Applicable taxes are additional.** Identify the selected rate sheet by code and revision (issue 207). The name is left off: it is an optional description, and the code is the sheet's printed label. The effective date is left off too: the code and revision identify the sheet, and the stored date of proposed rates is a placeholder that job creation overwrites. |
@@ -176,7 +176,7 @@ leaving the date off every sheet keeps both printouts the same.
 
 Exclude internal allocations, approval limits, checklist versions, rejection
 reasons, audit history, and workflow status from the client document. Exclude
-request notes unless staff choose to include them. A request version and
+request notes: they are internal. A request version and
 generation date identify the output, but do not certify approval.
 
 Staff obtain the client and TBT signatures, then upload the signed document as
@@ -195,25 +195,36 @@ they must not rewrite an uploaded signed PDF. Keep the signed PDF as the
 retained evidence under the existing attachment rules. Printing is read-only:
 it must not change the request version, last-edited time, or workflow state.
 
-#### Request Notes
+#### Request Notes And Scope Of Services
 
 A request has optional free-form notes, added on October 9, 2026, for any
-details that the structured fields do not hold. Some are for the client to see
-on the document they sign. For example, a survey client may not know the
-property's legal description, so TBT supplies it in the notes. Others are for
-staff only. Notes are blank or 10 to 1000 characters after surrounding
-spaces are trimmed, the limits of `client_notes.note`. They are request business
-data: only the creator edits them under the request edit rules, and an edit
-advances the version and invalidates an earlier review.
+details that the structured fields do not hold. Notes are blank or 10 to 1000
+characters after surrounding spaces are trimmed, the limits of
+`client_notes.note`. They are request business data: only the creator edits
+them under the request edit rules, and an edit advances the version and
+invalidates an earlier review.
 
-Because some notes are internal, the printout omits them by default. When the
-saved request has notes, show an **Include notes** checkbox beside **Print
-Project Authorization**. It starts unchecked each time the request page loads.
-The choice applies to that printout only; it is not stored and does not change
-the request. When chosen, print the notes in the **Project / scope of work**
-section after the description, under **Additional details**, with line breaks
-preserved, so that the agreement's "work described above" covers them. Notes
-never make a printout a draft, and blank notes print nothing.
+Notes are internal to TBT and never print. The form labels them **Internal
+notes** and says that they do not print. Until issue 218 they could print under
+**Additional details** when staff checked **Include notes** (a `?notes=1` print
+parameter, never stored); that option and the heading are gone.
+
+Text for the client goes in the optional **Scope of Services**
+(`scope_of_services`, issue 218, the same name as the purchase order field). It
+describes the work in more detail than the description. It prints in the
+**Project / scope of work** section after the description, under **Scope of
+Services**, so that the agreement's "work described above" covers it. Blank
+scope prints nothing and never makes a printout a draft. Staff lay it out with
+spaces and line breaks in a plain text box with a fixed-width font, so the
+request page and the printout show it in a fixed-width font with spaces and
+line breaks kept (`white-space: pre-wrap`), and long text breaks across pages.
+The server stores it as typed: it drops only blank lines at the start and
+spaces at the end, stores text of only spaces as blank, and accepts up to 5000
+characters. Like the description, it is request business data under the same
+edit rules, version and review token. A blank scope is left out of the review
+digest, so approvals saved before the field existed stay current. The scope
+stays on the request: `jobs` has no matching field, and the printout always
+reads the request.
 
 When the job is created, non-blank notes become its first client note, as
 described in Job Creation.
@@ -1305,6 +1316,8 @@ These changes were first implemented by four sequential migrations:
 3. `1791570899_job_request_notes.go` adds the optional `job_requests.notes`
    field. It is separate so that local databases that already ran the request
    workflow migration need no rebuild.
+   `1796058556_job_request_scope_of_services.go` later adds the optional
+   `job_requests.scope_of_services` field (issue 218).
 4. `1791913591_project_workflow_emails.go` replaces the request workflow's two
    notice templates with the seven workflow emails and switches them on. A
    replaced template that existing notifications reference is kept, switched
@@ -1386,6 +1399,7 @@ active authority without deleting approval history or its recorded limit.
 | `invoicing_information` | `TEXT`; relation to `client_invoicing_information`. |
 | `description`, `location`, `client_po`, `client_reference_number` | `TEXT`; use existing job field definitions. |
 | `notes` | `TEXT`; optional, blank or 10 to 1000 characters, the `client_notes.note` limits. The server trims surrounding spaces. Business data covered by `version` and `review_token`. `jobs` has no matching column; creation copies the notes to the job's first `client_notes` record. |
+| `scope_of_services` | `TEXT`; optional, up to 5000 characters. Prints for the client under the description. The server drops leading blank lines and trailing spaces and keeps the rest as typed. Business data covered by `version` and `review_token`; a blank value is left out of the digest. `jobs` has no matching column. |
 | `project_award_date`, `project_completion_date` | `TEXT`; existing date format, `YYYY-MM-DD`. An `Active` project needs a completion date at submission. |
 | `project_value`, `time_and_materials` | `NUMERIC` integer and `BOOLEAN`; positive value in whole CAD dollars required even for T&M at submission. |
 | `fn_agreement_answer` | `TEXT`; select `Yes` or `No`. Empty is allowed only before submission. |
@@ -1701,11 +1715,13 @@ Acceptance tests must cover these cases:
   filled in. Self-approval sends nothing. Seeded templates match the migration.
 * Request notes are optional. Saves reject notes shorter than 10 or longer than
   1000 characters after trimming and leave the version unchanged; a valid edit
-  advances the version. The printout omits the notes unless **Include notes**
-  is checked, and then shows them under **Additional details** in the scope
-  section. Job creation copies non-blank notes into one client note for the
+  advances the version. The printout never shows the notes. Job creation copies non-blank notes into one client note for the
   new job, authored by the request creator; blank notes create none. A failed
   note save fails creation and leaves no job.
+* Scope of Services is optional and saved as typed, up to 5000 characters. It
+  prints under the description in a fixed-width font with spaces and line
+  breaks kept, and a long scope breaks across pages. Blank scope prints
+  nothing.
 * Removal migrations succeed with old PA fields populated and with them empty.
   All nine old job fields, the old hash index, obsolete field guards, config
   key, and notification template are absent afterward. Remaining old S3 objects

@@ -1,260 +1,172 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/job_request_views.go","sha256":"a2e8df4351827b6afa0cfd4052bfbf38812f6d6d2d2f0d43b0a11561d6ad24eb","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/job_request_views.go","sha256":"6acd82d7be3fb14f85d4c34fc68c8818adedb9b828f518d3900764bbd51a0517","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/job_request_views.go
 
-## Request page shows related records for each linked field
+## Request detail shows linked records
 
 Lines 27-42
 
-Asked as: request page not loading; linked record missing error; project request won't open; page fails to load
+Asked as: request page will not open; linked records missing on request; project request page error; request details fail to load
 
-The project request page loads the linked records for client, job owner, contact, manager, alternate manager, creator, approver, branch, rate sheet, parent job, proposal and invoicing profile (invoicing_information). It shows only the links that are set. The page fails to load if a linked record is missing.
+The project request detail page includes the linked records of the request. These are the client, job owner, contact, manager, alternate manager, creator, approver, branch, rate sheet, parent job, proposal and invoicing profile (invoicing_information). A linked record that cannot be found makes the page fail.
 
-## Linked people on a request show profile names and phone
-
-Lines 37-39
-
-Asked as: approver shows email not name; manager phone number blank; person name wrong on request; contact phone missing
-
-The request page shows each linked person (manager, alternate manager, creator, approver) with the name from their profile (given name and surname), plus their phone. Without a profile, Turbo shows the user's name and email and an empty phone.
-
-## Request page shows the invoicing profile's billing contact
+## Billing contact comes from the invoicing profile
 
 Lines 43-51
 
-Asked as: billing contact not showing; invoice contact on request; who is the billing contact; billing person missing
+Asked as: billing contact missing; who gets the invoice contact; invoice contact not showing; billing person blank on request
 
-When a project request has an invoicing profile (invoicing_information) that names a contact, the request page shows that contact as the billing contact (billing_contact). A request with no invoicing profile, or a profile with no contact, shows no billing contact.
+When a project request has an invoicing profile whose contact is set, the detail page shows that contact as the billing contact (billing_contact). A request without an invoicing profile, or a profile without a contact, has none.
 
-## Bill-to name on a project request follows the invoicing profile
+## Bill-to name follows the invoicing profile
 
 Lines 52-65
 
-Asked as: bill to name wrong; billing name on project request; client name on invoice; wrong name for billing
+Asked as: bill to name wrong; alias showing on invoice; wrong billing name on request; invoice name looks different
 
-A project request's bill-to name (bill_to_name) comes from utilities.BillingName for the client and the chosen invoicing profile. The profile is optional. Without one, the function gets the client alone.
+The bill-to name of a request comes from the client and the chosen invoicing profile (utilities.BillingName), so it can be the official name or the alias.
 
-## Rate sheet rates listed highest first on a request
+## Request rates list highest first
 
 Lines 66-80
 
-Asked as: rate sheet order; highest rate first; rates listed in wrong order; rate list sorting
+Asked as: rates in wrong order; highest rate not at top; rate list sorting; rates shown out of order
 
-A project request shows the rates of its rate sheet with the highest rate first. Each entry shows the role name, the rate and the overtime rate.
+The rate sheet entries of a request are listed with the highest rate first, with role names and overtime rates.
 
-## Request page rate list adds proposed rates from another function
+## Proposed rates are added to the request's rate list
 
 Lines 81-84
 
-Asked as: proposed rates not showing; extra rates on request page; rates missing from request; where do proposed rates come from
+Asked as: proposed rates missing; rates from proposal not showing; extra rates on request; rates not added to request
 
-The request page lists the rate sheet's entries, then calls requestProposedRates to add the request's proposed rates to that list. This file does not show how those rates are chosen or combined.
+After the rate sheet's entries, Turbo calls requestProposedRates, which can add to the rate list and related data for a request with proposed rates. The result is returned as rate_sheet_entries. The file does not show what that function adds.
 
-## Approver and manager names come from the profile first
+## People on a request take their name and phone from their profile
 
 Lines 87-96
 
-Asked as: name shows email instead of profile; approver shown with wrong name; phone number empty for approver; profile name not used
+Asked as: wrong name on request; approver name shows wrong; phone number missing on request; manager name not updated
 
-Where a request page names a person, such as the manager, approver or creator, Turbo uses the given name and surname from that person's profile. If the person has no profile, it uses the user record's name. The phone number comes from the profile and is empty when there is no profile.
+For each person linked to a project request (manager, alternate manager, creator, approver), Turbo shows the user's name, email and an empty phone. When the person has a profile, Turbo replaces the name with the profile's given name and surname, and takes the phone from the profile.
 
-## Review token ties approval to one submission
+## Review token and what makes an approval stale
 
-Lines 98-108
+Lines 98-264
 
-Asked as: approval link stopped working; old review page invalid; resubmit broke approval; approval token expired
+Asked as: approval lost after edit; need to approve again; approval reset after change; changed request after approval
 
-The review token covers the saved request data, its allocations, the attachment's document hash and a random submission token (submission_token) issued on submit. A recall and resubmit of unchanged data gets a new token, so an old review page does not stay valid. A draft can have an empty submission token for viewing, but approve and create reject an empty one.
+An approval is bound to a digest of the request's data and its submission token. A request with an empty submission token cannot be approved or created. The digest leaves out the invoicing profile, billing contact and bill-to name, so procurement can change them after approval. It also leaves out the proposal's status, so awarding the proposal does not stale the approval. A change to the client, the rates, the allocations or the document does make it stale.
 
-## Older approval digests still count as matching
+## Older approvals still match
 
-Lines 126-154
+Lines 140-154
 
-Asked as: old approval still counts; approval still valid after edit; digest mismatch on approval; older approval matching
+Asked as: old approval still valid; approval still counts after update; approval from before still works
 
-An approval still matches if its saved digest equals the current digest or one of two older forms. The older forms hold the invoicing profile, or the whole proposal. They hold more data, so a match proves that the data the current digest covers did not change.
+An approval saved with an older form of the digest still counts as current if it matches an older form of the same data.
 
-## Test helper can build older review digest forms
+## Request detail loads only a request the user may see
 
-Lines 156-170
+Lines 268-297
 
-Asked as: test digest helper; unknown digest form error; build old digest test; digest form in tests
+Asked as: cannot open request; request not found for me; can't see request details; request hidden from me
 
-A test-only function builds an older form of the review digest, "profile" or "proposal", for a request. It rejects any other form name with the error "unknown digest form".
+The project request detail page loads the request with loadVisibleRequest for the signed-in user. It also loads the attachment and the hour allocations, and shows each allocation's division by code and name. All of this is read in one transaction.
 
-## Review token leaves out invoicing profile and approver
+## Project request detail: who can create the job
 
-Lines 177-188
+Lines 299-340
 
-Asked as: billing change makes approval stale; invoicing profile edit approval; clear invoice profile approval; approver change approval invalid
+Asked as: create job from request; create job button missing; procurement cannot make job; no job option on request
 
-The current review digest leaves out the invoicing profile, its billing contact and the bill-to name. Procurement can set, change or clear the profile until the job is created without making an approval stale. A change to the client's name or alias still makes the approval stale. The digest also leaves out the approver and the creator.
+A person with the job claim (procurement) can create the job from a project request only when approval is enabled and its status is Awaiting creation (can_create).
 
-## Proposed-rates display details do not stale an approval
+## Project request deletion permission
 
-Lines 189-213
+Lines 303-340
 
-Asked as: rates approver profile edit approval; rate sheet rename approval; rate sheet code change stale; proposed rates display change
+Asked as: delete project request; remove abandoned request; cannot delete my request; get rid of old request
 
-The review digest leaves out the rates approver's contact details, the source sheet's own record and the missing-role rows. It also leaves out the rate sheet's code, name and updated time. A rename, a code change or a profile edit does not make an approval stale. A change to the revision, active, effective date, reason, based_on, rates approver, rates approved or any rate does.
+The creator can delete a request while they can edit it and approval is enabled. A person with the admin claim can also delete an abandoned request (abandonedRequest).
 
-## Review token ignores rates approver details and missing roles
+## Project request detail: who can edit, submit, recall
 
-Lines 189-201
+Lines 311-340
 
-Asked as: approver contact change stale; missing roles approval; source sheet rename approval; rates approver details approval
+Asked as: edit request button missing; submit request option gone; withdraw my request; take back request; send request for approval
 
-The review token leaves out the proposed rates approver's contact details, the source rate sheet's own record and the missing-roles rows. Editing the approver's profile or renaming the source sheet does not make an approval stale.
+On a project request's detail, only the creator can edit it, and only while its status is Draft, Recalled or Rejected. The creator can submit it in Draft or Recalled, but not Rejected (can_submit). The creator can recall it while it is Awaiting approval or Awaiting creation (can_recall). All of these need project request approval to be enabled.
 
-## Review token leaves out rate sheet code, name and updated time
+## Project request detail: who can approve
 
-Lines 202-213
+Lines 313-340
 
-Asked as: rate sheet renamed approval; rate sheet code change; rate sheet updated time approval; rate sheet name change stale
+Asked as: approve button missing; cannot approve request; who can sign off request; approver rights on request
 
-The review token leaves out the rate sheet's code, name and updated time, because the request binds the sheet by its id. A rename or code change does not make an approval stale. A change to the revision, active flag, effective date or rates does.
+A person can approve a project request (can_approve) only when approval is enabled, the status is Awaiting approval, they are the selected approver, and their project authorization limit covers the project value.
 
-## Awarding the proposal does not stale an approval
+## Reason shown when approver cannot approve
 
-Lines 214-225
+Lines 322-335
 
-Asked as: award proposal makes approval stale; proposal status change approval; proposal marked awarded after approval; proposal edit approval invalid
+Asked as: why no approve button; approval limit message; why can't I approve; approval amount too low
 
-The review digest leaves out the linked proposal's status, updated time and _imported mark. Procurement can award the proposal after approval and before creation without making the approval stale. Any other edit to the proposal makes the approval stale. Job creation needs an Awarded proposal. Approval does not.
+The selected approver of a request Awaiting approval, whose limit does not cover the project value, sees no Approve button and gets a reason. The reason is 'You do not have project approval authority.' when they lack the project authorization claim. Otherwise it is 'Your approval limit does not cover this project value.' Nobody else sees it, and it appears only when approval is enabled.
 
-## Review token includes version, submission and business fields
+## Request queues and the claim each needs
 
-Lines 226-258
+Lines 348-387
 
-Asked as: approval no longer valid; review token mismatch; submission token changed; why approval went stale
+Asked as: request queue empty; approval queue not showing; unknown queue error; list of my requests
 
-The review token (digest) covers the request's version, its submission token (submission_token), its business fields, its related records, its division hours and the PDF's document hash. A change to any of them makes the old token no longer match.
+The 'mine' queue (also the default) lists the requests the person created. The 'creation' queue needs the job claim and approval enabled. The 'all' queue needs the job claim. The 'approval' and 'approved' queues need the project authorization claim and list requests where the person is the approver, with status Awaiting approval or Awaiting creation. The 'abandoned' queue needs the admin claim. Any other queue name gives 'Unknown request queue.'
 
-## Division active flag is part of the digest
+## Abandoned requests queue cutoff
 
-Lines 233-245
+Lines 371-376
 
-Asked as: division inactive approval stale; hours allocation change approval; division active flag stale; allocation edit breaks approval
+Asked as: abandoned requests showing; how long until abandoned; old requests list; stale requests cutoff
 
-The review digest holds each hours allocation with its division and the division's active flag. A change to the allocations or a division's active flag makes an approval stale.
-
-## Replacing the authorization PDF makes an approval stale
-
-Lines 246-252
-
-Asked as: replace PDF approval invalid; new attachment approval stale; document changed after approval; swap authorization document approval
-
-The review token includes the hash of the request's attachment document (document_hash). A different document therefore gives a different token, and an approval given on the old document no longer matches. A request with no attachment adds no hash.
-
-## Request page permissions
-
-Lines 306-335
-
-Asked as: cannot edit project request; submit button missing; recall button not showing; why request not editable
-
-A project request is editable by its creator while its status is Draft, Recalled or Rejected. Submit has the same rule, except that a Rejected request cannot be submitted. Recall is available to the creator while the status is Awaiting approval or Awaiting creation. Every one of these actions needs the approval workflow to be on (enabled).
-
-## Who can delete a project request
-
-Lines 306-335
-
-Asked as: delete project request; remove abandoned request; admin delete request; delete draft request
-
-The creator can delete an editable request (Draft, Recalled or Rejected) when the workflow is on. An admin can delete an abandoned request (abandonedRequest) even when the workflow is off.
-
-## Only the selected approver can approve, within their limit
-
-Lines 308-335
-
-Asked as: approve button missing; cannot approve request; no approve option; approver limit approve
-
-The page offers Approve only when the workflow is on, the status is Awaiting approval, the person is the selected approver and their project authorization limit covers the project value.
-
-## Request page shows the current checklist
-
-Lines 309-312
-
-Asked as: checklist not showing; approval checklist questions; request checklist version; checklist missing on request
-
-The request page loads the current approval checklist version and its questions for the request's scope (requestChecklistScope). The caller of the page receives them with the review token.
-
-## Approver told why Approve is blocked
-
-Lines 317-330
-
-Asked as: why cannot approve; approval blocked message; no project authority message; approval limit reason
-
-The selected approver of an Awaiting approval request, whose limit does not cover it, sees a reason. It is "You do not have project approval authority." if they lack the project authorization claim. Otherwise it is "Your approval limit does not cover this project value." Nobody else sees the reason.
-
-## Create job needs the job claim and Awaiting creation
-
-Lines 335-335
-
-Asked as: create job button missing; no create job option; job claim create; cannot create job from request
-
-The page offers creating a job from a request only when the workflow is on, the person has the job claim (procurement) and the status is Awaiting creation.
-
-## Request queues and their required claims
-
-Lines 343-382
-
-Asked as: unknown request queue; queue access denied; approval queue not visible; which queues can I see
-
-The creation queue needs the workflow on and the job claim. The approval and approved queues need the project authorization claim. The abandoned queue needs the admin claim. The all queue needs the job claim. The mine queue, which is the default, lists the person's own requests and needs no claim. An unknown queue gives "Unknown request queue."
-
-## Queue contents
-
-Lines 354-371
-
-Asked as: approval queue empty; what shows in approved queue; abandoned requests list; queue contents explained
-
-The approval queue lists requests where the person is the approver and the status is Awaiting approval. The approved queue lists those with the status Awaiting creation. The abandoned queue lists requests last edited on or before JOB_REQUEST_ABANDONMENT_DAYS days ago.
+The abandoned queue lists requests whose last edit is at or before JOB_REQUEST_ABANDONMENT_DAYS days ago (the cutoff includes the equal time).
 
 ## Request list paging and order
 
-Lines 383-426
+Lines 394-423
 
-Asked as: request list paging; how many requests per page; request list sort order; newest requests first
+Asked as: request list order; how many requests per page; requests sorted wrong; page size for requests
 
-The request list shows 50 per page by default. A perPage below 1 or above 100 also gives 50, and a page below 1 gives page 1. Requests are sorted by newest submitted, then newest created.
+The request list shows newest submitted first, then newest created. The page defaults to 1. The page size (perPage) defaults to 50 and falls back to 50 if it is below 1 or above 100. Each row shows the client name.
 
-## Project request options need one of four claims
+## Who can load project request form options
 
-Lines 427-439
+Lines 434-444
 
-Asked as: cannot use project requests; request form options error; no access to request form; request form won't load options
+Asked as: cannot use project requests; new request form blocked; no access to request form; request form not allowed
 
-Loading the request form's options needs the time, job, project authorization or admin claim. Without one Turbo refuses with "You cannot use project requests."
+Only a person with the time, job, project_authorization or admin claim can load the request form options. Anyone else gets 'You cannot use project requests.'
 
-## Option lists on the request form
+## Request form option lists
 
-Lines 440-506
+Lines 448-511
 
-Asked as: rate sheet missing from dropdown; proposal missing from list; people dropdown missing someone; inactive person in list
+Asked as: missing rate sheet option; people list in request form; proposal not in dropdown; form choices missing
 
-The options leave out rate sheets that belong to a request's proposed rates. The people list holds only people whose admin profile is active. A person's name comes from their profile when one exists. The proposals list holds only proposals (number starts with P) with status In Progress, Submitted or Awarded.
+The form lists omit the rate sheets that belong to a request (proposed rates). The people list holds only staff with an active admin profile, named from their profile when there is one. The proposals list holds only proposals (number starting with P) with status In Progress, Submitted or Awarded.
 
-## Approver search needs a positive whole-dollar value
+## Authorization approvers lookup
 
-Lines 515-520
+Lines 520-545
 
-Asked as: approver search needs value; positive whole dollar error; enter project value; approver search error
+Asked as: who can approve amount; find approver for value; approver list empty; approver for project value
 
-The list of possible approvers needs a positive whole-dollar project value. Otherwise Turbo says "Enter a positive whole-dollar project value."
+The approver lookup needs a positive whole-dollar project value, or it says 'Enter a positive whole-dollar project value.' It lists staff with the project authorization claim whose limit covers that value, each with their max value. Staff whose limit does not cover it are left out.
 
-## Approver search lists people whose limit covers the value
+## Project workflow badge counts
 
-Lines 521-539
+Lines 547-587
 
-Asked as: approver list missing person; who can approve this amount; approver max value; people over limit approver list
+Asked as: request count badge; pending approvals number; approval notification count; how many requests waiting
 
-The list holds people with the project authorization claim whose limit covers the value, each with their maximum value (max_value). People whose limit does not cover it are skipped.
-
-## Menu badges for project workflow
-
-Lines 542-583
-
-Asked as: menu badge count; notification badge requests; pending approvals badge; job badge number
-
-A person with the job claim sees a badge counting requests Awaiting creation, when the workflow is on. A person with the project authorization claim sees a badge of requests Awaiting approval assigned to them, when the workflow is on. They also see a badge of pending value approvals assigned to them, when the workflow is on or off.
+A person with the job claim sees a count of requests Awaiting creation, when approval is enabled. A person with the project authorization claim sees a count of requests Awaiting approval where they are the approver (only when enabled). They also see a count of pending value-change attachments assigned to them, even when approval is off.

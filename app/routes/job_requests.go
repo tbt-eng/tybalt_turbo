@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	validation "github.com/pocketbase/ozzo-validation/v4"
@@ -27,7 +28,7 @@ import (
 const JOB_REQUEST_ABANDONMENT_DAYS = utilities.JOB_REQUEST_ABANDONMENT_DAYS
 const creationQueueFilter = "status = 'Awaiting creation'"
 
-var requestBusinessFields = []string{"project_status", "approver", "client", "job_owner", "contact", "manager", "alternate_manager", "branch", "rate_sheet", "parent", "proposal", "invoicing_information", "description", "notes", "location", "client_po", "client_reference_number", "project_award_date", "project_completion_date", "project_value", "time_and_materials", "fn_agreement_answer"}
+var requestBusinessFields = []string{"project_status", "approver", "client", "job_owner", "contact", "manager", "alternate_manager", "branch", "rate_sheet", "parent", "proposal", "invoicing_information", "description", "scope_of_services", "notes", "location", "client_po", "client_reference_number", "project_award_date", "project_completion_date", "project_value", "time_and_materials", "fn_agreement_answer"}
 
 type requestWrite struct {
 	Request     map[string]any        `json:"request"`
@@ -257,6 +258,13 @@ func applyRequestData(r *core.Record, data map[string]any) error {
 			}
 			value = notes
 		}
+		if key == "scope_of_services" {
+			scope, err := cleanScopeOfServices(value)
+			if err != nil {
+				return err
+			}
+			value = scope
+		}
 		if key == "time_and_materials" {
 			if _, ok := value.(bool); !ok {
 				return workflowError("Select a fee basis.")
@@ -267,6 +275,37 @@ func applyRequestData(r *core.Record, data map[string]any) error {
 	}
 	return nil
 }
+
+// scopeOfServicesMax is the longest Scope of Services, in characters. The
+// job_requests field has the same limit.
+const scopeOfServicesMax = 5000
+
+// cleanScopeOfServices checks a Scope of Services and returns it as it is
+// stored. Staff line it up with spaces in a fixed-width box, and it prints
+// as typed, so only blank lines at the start and spaces at the end are
+// dropped. Text of only spaces is blank.
+func cleanScopeOfServices(value any) (string, error) {
+	scope, ok := value.(string)
+	if !ok {
+		return "", workflowError("Scope of Services must be text.")
+	}
+	scope = strings.TrimRightFunc(scope, unicode.IsSpace)
+	for {
+		line, rest, found := strings.Cut(scope, "\n")
+		if !found || strings.TrimSpace(line) != "" {
+			break
+		}
+		scope = rest
+	}
+	if strings.TrimSpace(scope) == "" {
+		return "", nil
+	}
+	if utf8.RuneCountInString(scope) > scopeOfServicesMax {
+		return "", workflowError(fmt.Sprintf("Scope of Services must be %d characters or fewer.", scopeOfServicesMax))
+	}
+	return scope, nil
+}
+
 func validateRequestDraft(app core.App, r *core.Record) error {
 	return validateRequestDraftAuthority(app, r, true)
 }

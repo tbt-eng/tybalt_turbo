@@ -297,9 +297,9 @@ await runBrowserHarness(
     const text = await page.locator("article").innerText();
     for (const internal of ["approval limit", "allocations", "Draft ->", "labour cost"])
       assert.equal(text.includes(internal), false);
-    // Request notes may be internal, so they print only when staff choose them.
-    for (const notes of ["Additional details", "Lot 12, Concession 3"])
-      assert.equal(text.includes(notes), false);
+    // Request notes are internal and never print. A blank scope prints nothing.
+    for (const hidden of ["Additional details", "Lot 12, Concession 3", "Scope of Services"])
+      assert.equal(text.includes(hidden), false);
     // Payment methods print on every PA, between Invoicing and the agreement.
     const paymentMethods =
       "Payment methods\n" +
@@ -332,11 +332,22 @@ await runBrowserHarness(
     await page.screenshot({ path: "/tmp/project-request-complete.png", fullPage: true });
     await page.emulateMedia({ media: "print" });
     await page.pdf({ path: "/tmp/project-request-complete.pdf", preferCSSPageSize: true });
-    await page.goto(`${origin}/tests/fixtures/projectRequests.html?notes`);
-    await page.getByText("Additional details", { exact: true }).waitFor();
+    // The scope prints under the description, in a fixed-width font, with its
+    // spaces and line breaks as typed. The notes still do not print.
+    await page.goto(`${origin}/tests/fixtures/projectRequests.html?scope`);
+    await page.getByText("Scope of Services", { exact: true }).waitFor();
     assert.match(
       await page.locator("section").filter({ hasText: "Project / scope of work" }).innerText(),
-      /Additional details\n+Legal description: Lot 12, Concession 3,\nGeographic Township of Example/,
+      /Prepare the final report\.\n+Scope of Services\n+ {2}1\. Survey {6}2 days\n {2}2\. Report {6}1 day/,
+    );
+    const scopeStyle = await page
+      .getByText("1. Survey", { exact: false })
+      .evaluate((p) => [getComputedStyle(p).whiteSpace, getComputedStyle(p).fontFamily]);
+    assert.equal(scopeStyle[0], "pre-wrap");
+    assert.match(scopeStyle[1], /monospace/);
+    assert.equal(
+      (await page.locator("article").innerText()).includes("Lot 12, Concession 3"),
+      false,
     );
     await assertPaymentMethods();
     // No invoicing profile: no instructions, and payment methods still print.
@@ -366,8 +377,15 @@ await runBrowserHarness(
     );
     await assertPaymentMethods();
     await page.screenshot({ path: "/tmp/project-request-draft.png", fullPage: true });
-    await page.goto(`${origin}/tests/fixtures/projectRequests.html?long&tm`);
+    await page.goto(`${origin}/tests/fixtures/projectRequests.html?long&tm&scope`);
     await page.getByText("END OF SCOPE", { exact: false }).waitFor();
+    // A long scope may break across pages.
+    assert.equal(
+      await page
+        .getByText("END OF SERVICES", { exact: false })
+        .evaluate((p) => getComputedStyle(p).breakInside),
+      "auto",
+    );
     assert.equal(await page.locator(".signature-line").count(), 8);
     await assertPaymentMethods();
     await page.pdf({ path: "/tmp/project-request-long.pdf", preferCSSPageSize: true });
@@ -478,9 +496,10 @@ await runBrowserHarness(
         .getAttribute("href"),
       /project_contact=contact1/,
     );
-    await page
-      .getByLabel(/^Notes/)
-      .fill("Legal description: Part 2, Plan 55R-1234, City of Example");
+    await page.getByLabel(/^Internal notes/).fill("Client prefers calls after 3 pm");
+    const scope = page.getByLabel("Scope of Services", { exact: true });
+    assert.match(await scope.evaluate((box) => getComputedStyle(box).fontFamily), /monospace/);
+    await scope.fill("  1. Survey      2 days\n  2. Report      1 day");
     const value = page.getByLabel("Project value (CAD, before tax)");
     await value.fill("1.25");
     assert.equal(await value.evaluate((input) => input.validity.stepMismatch), true);
@@ -535,9 +554,10 @@ await runBrowserHarness(
     assert.equal(saves[0].request.fn_agreement_answer, "Yes");
     assert.equal(Object.hasOwn(saves[0].request, "time_and_materials_set"), false);
     assert.equal(saves[0].request.rate_sheet, "rate1");
+    assert.equal(saves[0].request.notes, "Client prefers calls after 3 pm");
     assert.equal(
-      saves[0].request.notes,
-      "Legal description: Part 2, Plan 55R-1234, City of Example",
+      saves[0].request.scope_of_services,
+      "  1. Survey      2 days\n  2. Report      1 day",
     );
     assert.equal(saves[0].version, 3);
     await page

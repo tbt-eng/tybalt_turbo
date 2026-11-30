@@ -438,6 +438,7 @@
     saving = true;
     const fields = [
       "description",
+      "scope_of_services",
       "notes",
       "client",
       "contact",
@@ -552,6 +553,18 @@
       fieldName="description"
       uiName="Description"
       required
+    />
+    <!-- The client sees the scope on the Project Authorization, laid out as
+      typed, so the box uses a fixed-width font. -->
+    <DsTextInput
+      bind:value={item.scope_of_services}
+      rows={8}
+      maxlength={5000}
+      monospace
+      errors={noFieldErrors}
+      fieldName="scope_of_services"
+      uiName="Scope of Services"
+      helperText="Prints under Description on the Project Authorization. The client sees it. Spaces and line breaks print as typed."
     />
     {#if $clients.index !== null}
       <div class="flex w-full items-end gap-1">
@@ -864,19 +877,15 @@
     >
       {#snippet optionTemplate(row: WorkflowRecord)}{row.code ?? row.name}{/snippet}
     </DsSelector>
-    <label class="flex flex-col gap-1">
-      Notes
-      <textarea
-        rows="3"
-        maxlength="1000"
-        class="rounded-sm border border-neutral-300 p-2"
-        bind:value={item.notes}></textarea>
-      <span class="text-xs text-neutral-600"
-        >For example, a property's legal description. You can include the notes when printing the
-        Project Authorization. They become the job's first note when the job is created. 10 to 1000
-        characters.</span
-      >
-    </label>
+    <DsTextInput
+      bind:value={item.notes}
+      rows={3}
+      maxlength={1000}
+      errors={noFieldErrors}
+      fieldName="notes"
+      uiName="Internal notes"
+      helperText="For TBT staff only. They do not print on the Project Authorization. They become the job's first note when the job is created. 10 to 1000 characters."
+    />
     <DsSelector
       bind:value={item.approver}
       items={approverItems}

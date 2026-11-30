@@ -228,6 +228,11 @@ func requestReviewDigest(app core.App, r *core.Record, rule reviewDigestRule) (s
 		if key == "invoicing_information" && rule == reviewDigestCurrent {
 			continue
 		}
+		// Scope of Services came after many approvals were saved. A blank one
+		// is left out, so those approvals keep the digest they were given.
+		if key == "scope_of_services" && r.GetString(key) == "" {
+			continue
+		}
 		data[key] = r.Get(key)
 	}
 	allocs, err := requestAllocations(app, r.Id)
