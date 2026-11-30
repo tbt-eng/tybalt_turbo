@@ -9,6 +9,7 @@
     href,
     hint,
     showEmpty = false,
+    preformatted = false,
     children,
   }: {
     label: string;
@@ -19,6 +20,9 @@
     hint?: string;
     // Render "—" instead of hiding the field when the value is empty.
     showEmpty?: boolean;
+    // Text typed in a fixed-width box: shown in a fixed-width font, with its
+    // spaces and line breaks kept.
+    preformatted?: boolean;
     // A custom value (chips, buttons) instead of value.
     children?: Snippet;
   } = $props();
@@ -37,6 +41,8 @@
       {:else if href}
         <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- callers pass any href -->
         <a class="link" {href}>{value}</a>
+      {:else if preformatted}
+        <span class="font-mono whitespace-pre-wrap">{value}</span>
       {:else}
         {value}
       {/if}

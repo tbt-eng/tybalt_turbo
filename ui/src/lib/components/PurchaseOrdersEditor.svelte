@@ -1145,6 +1145,25 @@
   />
 {/snippet}
 
+<!-- The vendor reads this on the printed PO, so it keeps the spaces and line
+breaks typed here. A child PO copies its parent's. -->
+{#snippet scopeOfServicesField()}
+  {#if !legacyMode}
+    <DsTextInput
+      bind:value={item.scope_of_services as string}
+      {errors}
+      fieldName="scope_of_services"
+      uiName="Scope of Services (the vendor sees this)"
+      placeholder="Optional. Describe the goods or services for the vendor."
+      helperText="Prints under the description on the PO, with your spaces and line breaks."
+      rows={8}
+      maxlength={5000}
+      monospace
+      disabled={isChildPO}
+    />
+  {/if}
+{/snippet}
+
 {#snippet attachmentField()}
   <DsFileSelect bind:record={item} {errors} fieldName="attachment" uiName="Attachment" />
   <span class="flex w-full gap-2 text-sm text-neutral-600">
@@ -1563,6 +1582,7 @@
       {@render categoryField()}
       {@render budgetField()}
       {@render descriptionField()}
+      {@render scopeOfServicesField()}
     {/if}
 
     <DSCurrencyInput

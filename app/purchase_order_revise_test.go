@@ -346,6 +346,7 @@ func TestRevisePurchaseOrder(t *testing.T) {
 			{`{"vendor": "mmgxrnn144767x7"}`, `"vendor":{"code":"revision_field_locked"`},
 			{`{"date": "2024-09-01"}`, `"date":{"code":"revision_field_locked"`},
 			{`{"covered_within_project_budget": true}`, `"covered_within_project_budget":{"code":"revision_field_locked"`},
+			{`{"scope_of_services": "A new scope"}`, `"scope_of_services":{"code":"revision_field_locked"`},
 		} {
 			if body := reviseTestRequest(t, app, http.MethodPatch, recordPath, tc.patch, creator, http.StatusBadRequest); !strings.Contains(body, tc.want) {
 				t.Fatalf("PATCH %s: want %s, got %s", tc.patch, tc.want, body)

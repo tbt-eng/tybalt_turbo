@@ -10,7 +10,7 @@ A child PO covers an expense that takes a Cumulative PO over its total. It is al
 4. Select an approver.
 5. Select **Save**.
 
-Turbo copies the vendor, job, category, description, kind and payment type from the parent. They must match the parent.
+Turbo copies the vendor, job, category, description, scope of services, kind and payment type from the parent. They must match the parent.
 
 ## Set the total to the full expense
 

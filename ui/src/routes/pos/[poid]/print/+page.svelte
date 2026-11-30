@@ -22,6 +22,9 @@
     vendorAlias ? `${displayValue(po.vendor_name)} (${vendorAlias})` : displayValue(po.vendor_name),
   );
 
+  // Blank or only spaces prints nothing.
+  const hasScopeOfServices = $derived(trimmedOrEmpty(po.scope_of_services) !== "");
+
   const recurringDetails = $derived(
     po.type === "Recurring"
       ? [trimmedOrEmpty(po.frequency), po.end_date ? `Until ${shortDate(po.end_date, true)}` : ""]
@@ -189,6 +192,20 @@
       </tr>
     </tbody>
   </table>
+
+  <!-- Scope of Services: fixed-width, with the spaces and line breaks the
+  creator typed. Svelte 5 drops the template whitespace around the value, so
+  pre-wrap shows only the text itself. -->
+  {#if hasScopeOfServices}
+    <div class="p-4" style="border: 1px solid black; margin-top: 1rem;">
+      <div class="text-xs font-semibold tracking-[0.2em] text-neutral-600 uppercase">
+        Scope of Services
+      </div>
+      <div class="mt-2 font-mono text-sm leading-6 break-words whitespace-pre-wrap">
+        {po.scope_of_services}
+      </div>
+    </div>
+  {/if}
 
   <!-- Billing Instructions -->
   <div class="p-4" style="border: 1px solid black; margin-top: 1rem;">

@@ -574,6 +574,7 @@ Notes:
   - `payment_type`
   - `category`
   - `description`
+  - `scope_of_services`
   - `vendor`
   - `kind`
 - Child POs must be of type `One-Time`.
@@ -646,6 +647,17 @@ Implemented in `app/routes/purchase_orders.go` and `app/routes/close_purchase_or
 - `GET /api/purchase_orders/visible/:id`
 - `GET /api/purchase_orders/groups`, `GET /api/purchase_orders/groups/:id`, `POST /api/purchase_orders/groups/preview`, `POST /api/purchase_orders/groups` (see Purchase Order Groups)
 
+## Scope of Services
+
+`scope_of_services` (issue #217) is optional multi-line text, at most 5000 characters, for more detail than the description holds. The vendor sees it: the printed PO shows it under Description when it has text other than spaces.
+
+- The editor, the details page and the printed PO show it in a fixed-width font, and the details page and print page keep runs of spaces and line breaks (`white-space: pre-wrap`), so text lined up with spaces looks the same everywhere. The details page shows it in `DSCodeBlock`.
+- It is saved through the collection API on create and edit, like `description`. A change to it is a meaningful change, so it resets a first approval.
+- `GET /api/purchase_orders/visible/:id` returns it (`visible_po_by_id.sql`) only when it is filled in. The list routes leave it out, so long text doesn't travel with every row.
+- Duplicating a PO (`/pos/add?template=`) copies it. A child PO copies it from its parent, and the create and update hooks require it to match (see Child PO Semantics).
+- A revision can't change it. It is not in `purchaseOrderRevisionEditableFields`, so the update hook refuses a change to it on a pending revision with `revision_field_locked`, and the revise route takes no such field.
+- Legacy manual entries, PO groups and the legacy writeback don't carry it.
+
 ## Purchase Order Groups
 
 A `super_po` claim holder can create one purchase order for each of many staff at once (issue #168), such as a yearly workwear allowance, from `/pos/groups/add`. Implemented in `app/routes/purchase_order_groups.go`. The PO Groups page (`/pos/groups`) lists groups for `super_po` and `admin` holders; only `super_po` holders can create them.
@@ -690,6 +702,7 @@ Child POs: `YYMM-NNNN-XX`
 | frequency                | enum                          | `Weekly`, `Biweekly`, `Monthly`                                           |
 | division                 | relation -> divisions         | Division context                                                          |
 | description              | string                        | Minimum 5 chars                                                           |
+| scope_of_services        | string                        | Optional, at most 5000 chars; printed for the vendor (see below)          |
 | total                    | number                        | User-entered PO amount                                                    |
 | approval_total           | number                        | Computed amount used for approval policy                                  |
 | payment_type             | enum                          | `OnAccount`, `Expense`, `CorporateCreditCard`                             |

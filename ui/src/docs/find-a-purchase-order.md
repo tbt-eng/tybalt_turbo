@@ -49,6 +49,12 @@ The printed PO shows only the amount that you chose.
 
 The approved amount can be higher than the quoted price, to allow for a price rise. For a Cumulative PO, Turbo offers the total less the committed expenses. If you tick **Plus tax** or **Plus shipping**, the extra cost must fit in the rest of the approved amount. A higher cost needs a new approved PO.
 
+## Scope of Services
+
+**Scope of Services** is optional. Use it for more detail than the description holds. The vendor sees it on the printed PO, under the description.
+
+Turbo shows it in a fixed-width font and keeps your spaces and line breaks. Use them to line up lists and columns.
+
 ## See who can approve POs
 
 PO approvers and staff who can view reports see **PO Approvers** under **Business**. It lists each approver's limit for each kind of PO, and their divisions.

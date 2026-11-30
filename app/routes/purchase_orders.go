@@ -112,6 +112,7 @@ type purchaseOrderVisibilityRow struct {
 	Frequency                  string  `db:"frequency" json:"frequency"`
 	Division                   string  `db:"division" json:"division"`
 	Description                string  `db:"description" json:"description"`
+	ScopeOfServices            string  `db:"scope_of_services" json:"scope_of_services,omitempty"` // only visible_po_by_id.sql selects it
 	Total                      float64 `db:"total" json:"total"`
 	PaymentType                string  `db:"payment_type" json:"payment_type"`
 	Attachment                 string  `db:"attachment" json:"attachment"`

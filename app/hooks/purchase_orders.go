@@ -399,7 +399,7 @@ func ValidatePurchaseOrder(app core.App, purchaseOrderRecord *core.Record, legac
 		}
 
 		// Validate fields match parent PO
-		fieldsToMatch := []string{"job", "payment_type", "category", "description", "vendor", "kind"}
+		fieldsToMatch := []string{"job", "payment_type", "category", "description", "scope_of_services", "vendor", "kind"}
 		for _, field := range fieldsToMatch {
 			childValue := purchaseOrderRecord.GetString(field)
 			parentValue := parentPO.GetString(field)

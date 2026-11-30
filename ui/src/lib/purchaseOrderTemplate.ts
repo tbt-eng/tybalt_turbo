@@ -20,6 +20,7 @@ export function blankPurchaseOrder(date = new Date()): Partial<PurchaseOrdersRec
     frequency: PurchaseOrdersFrequencyOptions.Weekly,
     division: "",
     description: "",
+    scope_of_services: "",
     total: 0,
     currency: "",
     approval_total_home: 0,
@@ -45,6 +46,7 @@ export function purchaseOrderFromTemplate(
     frequency: template.frequency ?? item.frequency,
     division: template.division ?? item.division,
     description: template.description ?? item.description,
+    scope_of_services: template.scope_of_services ?? item.scope_of_services,
     total: template.total ?? item.total,
     currency: template.currency ?? item.currency,
     covered_within_project_budget:

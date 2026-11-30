@@ -838,6 +838,7 @@ export type PurchaseOrdersRecord = {
   rejected: IsoDateString;
   rejection_reason: string;
   rejector: RecordIdString;
+  scope_of_services: string;
   second_approval: IsoDateString;
   second_approver: RecordIdString;
   status: PurchaseOrdersStatusOptions;

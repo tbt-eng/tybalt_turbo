@@ -162,6 +162,7 @@ SELECT
   po.frequency,
   po.division,
   po.description,
+  po.scope_of_services,
   po.total,
   po.payment_type,
   po.attachment,

@@ -2522,6 +2522,11 @@
             "name": "vendor",
             "type": "string",
             "x-sqlite-type": "TEXT"
+          },
+          {
+            "name": "scope_of_services",
+            "type": "string",
+            "x-sqlite-type": "TEXT"
           }
         ],
         "primaryKey": [

@@ -23,6 +23,7 @@ export const load: PageLoad<PurchaseOrdersPageData> = async ({ params }) => {
     frequency: PurchaseOrdersFrequencyOptions.Weekly,
     division: "vccd5fo56ctbigh",
     description: "",
+    scope_of_services: "",
     total: 0,
     currency: "",
     approval_total_home: 0,

@@ -229,6 +229,7 @@ second_approval = "" &&
 | `covered_within_project_budget` | bool |  |
 | `occurrences` | number | onlyInt |
 | `po_group` | relation | maxSelect 1; to `purchase_order_groups` |
+| `scope_of_services` | text | max 5000 |
 
 ## Indexes: purchase_orders
 

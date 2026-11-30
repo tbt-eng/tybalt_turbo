@@ -13,6 +13,7 @@ SELECT
   frequency,
   division,
   description,
+  scope_of_services,
   total,
   payment_type,
   attachment,

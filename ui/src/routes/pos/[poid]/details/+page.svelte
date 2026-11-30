@@ -23,6 +23,8 @@
     trimmedOrEmpty,
   } from "$lib/utilities";
   import DsList from "$lib/components/DSList.svelte";
+  import DSField from "$lib/components/DSField.svelte";
+  import DSFieldList from "$lib/components/DSFieldList.svelte";
   import { globalStore } from "$lib/stores/global";
   import { canViewPOGroups } from "$lib/poGroups";
   import { expensesEditingEnabled } from "$lib/stores/appConfig";
@@ -340,6 +342,18 @@
 
       {#if data.po.description}
         <div>{data.po.description}</div>
+      {/if}
+
+      <!-- The vendor sees this on the printed PO. It shows in a fixed-width
+      font with its spaces and line breaks, as typed in the editor. -->
+      {#if trimmedOrEmpty(data.po.scope_of_services)}
+        <DSFieldList>
+          <DSField
+            label="Scope of Services (the vendor sees this)"
+            value={data.po.scope_of_services}
+            preformatted
+          />
+        </DSFieldList>
       {/if}
 
       <!-- Grouped Type, Total, and Approval Total -->

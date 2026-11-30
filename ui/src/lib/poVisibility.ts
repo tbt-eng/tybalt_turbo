@@ -60,6 +60,8 @@ export type VisiblePurchaseOrderResponse = PurchaseOrdersAugmentedResponse & {
   print_max_amount: number;
   // Set only when one purchase order is fetched by id.
   revisable: boolean;
+  // Sent only when one purchase order is fetched by id, and only when filled in.
+  scope_of_services?: string;
 };
 
 export async function fetchVisiblePOs(

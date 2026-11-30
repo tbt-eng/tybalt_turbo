@@ -27,6 +27,7 @@
     helperText = "", // a line under the field explaining it
     required = false, // a red asterisk after the label; the server still validates
     hideLabel = false, // for screen readers only, where the row or column names the field
+    monospace = false, // a fixed-width font, so text lined up with spaces stays lined up
   }: {
     value: string | number;
     type?: "text" | "number" | "password";
@@ -44,6 +45,7 @@
     helperText?: string;
     required?: boolean;
     hideLabel?: boolean;
+    monospace?: boolean;
   } = $props();
 </script>
 
@@ -56,9 +58,9 @@
     >
     {#if rows}
       <textarea
-        class="w-full rounded-sm border border-neutral-300 p-2 {disabled
-          ? 'cursor-not-allowed opacity-50'
-          : ''}"
+        class="w-full rounded-sm border border-neutral-300 p-2 {monospace
+          ? 'font-mono'
+          : ''} {disabled ? 'cursor-not-allowed opacity-50' : ''}"
         {rows}
         maxlength={maxlength ?? null}
         id={`text-input-${thisId}`}
