@@ -193,15 +193,15 @@ Implications:
 
 ### Editability Matrix
 
-| PO State                                               | Editable by Creator?                                                                 | Notes                                                                                                             |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `Unapproved`, `approved = ""`, `second_approval = ""`  | Yes                                                                                  | Draft / pending first approval                                                                                    |
-| `Unapproved`, `approved != ""`, `second_approval = ""` | Yes                                                                                  | First-approved, pending second approval                                                                           |
-| `Unapproved`, `second_approval != ""`                  | No                                                                                   | Final approval complete; update rule blocks                                                                       |
-| `Unapproved`, `po_number != ""`                        | Total, currency, approvers, description, division, category, job and attachment only | A revision awaiting approval or rejected; see Revision                                                            |
-| `Active`                                               | No                                                                                   | Use approve/cancel/close lifecycle actions, or revise the total, currency, job, description, division or category |
-| `Cancelled`                                            | No                                                                                   | Terminal                                                                                                          |
-| `Closed`                                               | No                                                                                   | Terminal                                                                                                          |
+| PO State                                               | Editable by Creator?                                                                                    | Notes                                                                                                                                |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `Unapproved`, `approved = ""`, `second_approval = ""`  | Yes                                                                                                     | Draft / pending first approval                                                                                                       |
+| `Unapproved`, `approved != ""`, `second_approval = ""` | Yes                                                                                                     | First-approved, pending second approval                                                                                              |
+| `Unapproved`, `second_approval != ""`                  | No                                                                                                      | Final approval complete; update rule blocks                                                                                          |
+| `Unapproved`, `po_number != ""`                        | Total, currency, approvers, description, scope of services, division, category, job and attachment only | A revision awaiting approval or rejected; see Revision                                                                               |
+| `Active`                                               | No                                                                                                      | Use approve/cancel/close lifecycle actions, or revise the total, currency, job, description, scope of services, division or category |
+| `Cancelled`                                            | No                                                                                                      | Terminal                                                                                                                             |
+| `Closed`                                               | No                                                                                                      | Terminal                                                                                                                             |
 
 ### Meaningful Edit Detection
 
@@ -416,7 +416,7 @@ Conditions (otherwise HTTP 4xx and the PO is unchanged):
 - PO is not a legacy manual entry or an imported record (`legacy_po_not_revisable`).
 - PO is not a member of a purchase order group (`group_po_not_revisable`). Someone else made it for its owner and set its amount for the whole group, and the rules for a pending revision assume that the owner made the revision. Nobody can revise it, including the group's creator; cancel it and create another.
 - PO has no expenses (`po_has_expenses`) and no child POs that are not `Cancelled` (`po_has_child_pos`).
-- The total, currency, job, description, division or category differs from the current one (`revision_unchanged`). A blank currency means the home currency. The approvers alone can't start a revision.
+- The total, currency, job, description, scope of services, division or category differs from the current one (`revision_unchanged`). A blank currency means the home currency. The approvers alone can't start a revision.
 - A new job replaces another job. A PO without a job can't get one (`revision_job_add_not_allowed`), the job can't be removed (`revision_job_removal_not_allowed`), and a child PO keeps its parent's job (`child_po_job_locked`). `kind` can't change.
 - `covered_within_project_budget` changes only with a new job (`revision_requires_job_change`).
 - The PO passes the same cleaning and validation as an edit, including the description length, an active division, approver checks for the new amount, division and job, a foreign currency's exchange rate and a child PO matching its parent's currency, description and category. An omitted field keeps its current value.
@@ -432,7 +432,7 @@ On success:
 While a revision awaits approval:
 
 - No expenses can be added, because expenses require an `Active` PO.
-- The creator can edit only `total`, `currency`, `approver`, `priority_second_approver`, `description`, `division`, `category`, `job` and `attachment`, and `covered_within_project_budget` together with a new `job`. The update hook rejects any other change with code `revision_field_locked`. A job change follows the same rules as on the route: job to job only, not on a child PO, the division allocated to the new job, and the category and budget confirmation cleared unless the request sends them. A new division must be allocated to the job, and a new category must belong to it.
+- The creator can edit only `total`, `currency`, `approver`, `priority_second_approver`, `description`, `scope_of_services`, `division`, `category`, `job` and `attachment`, and `covered_within_project_budget` together with a new `job`. The update hook rejects any other change with code `revision_field_locked`. A job change follows the same rules as on the route: job to job only, not on a child PO, the division allocated to the new job, and the category and budget confirmation cleared unless the request sends them. A new division must be allocated to the job, and a new category must belong to it.
 - The attachment goes through the normal save path: the hook normalizes the file name, computes `attachment_hash` and refuses a file that another PO already has (`duplicate_file`). `attachment_hash` itself stays locked, because the lock check runs before the hook computes it. An attachment change alone can't start a revision, because the revise route takes no file.
 - An edit that changes the total, currency, job, description, division, category, attachment or approver sends the approver the same email. So does resubmitting after a rejection, which also clears any first approval. Any of these edits after a first approval clears it, as any meaningful edit does.
 - The approve route keeps the existing `po_number` when it activates the PO.
@@ -443,7 +443,7 @@ While a revision awaits approval:
 
 If the revision is rejected, the creator can edit and resubmit it, or cancel it after confirming (see Cancellation). It cannot be deleted.
 
-`GET /api/purchase_orders/visible/:id` returns `revisable`, which says whether the route can accept this PO. The UI shows **Revise** only to the creator of a revisable PO. The revise form shows the description, division and, when the PO has a job, the category. It shows the job picker when the PO has a job and is not a child PO, and the budget confirmation once the job changes. The form that edits a pending revision also shows the attachment.
+`GET /api/purchase_orders/visible/:id` returns `revisable`, which says whether the route can accept this PO. The UI shows **Revise** only to the creator of a revisable PO. The revise form shows the description, scope of services, division and, when the PO has a job, the category. It shows the job picker when the PO has a job and is not a child PO, and the budget confirmation once the job changes. The form that edits a pending revision also shows the attachment.
 
 ## Purchase Order Types and Behaviors
 
@@ -655,7 +655,7 @@ Implemented in `app/routes/purchase_orders.go` and `app/routes/close_purchase_or
 - It is saved through the collection API on create and edit, like `description`. A change to it is a meaningful change, so it resets a first approval.
 - `GET /api/purchase_orders/visible/:id` returns it (`visible_po_by_id.sql`) only when it is filled in. The list routes leave it out, so long text doesn't travel with every row.
 - Duplicating a PO (`/pos/add?template=`) copies it. A child PO copies it from its parent, and the create and update hooks require it to match (see Child PO Semantics).
-- A revision can't change it. It is not in `purchaseOrderRevisionEditableFields`, so the update hook refuses a change to it on a pending revision with `revision_field_locked`, and the revise route takes no such field.
+- A revision can change it, except on a child PO. The approval email does not carry the text: it says that the scope was added, changed or removed (`ScopeOfServices`).
 - Legacy manual entries, PO groups and the legacy writeback don't carry it.
 
 ## Purchase Order Groups

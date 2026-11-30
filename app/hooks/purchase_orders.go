@@ -667,6 +667,7 @@ var purchaseOrderRevisionEditableFields = append([]string{
 	"approver",
 	"priority_second_approver",
 	"description",
+	"scope_of_services",
 	"division",
 	"category",
 	"attachment",
@@ -686,7 +687,7 @@ var purchaseOrderRevisionJobFields = []string{
 
 // revisionFieldLockedMessage says what can change on a revision that awaits
 // approval. The update hook returns it with code revision_field_locked.
-const revisionFieldLockedMessage = "only the total, currency, approvers, description, division, category, job and attachment can change on a revised purchase order, and the budget confirmation only with a new job"
+const revisionFieldLockedMessage = "only the total, currency, approvers, description, scope of services, division, category, job and attachment can change on a revised purchase order, and the budget confirmation only with a new job"
 
 // lockedRevisionFieldChange returns the first field outside
 // purchaseOrderRevisionEditableFields that differs from the original record,
@@ -913,6 +914,22 @@ func revisionPreviousValue(before, after string) string {
 	return before
 }
 
+// revisionScopeChange says how a revision changed the Scope of Services:
+// "added", "changed" or "removed", or "" when it is the same. The text can be
+// long, so the email names the change and the approver reads the text on the
+// purchase order.
+func revisionScopeChange(before, after string) string {
+	switch {
+	case before == after:
+		return ""
+	case strings.TrimSpace(before) == "":
+		return "added"
+	case strings.TrimSpace(after) == "":
+		return "removed"
+	}
+	return "changed"
+}
+
 // RevisionApprovalNotification builds the email that asks a revision's approver
 // to approve it again. po_approval_required says the purchase order was just
 // created, which would mislead an approver about a number that already exists.
@@ -920,7 +937,7 @@ func revisionPreviousValue(before, after string) string {
 // what PurchaseOrderAttachmentChange returned for it. The email shows each
 // previous value only if it differs, so that an approver can't miss a change:
 // a new currency when the amount stays the same, a new job, division, category
-// or description, or a new attachment.
+// description or scope of services, or a new attachment.
 func RevisionApprovalNotification(app core.App, po *core.Record, previous *core.Record, attachmentChange string, actorID string, mode notifications.DeliveryMode) notifications.DispatchArgs {
 	vendorName := ""
 	if vendor, err := app.FindRecordById("vendors", po.GetString("vendor")); err == nil {
@@ -939,15 +956,17 @@ func RevisionApprovalNotification(app core.App, po *core.Record, previous *core.
 		"PONumber":            po.GetString("po_number"),
 		"Description":         description,
 		"PreviousDescription": revisionPreviousValue(previous.GetString("description"), description),
-		"VendorName":          vendorName,
-		"Job":                 job,
-		"PreviousJob":         revisionPreviousValue(purchaseOrderJobText(app, previous.GetString("job")), job),
-		"Division":            division,
-		"PreviousDivision":    revisionPreviousValue(purchaseOrderDivisionText(app, previous.GetString("division")), division),
-		"Category":            category,
-		"PreviousCategory":    revisionPreviousValue(purchaseOrderCategoryText(app, previous.GetString("category")), category),
-		"Total":               total,
-		"PreviousTotal":       revisionPreviousValue(PurchaseOrderApprovalTotalText(app, previous), total),
+		// ScopeOfServices is "added", "changed" or "removed", or "" when it is kept.
+		"ScopeOfServices":  revisionScopeChange(previous.GetString("scope_of_services"), po.GetString("scope_of_services")),
+		"VendorName":       vendorName,
+		"Job":              job,
+		"PreviousJob":      revisionPreviousValue(purchaseOrderJobText(app, previous.GetString("job")), job),
+		"Division":         division,
+		"PreviousDivision": revisionPreviousValue(purchaseOrderDivisionText(app, previous.GetString("division")), division),
+		"Category":         category,
+		"PreviousCategory": revisionPreviousValue(purchaseOrderCategoryText(app, previous.GetString("category")), category),
+		"Total":            total,
+		"PreviousTotal":    revisionPreviousValue(PurchaseOrderApprovalTotalText(app, previous), total),
 		// Attachment is "added", "replaced" or "removed", or "" when it is kept.
 		"Attachment": attachmentChange,
 		"ActionURL":  notifications.BuildActionURL(app, fmt.Sprintf("/pos/%s/details", po.Id)),

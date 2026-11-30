@@ -1,188 +1,220 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/revise_purchase_order.go","sha256":"d28fce3ebb50e03181f490d5b3867826242a8abcbb40b893543b81a6a7c2ce77","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/revise_purchase_order.go","sha256":"6d4c0a063727108dedc1d16d3b53d091b51eb7c34b6a847baf54fcc245254943","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/revise_purchase_order.go
 
-## Revised purchase order keeps its PO number
+## A revised purchase order keeps its PO number
 
 Lines 1-4
 
-Asked as: keep same PO number; revised PO number; po number after revision; reactivate same number
+Asked as: revised PO new number; does revision change PO number; keep same PO number after edit; po number changes when revising
 
-A revised purchase order keeps its po_number. When an approver approves the revision, the purchase order becomes Active again under the same number.
+A revision does not give the purchase order a new number. It keeps its po_number. When an approver approves the revision, Turbo re-activates the same number.
 
-## Attachment cannot change in a revision
+## The attachment cannot change in a revision
 
 Lines 24-29
 
-Asked as: change attachment on revision; replace attachment PO; upload new file revision; attachment cannot be changed
+Asked as: replace attachment on PO; change the file after revising; swap attached document purchase order; can't update attachment revision
 
-The revise action cannot change the purchase order's attachment, because the request is JSON. The creator replaces the attachment while the revision awaits approval.
+The revise request takes JSON, so it cannot change the attachment. The creator replaces the attachment while the revision awaits approval.
 
-## Revision request must always include the total
+## A revision always sets the total from the request
 
-Lines 30-40
+Lines 24-41
 
-Asked as: total missing in revision; revision total zero; omitted total becomes 0; revise without total
+Asked as: total reset to zero; revise PO total went to 0; leaving total empty on revision; amount wiped when editing PO
 
-The total is not optional in a revision request. Turbo always takes it from the request and never keeps the current total. A request that omits it is treated as a total of 0. Other fields, such as currency, job, description, division and category, keep their current values when left out.
+The request's total (total) is not optional like the other fields. If the request leaves it out, it reads as 0, and Turbo treats 0 as the new total. Currency, approver, second approver, job, description, scope of services, division, category and budget confirmation keep their current values when the request omits them.
 
-## Revision refused when the request body is invalid
+## Revision request body that cannot be read is refused
 
-Lines 47-53
+Lines 48-54
 
-Asked as: invalid request body; revision request broken; bad revise request; malformed revision data
+Asked as: invalid request body error; revision request won't read; revise PO bad data message; broken request when revising
 
-When Turbo cannot read the revision request body, it refuses the revision. The message is "invalid request body" (code invalid_request_body). Turbo makes no change to the purchase order.
+When Turbo cannot read the body of a revision request, it refuses the revision with the message "invalid request body" (code invalid_request_body).
 
-## A revision succeeds or fails as a whole
+## Revision is saved in one transaction and fails whole
 
-Lines 57-57
+Lines 58-249
 
-Asked as: revision partially saved; revision failed rollback; PO changed after failed revise; all or nothing revision
+Asked as: revision half saved; PO partly updated after error; revise failed changes lost; error updating purchase order
 
-Turbo does all the checks and the save of a purchase order revision in one transaction. If any check refuses or the save fails, the purchase order stays as it was, Active with its old values.
+Turbo checks and saves a revision in one transaction. When any check or the save fails, the purchase order keeps its previous values and status. A failed save gives the code error_updating_purchase_order.
 
-## Revising a missing purchase order is refused
+## Revising a purchase order that does not exist is refused
 
-Lines 58-65
+Lines 59-66
 
-Asked as: revise missing PO; purchase order not found; error fetching purchase order; PO does not exist revise
+Asked as: PO not found revising; error fetching purchase order; can't find PO to revise; revise missing purchase order
 
-If the purchase order does not exist, Turbo refuses the revision. The message is "error fetching purchase order: ..." followed by the lookup error (code po_not_found).
+When Turbo cannot find the purchase order for a revision, it refuses the revision with the code po_not_found. The message begins "error fetching purchase order:" and then gives the error.
 
-## Only Active purchase orders can be revised
+## Only an Active purchase order can be revised
 
-Lines 67-73
+Lines 68-74
 
-Asked as: cannot revise closed PO; revise non-active PO; revise draft purchase order; why can't I revise PO status
+Asked as: revise a draft PO; edit PO that is not active; can't revise pending purchase order; revise rejected or closed PO
 
-If the purchase order is not Active, Turbo refuses the revision with the message "only active purchase orders can be revised".
+Turbo refuses to revise a purchase order whose status is not Active. The message is "only active purchase orders can be revised".
 
 ## Only the creator can revise a purchase order
 
-Lines 75-81
+Lines 76-82
 
-Asked as: revise someone else's PO; not my purchase order; revise colleague's PO; not the PO creator
+Asked as: someone else revising my PO; colleague edit my purchase order; not my PO can't revise; only creator can change PO
 
-If the person revising is not the creator of the purchase order (uid), Turbo refuses with the message "only the creator can revise this purchase order".
+Turbo refuses a revision from anyone other than the PO's creator (uid). The message is "only the creator can revise this purchase order".
 
 ## Legacy and imported purchase orders cannot be revised
 
-Lines 83-92
+Lines 84-93
 
-Asked as: revise imported PO; legacy PO edit; manual legacy purchase order; cannot edit old imported PO
+Asked as: edit imported purchase order; revise legacy PO; old manual PO can't change; imported PO editing blocked
 
-A purchase order with legacy_manual_entry set or imported (_imported) cannot be revised. Turbo refuses with the message "legacy purchase orders cannot be revised".
+Turbo refuses to revise a purchase order that is a legacy manual entry (legacy_manual_entry) or imported (_imported). The message is "legacy purchase orders cannot be revised".
 
-## Purchase orders from a PO group cannot be revised
+## A purchase order from a PO group cannot be revised
 
-Lines 94-104
+Lines 95-105
 
-Asked as: revise group PO; PO group revision blocked; grouped purchase order edit; po group can't change
+Asked as: PO group revision blocked; edit PO in a group; grouped purchase order change; can't edit PO from group
 
-If the purchase order belongs to a PO group (po_group is not blank), Turbo refuses the revision with the message "a purchase order from a PO group cannot be revised".
+Turbo refuses to revise a purchase order that has a PO group (po_group). The message is "a purchase order from a PO group cannot be revised".
 
 ## A purchase order with expenses cannot be revised
 
-Lines 106-124
+Lines 107-125
 
-Asked as: PO has expenses revise; expense linked to PO; change PO with expenses; expenses block PO revision
+Asked as: PO already has expenses; edit PO with expense claims; expenses linked to PO blocks edit; change PO that has claims
 
-If any expense uses the purchase order, Turbo refuses the revision with the message "this purchase order has associated expenses and cannot be revised". Without expenses, the revision replaces the approval.
+Turbo refuses to revise a purchase order if any expense uses it. The message is "this purchase order has associated expenses and cannot be revised".
 
-## A purchase order with child purchase orders cannot be revised
+## Revision that cannot read expenses or child POs fails
 
-Lines 126-142
+Lines 109-136
 
-Asked as: PO has child POs; child purchase order blocks; sub PO revision; cancel child PO first
+Asked as: can't load expenses on PO; child POs failed to load; error fetching expenses revise; revision fails looking up child POs
 
-If the purchase order has a child purchase order (parent_po) that is not Cancelled, Turbo refuses with the message "this purchase order has child purchase orders and cannot be revised". Cancelled children do not block a revision.
+When Turbo cannot look up the purchase order's expenses or its child purchase orders, the revision fails with the code error_fetching_expenses or error_fetching_child_pos. The purchase order stays unchanged.
 
-## New job is checked by a shared job-change rule
+## A purchase order with child POs cannot be revised
 
-Lines 144-153
+Lines 127-143
 
-Asked as: change job on PO; new job revision refused; switch job purchase order; job change not allowed
+Asked as: PO has child POs; revise parent purchase order; sub PO blocks editing; child purchase order stops change
 
-When a revision names a job, Turbo checks it with hooks.RevisionJobChangeRefusal and refuses with that function's code and message. The result depends on that function, which is in another file. Turbo trims spaces around the job, and a job left out keeps the current job.
+Turbo refuses to revise a purchase order that has a child PO (parent_po) whose status is not Cancelled. Cancelled children do not block a revision. The message is "this purchase order has child purchase orders and cannot be revised".
+
+## Job change is checked by a shared job rule
+
+Lines 145-154
+
+Asked as: change job on PO; switch PO to another job; job change refused; moving PO to different job
+
+Turbo omits the job from the request to keep the current job. Otherwise it checks the new job with hooks.RevisionJobChangeRefusal and refuses with that function's code and message. This file does not show what that function allows.
 
 ## Budget confirmation changes only with a new job
 
-Lines 154-161
+Lines 155-162
 
-Asked as: budget confirmation won't change; covered within budget edit; change budget checkbox PO; budget confirmation refused
+Asked as: budget confirmation won't change; covered within budget checkbox stuck; change budget flag same job; confirm budget can't toggle
 
-A revision that changes covered_within_project_budget without changing the job is refused with the message "the budget confirmation can change only with a new job". The same value as the current one is accepted.
+Turbo refuses a revision that changes covered_within_project_budget while the job stays the same. The message is "the budget confirmation can change only with a new job". A new job sets the confirmation to true only if the request says true; otherwise it is false.
 
-## Fields left out keep their current values
+## Omitted revision fields keep their current values
 
-Lines 163-214
+Lines 164-221
 
-Asked as: blank fields revision; fields reset on revise; missing values cleared; keep old currency description
+Asked as: fields cleared on revision; revision wiped my description; omitted fields reset; revise PO lost details
 
-A revision keeps the current currency, description, division and category when the request leaves them out. It keeps the approver and priority second approver the same way. The total is always taken from the request. Text values are trimmed of spaces, except the description.
+Turbo keeps the current description, scope of services, division, category and currency when the request leaves the field out. The total is not optional: the request's total always replaces the current one. The approver and priority second approver also change only when the request sends them.
 
-## A new job resets budget confirmation and category
+## A new job clears the category
 
-Lines 171-178
+Lines 176-183
 
-Asked as: category cleared after job change; budget confirmation reset; new job resets category; job switch clears category
+Asked as: category vanished after job change; new job removes category; category blank after switching job; category reset when changing job
 
-When the job changes, Turbo sets the budget confirmation to the request's value, or to false if the request gives none. It also clears the category unless the request sets one.
+When the job changes, Turbo clears the category unless the request sets one. The request's category overrides it.
 
 ## A revision must change something
 
-Lines 179-193
+Lines 184-199
 
-Asked as: nothing changed revision; no change PO revise; same values revision refused; currency spelling same revision
+Asked as: revise with no changes; nothing changed revision error; save same PO again; revision makes no difference
 
-If the total, currency, job, description, division and category all stay the same, Turbo refuses with the message "a revision must change the total, currency, job, description, division or category". Turbo compares currencies by their effective currency code (EffectiveCurrencyCode). A different spelling of the same effective currency is not a change.
+Turbo refuses a revision that leaves the total, currency, job, description, scope of services, division and category all the same. The message is "a revision must change the total, currency, job, description, scope of services, division or category". Turbo compares currencies by their effective code (utilities.EffectiveCurrencyCode). Changing only the approver does not count as a change.
 
-## A revision is checked again like a new purchase order
+## Currency change compares effective currency codes
 
-Lines 195-231
+Lines 186-190
 
-Asked as: PO checks on revision; division inactive PO; approver policy check revise; revision recalculated approvals
+Asked as: currency change not detected; same currency different spelling; currency looks same revision; currency code comparison revise
 
-Before saving, Turbo recalculates the approval totals and clears any rejection fields (CleanPurchaseOrder). It checks that the division is active and that the approvers fit the policy (ValidatePurchaseOrder). It also checks the division against the job. The exact rules are in other files.
+Turbo decides whether a revision changes the currency by comparing the effective currency code (utilities.EffectiveCurrencyCode) of the new and the old value, not the raw text. A request that differs only in a way that gives the same effective code does not count as a change.
 
-## Approvers can be changed with a revision
+## Revision checks division and approvers
 
-Lines 209-218
+Lines 201-238
 
-Asked as: change approver on PO; new second approver; replace approver revision; approval cleared when revising
+Asked as: revision validation failed approver; division not allocated to job; approver rejected on revise; PO validation error on edit
 
-A revision can set a new approver and a new priority second approver. A value that is left out keeps the current one. Turbo always clears the previous approval, the second approval and the second approver (second_approver).
+A revision fails if the division is not active (hooks.EnsureActiveDivision). Turbo also runs the purchase order validation (hooks.ValidatePurchaseOrder) against the new job, division, category and approvers. That validation checks the division is allocated to the job when the job or division changes. This file does not show its other rules.
 
-## Revising a purchase order returns it to Unapproved
+## New job with no budget confirmation sets it to false
 
-Lines 215-218
+Lines 206-209
 
-Asked as: PO back to unapproved; revision status unapproved; approval removed after revise; PO needs reapproval
+Asked as: new job budget confirmation false; budget confirmed unticked after job change; job changed budget flag off; confirmation reset on new job
 
-A revision of an Active purchase order sets its status to Unapproved in the same transaction. It keeps its po_number, so approving it again re-activates the same number. It clears the approved date, the second approval and the second approver (approved, second_approval, second_approver).
+When a revision changes the job, Turbo sets the budget confirmation (covered_within_project_budget) to true only if the request sends true. If the request omits it or sends false, the value is false.
 
-## Revision refused when the purchase order cannot be saved
+## A revision returns the PO to Unapproved for new approval
 
-Lines 233-239
+Lines 216-240
 
-Asked as: cannot save PO revision; error updating purchase order; PO save failed revise; revision database error
+Asked as: PO back to unapproved; revision needs approval again; approval cleared after edit; status reset after revising
 
-If Turbo cannot save the revised purchase order, it refuses with "error updating purchase order: ..." and the cause (code error_updating_purchase_order). The purchase order is not changed.
+A saved revision sets the purchase order to Unapproved and clears its approved, second_approval and second_approver fields. The PO keeps its po_number. Turbo clears any rejection fields and recomputes the approval totals (hooks.CleanPurchaseOrder). The change and the status reset happen in one transaction.
 
-## Validation failures on a revision are shown as a validation error
+## Approver and second approver change only when sent
 
-Lines 244-260
+Lines 216-225
 
-Asked as: validation error revise PO; field errors PO revision; revision rejected by rule; which fields are wrong
+Asked as: approver changed by accident; second approver removed on edit; approval date cleared; approver not kept when revising
 
-When the purchase order checks fail with field errors, Turbo answers "Validation error" and lists the fields with a problem. When a purchase order rule (hook) refuses the revision, Turbo returns that rule's own error and status. Turbo does not save the revision in either case.
+A revision changes the approver (approver) or the priority second approver (priority_second_approver) only when the request includes them. Turbo trims spaces from them. Turbo always clears the approval date (approved), the second approval (second_approval) and the second approver (second_approver).
 
-## Approver is notified after a revision
+## Revision requires an active division
 
-Lines 267-272
+Lines 233-235
 
-Asked as: approver notification revision; email approver after revise; notify approver PO change; no notification sent revision
+Asked as: inactive division revision; division closed can't revise; revise PO division disabled; division not active error
 
-After a revision, if the purchase order has an approver, Turbo sends the approver a revision notification immediately. If the notification fails, the revision still stands.
+After it cleans the purchase order, Turbo checks that the division of the revision is active (hooks.EnsureActiveDivision). An inactive division stops the revision.
+
+## Revision failing validation shows 'Validation error' with field details
+
+Lines 263-264
+
+Asked as: validation error revising PO; field errors on revision; revise form won't accept; revision rejected field problems
+
+When a revision fails the field validation, Turbo refuses it with the message 'Validation error' and lists the errors for each field. Turbo does not save the revision.
+
+## Revision returns the saved purchase order
+
+Lines 269-281
+
+Asked as: what does revise return; show updated PO after edit; revised PO response; get saved PO after change
+
+After a successful revision, Turbo returns the saved purchase order.
+
+## The approver is notified after a revision
+
+Lines 274-279
+
+Asked as: approver not notified of revision; email after revising PO; approver alert on edit; notification sent after revise
+
+After a revision is saved, Turbo sends the approver a revision approval notification immediately, if the PO has an approver. If the notification fails, the revision still stands.

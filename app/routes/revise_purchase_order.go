@@ -34,6 +34,7 @@ type revisePurchaseOrderRequest struct {
 	PrioritySecondApprover     *string `json:"priority_second_approver"`
 	Job                        *string `json:"job"`
 	Description                *string `json:"description"`
+	ScopeOfServices            *string `json:"scope_of_services"`
 	Division                   *string `json:"division"`
 	Category                   *string `json:"category"`
 	CoveredWithinProjectBudget *bool   `json:"covered_within_project_budget"`
@@ -164,6 +165,10 @@ func createRevisePurchaseOrderHandler(app core.App) func(e *core.RequestEvent) e
 			if req.Description != nil {
 				description = *req.Description
 			}
+			scopeOfServices := po.GetString("scope_of_services")
+			if req.ScopeOfServices != nil {
+				scopeOfServices = *req.ScopeOfServices
+			}
 			division := po.GetString("division")
 			if req.Division != nil {
 				division = strings.TrimSpace(*req.Division)
@@ -184,11 +189,12 @@ func createRevisePurchaseOrderHandler(app core.App) func(e *core.RequestEvent) e
 			}
 			currencyChanged := utilities.EffectiveCurrencyCode(txApp, currency) != utilities.EffectiveCurrencyCode(txApp, po.GetString("currency"))
 			if req.Total == po.GetFloat("total") && !currencyChanged && !jobChanged &&
-				description == po.GetString("description") && division == po.GetString("division") && !categoryChanged {
+				description == po.GetString("description") && scopeOfServices == po.GetString("scope_of_services") &&
+				division == po.GetString("division") && !categoryChanged {
 				httpResponseStatusCode = http.StatusBadRequest
 				return &CodeError{
 					Code:    "revision_unchanged",
-					Message: "a revision must change the total, currency, job, description, division or category",
+					Message: "a revision must change the total, currency, job, description, scope of services, division or category",
 				}
 			}
 
@@ -202,6 +208,7 @@ func createRevisePurchaseOrderHandler(app core.App) func(e *core.RequestEvent) e
 				po.Set("covered_within_project_budget", req.CoveredWithinProjectBudget != nil && *req.CoveredWithinProjectBudget)
 			}
 			po.Set("description", description)
+			po.Set("scope_of_services", scopeOfServices)
 			po.Set("division", division)
 			po.Set("category", category)
 			po.Set("total", req.Total)

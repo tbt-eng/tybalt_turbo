@@ -346,7 +346,6 @@ func TestRevisePurchaseOrder(t *testing.T) {
 			{`{"vendor": "mmgxrnn144767x7"}`, `"vendor":{"code":"revision_field_locked"`},
 			{`{"date": "2024-09-01"}`, `"date":{"code":"revision_field_locked"`},
 			{`{"covered_within_project_budget": true}`, `"covered_within_project_budget":{"code":"revision_field_locked"`},
-			{`{"scope_of_services": "A new scope"}`, `"scope_of_services":{"code":"revision_field_locked"`},
 		} {
 			if body := reviseTestRequest(t, app, http.MethodPatch, recordPath, tc.patch, creator, http.StatusBadRequest); !strings.Contains(body, tc.want) {
 				t.Fatalf("PATCH %s: want %s, got %s", tc.patch, tc.want, body)
@@ -902,6 +901,8 @@ func TestRevisePurchaseOrder(t *testing.T) {
 		}{
 			{name: "description", body: `{"total": 132.1, "description": "Buy two things for the job"}`, field: "description", want: "Buy two things for the job",
 				email: []string{"Description: Buy two things for the job", "Previous description: " + reviseOldDescription}},
+			{name: "scope of services", body: `{"total": 132.1, "scope_of_services": "Supply:\n  two things"}`, field: "scope_of_services", want: "Supply:\n  two things",
+				email: []string{"Scope of Services: added"}},
 			{name: "division", body: `{"total": 132.1, "division": "` + reviseMFDivision + `"}`, field: "division", want: reviseMFDivision, allocate: reviseMFDivision,
 				email: []string{"Division: " + reviseMFDivisionText, "Previous division: " + reviseOldDivisionText}},
 			{name: "category", body: `{"total": 132.1, "category": "` + reviseOldJobCategory + `"}`, field: "category", want: reviseOldJobCategory,
@@ -977,6 +978,9 @@ func TestRevisePurchaseOrder(t *testing.T) {
 			{name: "description", patch: `{"description": "Buy two things for the job"}`,
 				wantData:  map[string]string{"PreviousDescription": reviseOldDescription, "PreviousDivision": "", "PreviousCategory": "", "Attachment": ""},
 				wantEmail: "Previous description: " + reviseOldDescription},
+			{name: "scope of services", patch: `{"scope_of_services": "Supply:\n  two things"}`,
+				wantData:  map[string]string{"ScopeOfServices": "added", "PreviousDescription": "", "PreviousDivision": ""},
+				wantEmail: "Scope of Services: added"},
 			{name: "division", patch: `{"division": "` + reviseMFDivision + `"}`,
 				wantData:  map[string]string{"Division": reviseMFDivisionText, "PreviousDivision": reviseOldDivisionText, "PreviousDescription": "", "PreviousCategory": ""},
 				wantEmail: "Previous division: " + reviseOldDivisionText},

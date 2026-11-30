@@ -1,6 +1,6 @@
 # Revise a purchase order
 
-Change the total, currency, description, division, job or category of an Active purchase order that has no expenses, and keep its number. It needs approval again.
+Change the total, currency, description, scope of services, division, job or category of an Active purchase order that has no expenses, and keep its number. It needs approval again.
 
 ```flow
 You | Make a revision | Enter the changes.
@@ -13,7 +13,7 @@ Note: Rejected? Edit and resubmit, or cancel.
 
 1. Open the purchase order.
 2. Select **Revise**.
-3. Change the total, currency, description, division, job or category.
+3. Change the total, currency, description, scope of services, division, job or category.
 4. Select the approvers that Turbo asks for.
 5. Select **Save**.
 
@@ -47,7 +47,7 @@ Select the new job, then its division and category. For a project, confirm the b
 
 The division must have hours allocated to the job. The category must belong to the job.
 
-A child purchase order keeps its parent's description and category.
+A child purchase order keeps its parent's description, scope of services and category.
 
 ## While it is under revision
 
@@ -71,7 +71,7 @@ You can't cancel it now. Ask the approver to reject it. Then select **Cancel Pur
 2. Open the purchase order and check the changes.
 3. Select **Approve** or **Reject**.
 
-The email shows the previous values. A new total can require a second approval. After final approval, the purchase order is Active again. If the vendor has the old total, print a new copy.
+The email shows the previous values, except the scope's text. A new total can require a second approval. After final approval, the purchase order is Active again. If the vendor has the old total, print a new copy.
 
 ## If a revision is rejected
 

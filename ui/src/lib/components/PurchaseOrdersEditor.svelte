@@ -110,11 +110,11 @@
 
   // A non-legacy purchase order with a po_number is a revision: an Active PO
   // about to be revised, or an Unapproved revision awaiting approval. The
-  // server only lets the total, currency, approvers, description, division,
-  // category and job change, and the attachment while the revision awaits
+  // server only lets the total, currency, approvers, description, scope of
+  // services, division, category and job change, and the attachment while the revision awaits
   // approval, so only those show. The job can move to another job, but a PO
   // without a job can't get one and a child PO keeps its parent's job,
-  // description and category. The budget confirmation shows only with a new
+  // description, scope of services and category. The budget confirmation shows only with a new
   // job.
   const isRevision = $derived.by(
     () => !legacyMode && data.editing && (data.item.po_number ?? "") !== "",
@@ -134,7 +134,7 @@
   const revisionChangeableFields = $derived.by(() => {
     const isChild = (data.item.parent_po ?? "") !== "";
     const fields = ["total", "currency"];
-    if (!isChild) fields.push("description");
+    if (!isChild) fields.push("description", "scope of services");
     fields.push("division");
     if (canReviseJob) fields.push("job");
     if ((data.item.job ?? "") !== "" && !isChild) fields.push("category");
@@ -1027,6 +1027,7 @@
       approver: item.approver,
       priority_second_approver: item.priority_second_approver,
       description: item.description,
+      scope_of_services: item.scope_of_services ?? "",
       division: item.division,
     };
     if (revisionJobChanged || (item.category ?? "") !== (data.item.category ?? "")) {
@@ -1060,7 +1061,14 @@
       const fieldErrors = await saveErrors(error, "Failed to save revision.");
       // The revision form hides most fields, so an error on one of them (a
       // closed job, say) has to show in the global error instead.
-      const shownFields = ["total", "currency", "global", "description", "division"];
+      const shownFields = [
+        "total",
+        "currency",
+        "global",
+        "description",
+        "scope_of_services",
+        "division",
+      ];
       if (canReviseJob) shownFields.push("job");
       if (item.job !== "") shownFields.push("category");
       if (revisionJobChanged) shownFields.push("covered_within_project_budget");
@@ -1395,6 +1403,7 @@ breaks typed here. A child PO copies its parent's. -->
         </DSFieldList>
       </div>
       {@render descriptionField()}
+      {@render scopeOfServicesField()}
       {@render divisionField()}
       {#if canReviseJob}
         {@render jobField()}
