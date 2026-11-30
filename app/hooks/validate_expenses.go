@@ -27,6 +27,7 @@ func validateExpense(app core.App, expenseRecord *core.Record, poRecord *core.Re
 		totalLimitCents  int64
 		excessErrorText  string
 		poTotalText      string
+		noExcessAllowed  bool
 		parseErr         error
 	)
 	hasPurchaseOrder := expenseRecord.GetString("purchase_order") != ""
@@ -88,6 +89,12 @@ func validateExpense(app core.App, expenseRecord *core.Record, poRecord *core.Re
 		totalLimitCents = limitResult.TotalLimitCents
 		excessErrorText = limitResult.ExcessText
 		poTotalText = limitResult.POTotalText
+		// A Capital PO that its owner approved under the no-PO limit allows
+		// no excess: the expense may be at most the PO total.
+		noExcessAllowed = utilities.IsOwnerSelfApprovedUnderNoPOLimit(app, poRecord)
+		if noExcessAllowed {
+			totalLimitCents = utilities.CurrencyAmountToCents(poTotal)
+		}
 
 		// For Cumulative POs, we check for overflow before other validations
 		// (but after the currency check above).
@@ -303,6 +310,9 @@ func validateExpense(app core.App, expenseRecord *core.Record, poRecord *core.Re
 			validation.When(hasPurchaseOrder && (poType == "One-Time" || poType == "Recurring"),
 				validation.By(func(value any) error {
 					if utilities.CurrencyAmountToCents(value.(float64)) > totalLimitCents {
+						if noExcessAllowed {
+							return validation.NewError("exceeds_self_approved_po_total", fmt.Sprintf("expense exceeds purchase order total of %s; a purchase order its owner approved allows no excess", poTotalText))
+						}
 						return validation.NewError("validation_max_less_equal_required", fmt.Sprintf("expense exceeds purchase order total of %s by more than %s", poTotalText, excessErrorText))
 					}
 					return nil

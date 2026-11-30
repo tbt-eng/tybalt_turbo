@@ -1,188 +1,236 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/hooks/validate_expenses.go","sha256":"3b949dce54ca30270d01ea681a12fa2b14ba676a21fb3807d85f75f71f03c183","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/hooks/validate_expenses.go","sha256":"47e311649bcaf3e889e27f48ffb4c27939d6f2302d3445ae2728de881ec3bdf8","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/hooks/validate_expenses.go
 
-## Unparseable PO dates stop expense validation
+## Default PO type when an expense has no PO
 
-Lines 37-64
+Lines 21-37
 
-Asked as: purchase order date unreadable; error parsing PO date; recurring PO end date broken; expense won't validate bad PO date
+Asked as: expense with no PO; default PO type; PO type missing; no purchase order attached
 
-Turbo fails the expense with 'error parsing purchase order date' if the PO date cannot be read. For a Recurring PO it fails with 'error parsing purchase order end date' if the end date cannot be read.
+When no purchase order record is provided, Turbo treats the PO type as One-Time. This default keeps the PO-only checks from running without a PO.
+
+## PO date must parse before expense checks
+
+Lines 38-65
+
+Asked as: PO date invalid; purchase order date error; bad PO end date; cannot read PO dates
+
+When the expense has a purchase order, Turbo reads the PO's date. If the date is not valid, it refuses the expense with 'error parsing purchase order date'. For a Recurring PO it also reads the end date. If that is not valid, it refuses with 'error parsing purchase order end date'.
 
 ## Expense currency must match its purchase order currency
 
-Lines 66-84
+Lines 67-85
 
-Asked as: expense currency differs from PO; wrong currency on purchase order; PO currency mismatch; currency doesn't match the PO
+Asked as: currency mismatch with PO; expense currency differs from PO; wrong currency on purchase order; PO currency different
 
-When an expense is linked to a purchase order, Turbo compares the effective currency of the expense with that of the PO. If they differ, it refuses the expense with 'currency must match purchase order currency'. This check runs before the PO total checks.
+When an expense is linked to a purchase order, Turbo compares their currencies and refuses the expense if they differ. The message is "currency must match purchase order currency". This check runs before the other amount checks.
+
+## Expense total limit for a One-Time or Recurring PO
+
+Lines 87-91
+
+Asked as: expense over PO total; too much against PO; PO limit exceeded; expense more than purchase order
+
+An expense on a One-Time or Recurring purchase order is refused when its total, in cents, is over the limit that CalculatePOExpenseTotalLimit gives from the PO total and the excess setting. The message is 'expense exceeds purchase order total of X by more than Y'. A total equal to the limit passes.
+
+## Owner-approved Capital PO allows no excess
+
+Lines 92-97
+
+Asked as: owner approved capital PO; capital PO no excess; self approved PO over total; capital order overspend
+
+When a Capital PO's owner approved it under the no-PO limit (IsOwnerSelfApprovedUnderNoPOLimit), the expense may be at most the PO total. The normal excess allowance does not apply. An expense above the total gets the message 'expense exceeds purchase order total of X; a purchase order its owner approved allows no excess'.
 
 ## Cumulative PO overflow refuses the expense
 
-Lines 92-129
+Lines 107-136
 
-Asked as: PO is full; cumulative PO over limit; expenses exceed PO total; PO already used up
+Asked as: cumulative PO full; running total over PO; PO already used up; cumulative overflow
 
-For a Cumulative purchase order, Turbo adds the existing expenses total and this expense's total, compared in whole cents. If the sum is above the PO total, it refuses the expense with 'cumulative expenses exceed purchase order total'. The error carries the PO, its number, its total and the overflow amount. An expense that exactly fills the PO is accepted.
+For an expense on a Cumulative PO, Turbo adds the existing expenses total and this expense total, in whole cents. If the sum is above the PO total, it refuses the expense with "cumulative expenses exceed purchase order total". The error carries the PO, its number, the PO total and the overflow amount. An expense that exactly fills the PO is accepted.
 
-## PO required at or above the no-PO limit
+## Currency must exist
 
-Lines 141-166
+Lines 149-161
 
-Asked as: need a PO for this amount; no PO over limit; expense too big without purchase order; PO required above threshold
+Asked as: currency not found; unknown currency code; currency missing from system; bad currency selected
 
-If LIMIT_NON_PO_AMOUNTS is on, an expense with no PO is refused when its comparable total is at or above the no-PO limit. The message is 'a purchase order is required for expenses of $X or more'. The equal value is refused. The comparable total is the settled total if above 0, else the total, or an indicative home-currency amount for a foreign currency. Mileage, FuelCard, PersonalReimbursement and Allowance are exempt. OnAccount is exempt when the total limit is bypassed.
+If Turbo cannot find the expense's currency, it refuses the expense with 'referenced currency not found'.
 
-## Unknown currency is refused
+## No-PO expense limit
 
-Lines 142-154
+Lines 163-173
 
-Asked as: currency not found; unknown currency on expense; can't find expense currency; invalid currency code
+Asked as: need PO for big expense; expense too large without PO; no PO limit reached; over no-PO amount
 
-If the expense currency cannot be found, Turbo refuses with 'referenced currency not found'.
+An expense with no PO is refused when its comparable total is at or above the no-PO limit (GetNoPOExpenseLimit). The equal value is refused too. The message is 'a purchase order is required for expenses of $X or more'. The comparable total is the settled total if above 0. Otherwise it is the total, or an indicative home-currency amount for a foreign currency. Mileage, FuelCard, PersonalReimbursement and Allowance expenses are exempt. So is an OnAccount expense when byPassTotalLimit is set. The check applies only while LIMIT_NON_PO_AMOUNTS is on, and it replaces any other total error.
 
-## Attachment required for most payment types
+## Attachment required except for some payment types
 
-Lines 168-190
+Lines 175-197
 
-Asked as: receipt missing; no attachment on expense; upload receipt required; can't submit without receipt
+Asked as: no receipt uploaded; missing receipt; upload receipt required; no attachment on expense
 
-Every payment type except Allowance, Mileage and PersonalReimbursement needs an attachment, or Turbo refuses with 'attachment is required'. Any one of these satisfies it: an attachment document, a source expense, a newly uploaded file, or a missing-attachment reason. The missing-attachment reason counts only on an existing expense, not a new one.
+Every expense needs an attachment, except Allowance, Mileage and PersonalReimbursement expenses. A document attachment, a new uploaded file, or a source expense (source_expense) satisfies this. A missing-attachment reason satisfies it only on an existing expense, not a new one. Otherwise Turbo says 'attachment is required'.
 
-## Expense with a PO needs the PO record
+## PO required to validate expense
 
-Lines 192-204
+Lines 199-211
 
-Asked as: PO record missing; expense linked to PO but no PO; purchase order not loaded; can't validate against PO
+Asked as: PO record not found; cannot validate expense without PO; purchase order missing from expense
 
-If an expense has a purchase order but the PO record is not supplied, Turbo cannot validate it. It refuses with 'an expense against a purchase_orders record cannot be validated without a corresponding purchase order record'.
+An expense with a purchase order cannot be validated without the PO record. Turbo then refuses with 'an expense against a purchase_orders record cannot be validated without a corresponding purchase order record'.
 
-## Expense job must match its PO job
+## Expense job must match PO job
 
-Lines 206-222
+Lines 213-229
 
-Asked as: job differs from PO job; expense job wrong for PO; PO job mismatch; different job than purchase order
+Asked as: job differs from PO; wrong job on expense; PO job mismatch; job not same as purchase order
 
-An expense linked to a purchase order must have the same job as the PO. Both may be empty. Otherwise Turbo refuses with 'job must match purchase order job'.
+An expense linked to a purchase order must have the same job as the PO. Two empty jobs match. Otherwise Turbo says 'job must match purchase order job'.
 
-## Expense kind is required and must exist
+## Expense kind required, with legacy fallback
 
-Lines 224-260
+Lines 231-267
 
-Asked as: no expense kind; missing expenditure type; invalid kind on expense; expense type not recognised
+Asked as: no expense type chosen; missing expenditure kind; blank kind field; kind not set
 
-A new expense must have a kind (expenditure kind), or Turbo refuses with 'kind is required'. An existing legacy expense with no kind gets a default kind based on whether it has a job. A kind that does not exist is refused with 'invalid expenditure kind'.
+An expense needs a kind, or Turbo says 'kind is required'. When an existing expense has no kind and never had one, Turbo sets the default kind for its job (DefaultExpenditureKindIDForJob) instead of refusing. A new expense gets no such default. A kind that does not exist gives 'invalid expenditure kind'.
 
-## Expense date rules
+## Expense date must be within PO dates
 
-Lines 263-275
+Lines 270-282
 
-Asked as: expense date before PO date; date outside PO window; wrong expense date; date after PO end
+Asked as: expense date outside PO; date before PO start; date after PO end; wrong expense date
 
-The date is required and must be a valid date (YYYY-MM-DD). With a PO, it must be on or after the PO date. With a Recurring PO, it must also be on or before the PO end date.
+An expense date is required and must be a valid date (YYYY-MM-DD). On an expense with a PO, the date must be on or after the PO date. For a Recurring PO it must also be on or before the PO end date. The messages are 'date is required' and 'must be a valid date'.
 
 ## Description rules
 
-Lines 276-282
-
-Asked as: missing description; description too short; no description entered; expense note blank
-
-Except for Allowance expenses, the description is required and must be at least 4 characters. The messages are 'required for non-allowance expenses' and 'must be at least 4 characters'.
-
-## Vendor required except some payment types
-
 Lines 283-289
 
-Asked as: no vendor on expense; supplier missing; vendor blank; who was paid field empty
+Asked as: missing description; description too short; blank description field; need expense description
 
-The vendor is required ('required for this expense type') unless the payment type is Allowance, PersonalReimbursement or Mileage.
+A description is required for every payment type except Allowance, and it must be at least 4 characters. The messages are 'required for non-allowance expenses' and 'must be at least 4 characters'.
 
-## Credit card last 4 digits rules
+## Vendor required by payment type
 
-Lines 290-298
+Lines 290-296
 
-Asked as: card digits wrong; last four card numbers; credit card 4 digits; card number field error
+Asked as: no supplier entered; missing vendor; vendor blank; pick a supplier
 
-For CorporateCreditCard expenses, cc_last_4_digits is required and must be exactly 4 digits ('must be 4 digits'). For all other payment types it must be empty ('cc_last_4_digits is not applicable for non-corporate credit card expenses').
+A vendor is required unless the payment type is Allowance, PersonalReimbursement or Mileage. The message is 'required for this expense type'.
 
-## Total must be positive and within PO limit
+## Credit card last 4 digits
 
-Lines 299-316
+Lines 297-305
 
-Asked as: amount over PO limit; expense more than PO; zero amount expense; total too high for PO
+Asked as: card digits wrong; last four card numbers; credit card digits error; card number last 4
 
-The expense total must be at least 0.01 ('must be greater than 0'). For a One-Time or Recurring PO, a total above the PO's limit is refused with 'expense exceeds purchase order total of X by more than Y'. The limit comes from the PO total plus the configured excess allowance. Amounts are compared in cents.
+A CorporateCreditCard expense needs cc_last_4_digits of exactly 4 digits. Other payment types must leave it empty. The messages are 'required for corporate credit card expenses', 'must be 4 digits' and 'cc_last_4_digits is not applicable for non-corporate credit card expenses'.
 
-## Mileage requires distance
+## Expense total must be positive
 
-Lines 317-322
+Lines 306-309
 
-Asked as: mileage distance missing; no miles entered; mileage claim needs miles; distance blank on mileage
+Asked as: zero amount expense; amount is zero; negative expense total; total too small
 
-A Mileage expense must have a distance ('required for mileage expenses').
+An expense total must be at least 0.01. Otherwise Turbo says 'must be greater than 0'.
+
+## Expense total limit against One-Time or Recurring PO
+
+Lines 310-320
+
+Asked as: over PO amount; expense above purchase order limit; PO allowance exceeded; too high for PO
+
+When an expense is linked to a One-Time or Recurring purchase order, Turbo compares the expense total in whole cents with the limit it calculates from the PO total. The limit is the PO total plus the allowed excess (from utilities.CalculatePOExpenseTotalLimit). An expense above the limit is refused with 'expense exceeds purchase order total of X by more than Y'.
+
+## Total limit check skips Cumulative POs
+
+Lines 310-310
+
+Asked as: cumulative PO total check; why no per expense limit; cumulative PO limit skipped
+
+The line-by-line total limit check applies only to One-Time and Recurring POs. For a Cumulative PO, Turbo checks the running total of all expenses against the PO total instead.
+
+## Second expense on One-Time PO is not blocked here
+
+Lines 321-325
+
+Asked as: second expense one-time PO; multiple expenses same PO; reuse one-time PO twice
+
+Turbo does not stop a second expense from being created against a One-Time PO. A TODO marks this check as not built.
+
+## Mileage needs distance
+
+Lines 327-332
+
+Asked as: mileage miles missing; no distance entered; mileage distance blank
+
+A Mileage expense needs a distance. Otherwise Turbo says 'required for mileage expenses'.
 
 ## PO required for expenses with a job
 
-Lines 323-328
+Lines 333-338
 
-Asked as: job needs PO; expense with job no purchase order; job expense missing PO; PO needed for job
+Asked as: job expense needs PO; expense with job no PO; job but no purchase order
 
-An expense with a job must have a purchase order ('required for all expenses with a job'). Mileage, FuelCard, PersonalReimbursement and Allowance are exempt.
+An expense with a job needs a purchase order. Mileage, FuelCard, PersonalReimbursement and Allowance expenses are exempt. The message is 'required for all expenses with a job'.
 
-## Allowance expenses need allowance types
+## Allowance needs allowance types
 
-Lines 329-334
+Lines 339-344
 
-Asked as: allowance types missing; no allowance selected; allowance needs type; pick allowance category
+Asked as: allowance type missing; no allowance selected; pick allowance type
 
-An Allowance expense must list its allowance types ('required for allowance expenses').
+An Allowance expense needs at least one allowance type. Otherwise Turbo says 'required for allowance expenses'.
 
-## Expense without PO is refused at or above the no-PO limit
+## No-PO limit check conditions
 
-Lines 337-349
+Lines 347-359
 
-Asked as: no PO over limit; expense over no-PO threshold; purchase order needed above limit; large expense without PO
+Asked as: when no PO limit applies; exempt from no PO limit; why no PO limit on this
 
-An expense with no purchase order is refused when its comparable total is equal to or greater than the no-PO expense limit. The message is "a purchase order is required for expenses of $X or more", where X is the limit. Mileage, fuel card, personal reimbursement and allowance expenses are exempt. An on-account expense is exempt when the total-limit bypass is on (byPassTotalLimit). The check runs only when LIMIT_NON_PO_AMOUNTS is on.
+The no-PO limit check is skipped for an OnAccount expense when byPassTotalLimit is set. It is skipped for Mileage, FuelCard, PersonalReimbursement and Allowance expenses. It is skipped when the expense has a PO, or when LIMIT_NON_PO_AMOUNTS is off. Otherwise a comparable total at or above the limit is refused.
 
-## No-PO limit message replaces other total errors
+## Foreign out-of-pocket expense needs settled total
 
-Lines 345-348
+Lines 361-375
 
-Asked as: total error hidden; only PO message shown; wrong total error shown; amount message replaced
+Asked as: foreign expense settled amount; settled total zero; settlement doesn't match total; out of pocket foreign currency
 
-When the no-PO limit check refuses an expense, its message replaces any other error on the total. The person sees only the "a purchase order is required" message for the total, even if the total also failed another rule.
-
-## Foreign-currency out-of-pocket expenses need settled total
-
-Lines 351-365
-
-Asked as: settled total missing; foreign currency expense settled amount; out of pocket settled total; settled amount tolerance
-
-For a payment type of Expense in a non-home currency, the settled total must be greater than 0 ('settled total must be greater than 0'). It must also be within tolerance of the total, or Turbo refuses with a tolerance message.
+An out-of-pocket expense (payment type Expense) in a foreign currency needs a settled total above 0. Otherwise Turbo says 'settled total must be greater than 0'. The settled total must be within the tolerance of the total (IsSettledTotalWithinTolerance). Otherwise Turbo gives the tolerance message (SettledTotalToleranceMessage).
 
 ## Vendor must exist and be active
 
-Lines 367-375
+Lines 377-385
 
-Asked as: vendor not found; supplier inactive; vendor not active; bad vendor selected
+Asked as: vendor inactive; supplier not active; wrong vendor selected; vendor not found
 
-A vendor that does not exist is refused with 'invalid vendor reference'. A vendor whose status is not Active is refused with 'vendor must be active'.
+A chosen vendor must exist and have status Active. Otherwise Turbo says 'invalid vendor reference' or 'vendor must be active'.
 
-## Category must belong to the expense's job
+## Category rules
 
-Lines 377-389
+Lines 387-399
 
-Asked as: category wrong for job; category not on job; no category for job; category doesn't match job
+Asked as: category not for job; category needs job; wrong category selected; category missing
 
-A category needs a job ('category requires a job'). It must exist ('invalid category reference') and belong to the selected job ('category must belong to the selected job').
+A category needs a job, or Turbo says 'category requires a job'. The category must exist ('invalid reference' error: 'invalid category reference'). It must belong to the expense's job, or Turbo says 'category must belong to the selected job'.
 
-## Job must exist, be Active and allocate the division
+## Job must exist and be Active
 
-Lines 391-411
+Lines 409-415
 
-Asked as: job inactive; job not found; division not allocated to job; job closed on expense
+Asked as: job closed; job not active; invalid job selected; job not found
 
-The job must exist ('invalid job reference') and have status Active ('Job status must be Active'). On create, or when the job or division changes, the division must also be allocated to the job. Other updates to older expenses skip the allocation check.
+The job of an expense must exist and have status Active. Otherwise Turbo says 'invalid job reference' or 'Job status must be Active'.
+
+## Division must be allocated to job
+
+Lines 416-420
+
+Asked as: division not on job; division wrong for job; job division mismatch; cannot pick division
+
+When a job is set, Turbo checks that the chosen division is allocated to the job (validateDivisionAllocatedToJob). This check runs only when shouldValidateJobDivisionAllocationOnRecord says so. The comments say it applies on create, or when the job or division changes on update, so old expenses stay editable.

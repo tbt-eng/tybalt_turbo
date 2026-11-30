@@ -681,8 +681,11 @@
 
       const nextApprovers = firstResult.value;
       approvers = nextApprovers;
+      // A requester in the pool is assigned. A requester listed only by owner
+      // self-approval (self_approval) is offered as a choice instead.
       firstStageRequesterQualifies =
-        requesterID !== "" && nextApprovers.some((approver) => approver.id === requesterID);
+        requesterID !== "" &&
+        nextApprovers.some((approver) => approver.id === requesterID && !approver.self_approval);
       firstApproverReasonMessage =
         !firstStageRequesterQualifies && nextApprovers.length === 0 ? firstPoolEmptyMessage : "";
       const approverStillEligible =
@@ -1475,7 +1478,7 @@ breaks typed here. A child PO copies its parent's. -->
         required
       >
         {#snippet optionTemplate(item)}
-          {item.given_name} {item.surname}
+          {item.given_name} {item.surname}{item.self_approval ? " (you)" : ""}
         {/snippet}
       </DsSelector>
       {#if firstApproverReasonMessage}

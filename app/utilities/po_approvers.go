@@ -15,6 +15,10 @@ type Approver struct {
 	ID        string `db:"id" json:"id"`
 	GivenName string `db:"given_name" json:"given_name"`
 	Surname   string `db:"surname" json:"surname"`
+	// SelfApproval marks the requester in the Primary Approver list when only
+	// the owner self-approval rule puts them there. The UI then offers them as
+	// a choice instead of assigning them.
+	SelfApproval bool `db:"-" json:"self_approval,omitempty"`
 }
 
 type approverWithLimit struct {
@@ -36,6 +40,10 @@ type POApproverPolicy struct {
 	eligibleLimits          map[string]float64
 	firstStageLimits        map[string]float64
 	secondStageLimits       map[string]float64
+	// ownerSelfApprover is the owner of the purchase order when the owner
+	// self-approval rule applies (see OwnerSelfApprovalApplies). It is set only
+	// by GetPOApproverPolicyForOwner and is never added to the pools.
+	ownerSelfApprover *Approver
 }
 
 func (p POApproverPolicy) IsFirstStageApprover(userID string) bool {
@@ -58,10 +66,14 @@ func (p POApproverPolicy) EligibleApprover(userID string) (Approver, bool) {
 	return a, ok
 }
 
+// IsValidFirstStageViaBypass reports whether the owner of a purchase order is a
+// valid approver of it outside the first-stage pool. There are two cases:
+//
+//   - The requester exception: second approval is required and the owner has a
+//     positive limit for the kind.
+//   - Owner self-approval: the policy was built by GetPOApproverPolicyForOwner
+//     for this owner and OwnerSelfApprovalApplies. The approval is final.
 func (p POApproverPolicy) IsValidFirstStageViaBypass(approverID string, ownerID string) bool {
-	if !p.SecondApprovalRequired {
-		return false
-	}
 	approverID = strings.TrimSpace(approverID)
 	ownerID = strings.TrimSpace(ownerID)
 	if approverID == "" || ownerID == "" {
@@ -70,7 +82,28 @@ func (p POApproverPolicy) IsValidFirstStageViaBypass(approverID string, ownerID 
 	if approverID != ownerID {
 		return false
 	}
+	if p.IsOwnerSelfApprover(ownerID) {
+		return true
+	}
+	if !p.SecondApprovalRequired {
+		return false
+	}
 	return p.HasNonZeroLimitForKind(ownerID)
+}
+
+// IsOwnerSelfApprover reports whether userID is the owner for whom the policy
+// was built and the owner self-approval rule applies.
+func (p POApproverPolicy) IsOwnerSelfApprover(userID string) bool {
+	return p.ownerSelfApprover != nil && userID != "" && p.ownerSelfApprover.ID == userID
+}
+
+// OwnerSelfApprover returns the owner when the owner self-approval rule
+// applies.
+func (p POApproverPolicy) OwnerSelfApprover() (Approver, bool) {
+	if p.ownerSelfApprover == nil {
+		return Approver{}, false
+	}
+	return *p.ownerSelfApprover, true
 }
 
 func (p POApproverPolicy) LimitForSecondStageApprover(userID string) (float64, bool) {
@@ -212,6 +245,150 @@ func GetPOApproverPolicy(
 	}
 
 	return policy, nil
+}
+
+// GetPOApproverPolicyForOwner is GetPOApproverPolicy for a purchase order that
+// ownerID owns. It also applies the owner self-approval rule, so that
+// IsValidFirstStageViaBypass accepts the owner as the final approver when
+// OwnerSelfApprovalApplies. The pools are the same as GetPOApproverPolicy's:
+// the rule never adds the owner to the pools of other people's purchase
+// orders.
+func GetPOApproverPolicyForOwner(
+	app core.App,
+	division string,
+	amount float64,
+	kindID string,
+	hasJob bool,
+	ownerID string,
+) (POApproverPolicy, error) {
+	policy, err := GetPOApproverPolicy(app, division, amount, kindID, hasJob)
+	if err != nil {
+		return policy, err
+	}
+	owner, err := ownerSelfApprover(app, ownerID, kindID, hasJob, amount, policy.SecondApprovalRequired)
+	if err != nil {
+		return POApproverPolicy{}, err
+	}
+	policy.ownerSelfApprover = owner
+	return policy, nil
+}
+
+// EffectiveNoPOExpenseLimit returns the no-PO expense limit when it is in
+// force and positive, and 0 otherwise. An expense under this amount needs no
+// purchase order. A limit of 0 means every expense needs one, and
+// LIMIT_NON_PO_AMOUNTS false turns the limit off.
+func EffectiveNoPOExpenseLimit(app core.App) float64 {
+	if !constants.LIMIT_NON_PO_AMOUNTS {
+		return 0
+	}
+	limit := GetNoPOExpenseLimit(app)
+	if limit <= 0 {
+		return 0
+	}
+	return limit
+}
+
+// IsUnderNoPOExpenseLimit reports whether a Capital purchase order of this
+// home-currency amount (approval_total_home, which is total x occurrences for
+// a Recurring PO) is under the no-PO expense limit. The test is strict, the
+// same as the no-PO rule for expenses. It is false when no limit is in force.
+func IsUnderNoPOExpenseLimit(app core.App, kindID string, hasJob bool, amount float64) bool {
+	if hasJob {
+		return false
+	}
+	if kindIDToName[NormalizeExpenditureKindID(strings.TrimSpace(kindID), hasJob)] != ExpenditureKindNameCapital {
+		return false
+	}
+	limit := EffectiveNoPOExpenseLimit(app)
+	return limit > 0 && amount < limit
+}
+
+// OwnerSelfApprovalApplies reports whether the owner of a purchase order may
+// be its final approver. Company policy needs no PO for a Capital purchase
+// under the no-PO limit, but some vendors ask for a PO number, so the owner may
+// approve such a PO without the po_approver claim. All must be true:
+//
+//   - The kind is capital and there is no job.
+//   - The amount (approval_total_home) is under the no-PO limit.
+//   - Second approval is not required.
+//   - The owner holds the time claim and has an active admin profile.
+//
+// It does not depend on po_approver, po_approver_props or divisions. Every
+// surface that decides who may approve a purchase order uses this rule:
+// GetPOApproverPolicyForOwner applies it, and the SQL of the pending queue
+// (po_visibility_base.sql) repeats it.
+func OwnerSelfApprovalApplies(
+	app core.App,
+	ownerID string,
+	kindID string,
+	hasJob bool,
+	amount float64,
+	secondApprovalRequired bool,
+) (bool, error) {
+	owner, err := ownerSelfApprover(app, ownerID, kindID, hasJob, amount, secondApprovalRequired)
+	return owner != nil, err
+}
+
+// ownerSelfApprover returns the owner as an Approver when
+// OwnerSelfApprovalApplies, and nil otherwise.
+func ownerSelfApprover(
+	app core.App,
+	ownerID string,
+	kindID string,
+	hasJob bool,
+	amount float64,
+	secondApprovalRequired bool,
+) (*Approver, error) {
+	ownerID = strings.TrimSpace(ownerID)
+	if ownerID == "" || secondApprovalRequired {
+		return nil, nil
+	}
+	if !IsUnderNoPOExpenseLimit(app, kindID, hasJob, amount) {
+		return nil, nil
+	}
+	return findTimeClaimActiveUser(app, ownerID)
+}
+
+// findTimeClaimActiveUser returns the user as an Approver when the user holds
+// the time claim and has an active admin profile, and nil otherwise.
+func findTimeClaimActiveUser(app core.App, userID string) (*Approver, error) {
+	rows := []Approver{}
+	if err := app.DB().NewQuery(`
+		SELECT p.uid AS id, p.given_name, p.surname
+		FROM profiles p
+		INNER JOIN admin_profiles ap ON ap.uid = p.uid AND ap.active = 1
+		WHERE p.uid = {:uid}
+			AND EXISTS (
+				SELECT 1
+				FROM user_claims uc
+				INNER JOIN claims c ON c.id = uc.cid
+				WHERE uc.uid = p.uid AND c.name = 'time'
+			)
+		LIMIT 1
+	`).Bind(dbx.Params{"uid": userID}).All(&rows); err != nil {
+		return nil, fmt.Errorf("error checking owner self-approval: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	return &rows[0], nil
+}
+
+// IsOwnerSelfApprovedUnderNoPOLimit reports whether a purchase order is a
+// Capital PO that its owner approved and whose approval_total_home is under
+// the current no-PO limit. An expense may not exceed the total of such a PO:
+// the allowed excess does not apply. It is worked out from the record each
+// time, so no field stores it.
+func IsOwnerSelfApprovedUnderNoPOLimit(app core.App, po *core.Record) bool {
+	if po == nil {
+		return false
+	}
+	ownerID := strings.TrimSpace(po.GetString("uid"))
+	if ownerID == "" || strings.TrimSpace(po.GetString("approver")) != ownerID {
+		return false
+	}
+	hasJob := strings.TrimSpace(po.GetString("job")) != ""
+	return IsUnderNoPOExpenseLimit(app, po.GetString("kind"), hasJob, EffectiveApprovalTotalHome(po))
 }
 
 // IsPurchaseOrderRevision reports whether a purchase order is under revision:

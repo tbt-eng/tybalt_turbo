@@ -37,6 +37,7 @@ Use these words in Turbo and in these docs. One word has one meaning.
 | Revise                | Make a new version of a record: new details for an approved purchase order, or new rates for a rate sheet.                                                                                                                                                          |                 |
 | Role                  | The work that you do on a job. The rate sheet sets the rate of each role.                                                                                                                                                                                           |                 |
 | Scope of Services     | More detail than the description, as typed. On a purchase order, [the vendor sees it](/docs/find-a-purchase-order#scope-of-services). On a project request, it prints on the [Project Authorization](/docs/project-authorization#scope-of-services) for the client. |                 |
+| Small PO              | A Capital PO with no job, below the [no-PO limit](/docs/expenses#when-you-need-a-po). Its owner can approve it. See [Approve your own small PO](/docs/approve-your-own-po).                                                                                         |                 |
 | Staff                 | People who work for the company.                                                                                                                                                                                                                                    | employee        |
 | Subjob                | A project under a parent project. It has its parent's client. Its number is its parent's number plus a suffix, such as 25-123-01.                                                                                                                                   |                 |
 | Time sheet            | Your time entries for one week.                                                                                                                                                                                                                                     | timesheet       |
@@ -44,8 +45,8 @@ Use these words in Turbo and in these docs. One word has one meaning.
 
 ## Who approves what
 
-| Record                          | Approver                                                                                                                                             |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Time sheet or expense           | The manager you chose on your profile.                                                                                                               |
-| Purchase order                  | A person you select. Their purchase order limit must cover the amount, unless the PO needs a second approver. Then the second approver's limit must. |
-| Project request or value change | A person you select, whose [project limit](/docs/project-approvers) covers the full value.                                                           |
+| Record                          | Approver                                                                                                                                     |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Time sheet or expense           | The manager you chose on your profile.                                                                                                       |
+| Purchase order                  | A person you select. Their purchase order limit must cover the amount, or the second approver's must. You can approve your own **Small PO**. |
+| Project request or value change | A person you select, whose [project limit](/docs/project-approvers) covers the full value.                                                   |

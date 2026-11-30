@@ -1,620 +1,388 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/purchase_orders.go","sha256":"a11e59022f2ddb1f7ac2a57904801fd27a5047e0aa3985c4972057b02e2212e9","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/purchase_orders.go","sha256":"fb07306de318c670782e0754583337e36a200642ab0d0fdf582e0a702d304399","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/purchase_orders.go
 
-## A revision is an Unapproved PO that already has a number
+## Owner self-approval limit comes from the no-PO limit
 
-Lines 23-29
+Lines 229-230
 
-Asked as: edit a PO after it is submitted; change an unapproved PO; PO already has a number; update PO before approval
+Asked as: approve my own small PO; owner approval limit; see my own purchase order; self approve small PO
 
-Turbo treats a purchase order as under revision when its status is Unapproved, it has a po_number, and it is not a legacy manual entry.
+Visibility queries use the effective no-PO expense limit as the owner self-approval limit, which lets an owner see and approve a small PO.
 
-## Approver lists for a second approval are built with a status
+## Only unapproved purchase orders can be approved
 
-Lines 180-215
+Lines 284-300
 
-Asked as: no approver list showing; why second approver not listed; approver list empty message; second approver status unclear
+Asked as: cannot approve PO; approve button fails; PO already approved; approve wrong status
 
-When no second approval is required, the status is 'not_required'. When the requester qualifies, it is 'requester_qualifies'. When there are candidates, it is 'candidates_available'. Otherwise it is 'required_no_candidates', with the message 'Second approval is required, but no second-stage approver can final-approve this amount.'
+Approving a purchase order that is not Unapproved fails with "only unapproved purchase orders can be approved". A rejected purchase order fails with "rejected purchase orders cannot be approved".
 
-## Second approval timeout is reported with the approver lookup
+## Rejected purchase orders cannot be approved
 
-Lines 186-197
+Lines 293-300
 
-Asked as: how long second approver has first pick; approver exclusive window hours; second approval timer; how long before others can approve
+Asked as: approve rejected PO; rejected order approval; undo rejection to approve
 
-The second approver lookup reports the second approval threshold, the limit column and the second-stage timeout in hours (from utilities.GetPurchaseOrderSecondStageTimeoutHours). The timeout is how long the priority second approver has exclusive access.
+Turbo refuses to approve a purchase order that already has a rejection date. The message is "rejected purchase orders cannot be approved".
 
-## Visible purchase order lookup returns nothing for hidden orders
+## Approval policy uses the PO's own job, kind, division and owner
 
-Lines 237-256
+Lines 302-327
 
-Asked as: cannot find my purchase order; PO not showing up; purchase order missing; can't open this PO
+Asked as: who approves my PO; approver depends on division; why approver changed; PO approval total rules
 
-A single purchase order lookup returns the order only if the caller may see it under the visibility rules. If the order is missing or hidden, Turbo gives the same answer: 'purchase order not found or not visible'.
+Turbo works out who may approve from the purchase order's division, its approval total in home currency (the foreign-currency total is converted), its kind and whether it has a job, and its owner. A blank kind is normalized by NormalizeExpenditureKindID, so the result depends on that function. If the kind no longer exists, Turbo refuses with "purchase order kind is invalid or no longer exists".
 
-## Only unapproved, unrejected purchase orders can be approved
+## Approving a PO fails if its kind no longer exists
 
-Lines 282-298
+Lines 315-321
 
-Asked as: approve button not working; cannot approve this PO; approve fails already rejected; PO already approved error
+Asked as: PO kind deleted; cannot approve after kind removed; kind no longer exists; approve fails invalid kind
 
-Approving a purchase order that is not Unapproved fails with 'only unapproved purchase orders can be approved'. Approving one that is already rejected fails with 'rejected purchase orders cannot be approved'.
+If the purchase order's kind is invalid or deleted, approving or rejecting it is refused with "purchase order kind is invalid or no longer exists".
 
-## Approving a purchase order fails if its kind is invalid
+## Activation assigns a PO number if missing
 
-Lines 300-324
+Lines 339-354
 
-Asked as: approval error invalid kind; expenditure kind deleted; approve fails approval policy; kind no longer exists approving
+Asked as: PO number missing; no number after activation; PO gets its number; number assigned when active
 
-When a purchase order is approved, Turbo works out the approval policy from its division, total and kind. If the kind no longer exists, it answers 'purchase order kind is invalid or no longer exists'. Other policy errors give 'error computing approval policy: ...'.
+When a purchase order becomes Active, Turbo generates a PO number if it has none. A revised purchase order keeps its existing number.
 
-## Approval policy uses the total in home currency
+## Combined approval by a second-stage approver
 
-Lines 300-326
+Lines 357-375
 
-Asked as: who needs to approve my PO; wrong approver for amount; approval limit based on currency; why my PO needs second approval
+Asked as: approve as both stages; second stage approves first; one approval finishes PO; final approval by senior
 
-Turbo works out who may approve from the purchase order's division, kind, whether it has a job, and its approval total in home currency (EffectiveApprovalTotalHome). The policy decides whether a second approval is required.
+When second approval is required and the caller is a second-stage approver, a first approval by that caller also counts as the second approval. The purchase order becomes Active at once. The caller needs a sufficient final limit for the approval total, or Turbo refuses with "you do not have sufficient approval limit to complete final approval".
 
-## Invalid expenditure kind blocks approval and rejection
+## Final approval needs sufficient limit
 
-Lines 311-318
+Lines 359-366
 
-Asked as: cannot approve kind removed; reject fails expenditure kind; PO type no longer valid; kind invalid can't approve
+Asked as: not enough limit to final approve; second approver limit too low; can't do final approval; second approval not allowed
 
-If the PO's kind is invalid or no longer exists, approving or rejecting fails with 'purchase order kind is invalid or no longer exists'.
+A second-stage approver whose approval limit does not cover the PO total is refused with "you do not have sufficient approval limit to complete final approval". This applies to combined approval and to second approval. A person who is not a second-stage approver gets "you are not authorized to perform second approval on this purchase order".
 
-## Assigned approver may be valid through a bypass
+## Only the assigned approver can give first approval
 
-Lines 331-334
+Lines 376-383
 
-Asked as: assigned approver not allowed; approver bypass rule; delegate can approve PO; approver not first stage
+Asked as: not my PO to approve; wrong person approving; cannot approve someone else's PO; approver not assigned
 
-The assigned approver counts as valid for first-stage approval if they are a first-stage approver, or if the policy accepts them through a bypass for this PO's owner (IsValidFirstStageViaBypass).
+A first approval by anyone other than the assigned approver (and not a qualifying second-stage approver) fails with "you are not authorized to approve this purchase order".
 
-## PO number is assigned when the PO becomes Active
+## First approval checks before dual-approval POs proceed
 
-Lines 336-351
+Lines 385-409
 
-Asked as: PO number not generated; no PO number after activation; when do I get a PO number; revision keeps old number
+Asked as: dual approval setup error; no priority second approver; second approval pool empty; first approval blocked second approver
 
-When a PO becomes Active and has no PO number, Turbo generates one. A PO that already has a number, such as a revision, keeps it.
+When second approval is required, first approval is refused if the second pool is empty ("second approval pool is empty for this purchase order; contact an administrator"). It is refused if no priority second approver is set ("priority second approver is required when second approval is required"). It is refused if the priority second approver is not a valid second-stage approver ("priority second approver is not valid for second-stage approval").
 
-## Approval errors on a failed number
+## First pool empty and invalid assigned approver
 
-Lines 341-348
+Lines 411-425
 
-Asked as: approval failed number error; could not generate PO number; PO number generation failure; approve fails on numbering
+Asked as: first approval pool empty; assigned approver invalid; approver blank on PO; no valid first approver
 
-If Turbo cannot generate a PO number during approval, the approval fails with 'error generating PO number'.
+If second approval is required, the first pool is empty and the assigned approver is not valid via bypass, Turbo says "first approval pool is empty for this purchase order; contact an administrator". If the assigned approver is blank or not valid for the first stage, Turbo says "assigned approver is not valid for first-stage approval".
 
-## Second-stage approver can give both approvals at once
+## First approval activates single-stage purchase orders
 
-Lines 356-372
+Lines 427-436
 
-Asked as: approve both stages myself; second approver can approve alone; one person two approvals; final approver approves directly
+Asked as: PO stays unapproved after approval; first approve but not active; when does PO become active; approval time recorded
 
-When second approval is required and the PO has no first approval yet, a second-stage approver who approves gives both approvals. Turbo sets them as approver and second approver, and the PO becomes Active. The approver's final limit must cover the amount.
+A first approval records the approval time and the approver. If no second approval is required, the purchase order becomes Active. If second approval is required, it stays Unapproved and waits for the second approver.
 
-## Final approval limit check
+## Second (final) approval rules
 
-Lines 357-363
+Lines 439-468
 
-Asked as: not enough limit to approve; approval limit too low; my limit does not cover PO; final approval amount too high
+Asked as: final approve stuck; second approver cannot finish; PO waiting for second sign off; complete second approval
 
-A second approval, or a combined approval, fails with 'you do not have sufficient approval limit to complete final approval' when the approver's limit does not cover the approval total.
+A first-approved purchase order that needs second approval can get its final approval only from a second-stage approver with a sufficient limit. Otherwise Turbo says "you are not authorized to perform second approval on this purchase order" or "you do not have sufficient approval limit to complete final approval". A purchase order that already has a second approval fails with "only unapproved purchase orders can be approved". A successful final approval makes it Active.
 
-## Single-approval purchase order is approved by its assigned approver
+## Second approval already given is refused
 
-Lines 373-433
+Lines 441-447
 
-Asked as: who can approve my single PO; only assigned person can approve; not authorised to approve; approve PO becomes active
+Asked as: approved twice; second signature already done; approve again error
 
-When no second approval is required and the PO has no first approval yet, only the assigned approver (approver) may approve it. Anyone else gets 'you are not authorized to approve this purchase order'. The approval sets the status to Active.
+If a first-approved purchase order that needs second approval already has its second approval, a new approval is refused with "only unapproved purchase orders can be approved".
 
-## Second approval needs a priority second approver and non-empty pools
+## Single-stage PO first-approved but not active
 
-Lines 382-414
+Lines 469-489
 
-Asked as: approval pool empty error; no priority second approver; second approver not set; contact admin approval pool
+Asked as: activate approved PO; PO approved but not active; activate single stage PO; who can activate PO
 
-If second approval is required, the first approval fails with 'second approval pool is empty for this purchase order; contact an administrator' when no second-stage approver exists. It fails with 'priority second approver is required when second approval is required' when none is set. It fails with 'priority second approver is not valid for second-stage approval' when the one set cannot do second-stage approval. It fails with 'first approval pool is empty for this purchase order; contact an administrator' when the first-stage pool is empty and the assigned approver is not valid through bypass.
-
-## Assigned approver must be valid for first-stage approval
-
-Lines 416-422
-
-Asked as: assigned approver invalid error; approver cannot approve first stage; wrong assigned approver; first approval refused approver
-
-A first approval fails with 'assigned approver is not valid for first-stage approval' when the PO has no assigned approver or the approver does not qualify for the first stage. A bypass rule can also make the approver valid.
-
-## First approval of a dual-approval PO leaves it Unapproved
-
-Lines 424-433
-
-Asked as: first approval but still unapproved; status after my first approval; approval waiting for second person; second approver notified
-
-When second approval is required, the assigned approver's first approval records the approver and approval time. The PO stays Unapproved until the second approval. The priority second approver is then notified.
-
-## Second approval by a qualified second-stage approver
-
-Lines 437-465
-
-Asked as: second approval refused; cannot give second approval; not authorised second approval; who can do second approval
-
-For a first-approved PO that requires second approval, only a second-stage approver may approve. Others get 'you are not authorized to perform second approval on this purchase order'. If the PO already has a second approval, Turbo refuses with 'only unapproved purchase orders can be approved'. A valid second approval makes the PO Active.
-
-## Second approval already given blocks another approval
-
-Lines 437-444
-
-Asked as: already second approved still unapproved; approve again after second approval; double approval error; approval already given
-
-If a dual-approval PO is already first-approved and already has a second approval but is still Unapproved, approving it again fails with 'only unapproved purchase orders can be approved'.
-
-## Wrong person cannot do second approval
-
-Lines 445-451
-
-Asked as: I am not second approver; wrong person second approval; second approval not allowed for me; can't second approve
-
-On a first-approved PO that needs a second approval, a caller who is not a second-stage approver is refused with 'you are not authorized to perform second approval on this purchase order'.
-
-## First-approved single-stage PO that is not yet active
-
-Lines 466-486
-
-Asked as: first approved PO not active; approved but not activated; activate approved PO; who can activate PO
-
-A PO that was first-approved but never activated, and does not need second approval, is activated by its assigned approver or by any first-stage approver. Anyone else is refused with 'you are not authorized to approve this purchase order'. The assigned approver must be a first-stage approver or Turbo refuses with 'assigned approver is not valid for first-stage approval'.
-
-## Single-stage first-approved PO can be activated by other approvers
-
-Lines 467-481
-
-Asked as: activate single stage PO; first approved PO stuck; other approvers activate PO; assigned approver invalid activation
-
-For a first-approved PO that needs no second approval, the assigned approver must be a valid first-stage approver, or Turbo says 'assigned approver is not valid for first-stage approval'. The caller must be the assigned approver or a first-stage approver, or Turbo says 'you are not authorized to approve this purchase order'.
-
-## Approval saves the purchase order
-
-Lines 489-498
-
-Asked as: approval not saved; approve failed nothing changed; save error approving PO; transaction failed approval
-
-Approval changes are saved in one transaction. If the save fails, Turbo says 'error updating purchase order: ...' and nothing changes.
+A single-stage purchase order that is first-approved but not Active can be activated by the assigned approver or by any first-stage approver. Anyone else gets "you are not authorized to approve this purchase order". The assigned approver must still be valid for the first stage.
 
 ## Approval notifications
 
-Lines 528-581
+Lines 531-584
 
-Asked as: approval email not received; who gets notified on approval; creator notified approved; email after first approval
+Asked as: no approval email; approver not notified; creator not told PO active; email after approval
 
-After the first approval of a PO that needs second approval, the priority second approver gets an email asking them to approve first. For a new PO in a group, they get one email for the whole group. A revised PO gets its own email. When the PO becomes Active and the caller is not its creator, the creator is notified that it is approved.
+After first approval of a dual-approval purchase order with a priority second approver, Turbo emails that approver. For a new purchase order in a group, they get one email for the whole group. A revised purchase order, which already has a number, gets the single email. When a purchase order becomes Active and the approver is not its creator, Turbo notifies the creator.
 
-## Group second-approval email for new purchase orders in a group
+## Pending PO lookup by id
 
-Lines 528-536
+Lines 617-640
 
-Asked as: one email for group POs; group PO email second approver; group approval notification; revised PO email
+Asked as: pending PO not found; cannot find PO to approve; id required pending PO
 
-When a first approval leaves a PO in a group waiting for second approval, and it has no PO number yet, the priority second approver gets one email for the whole group. A revised PO with a number gets the single-PO email instead.
+A pending purchase order the caller cannot approve now returns "pending purchase order not found". A missing id returns "purchase order id is required".
 
-## Pending purchase orders list
+## Viewing a purchase order that is hidden or missing
 
-Lines 588-641
+Lines 635-640
 
-Asked as: my pending approvals; what do I need to approve; list of POs waiting for me; approvals to do
+Asked as: cannot open PO; PO not showing; purchase order missing; can't see the PO
 
-The pending list shows the purchase orders the caller can approve now. These are first-stage POs assigned to the caller and second-stage POs for which the caller is the priority second approver. After a timeout, they also include second-stage POs the caller is eligible to approve. A single pending PO that the caller cannot approve returns 'pending purchase order not found'.
+Opening a purchase order that is missing or not visible to the caller fails with "purchase order not found or not visible". A pending purchase order that is not found fails with "pending purchase order not found".
 
-## Pending purchase order by id
+## Visible purchase order list scopes
 
-Lines 611-637
+Lines 650-662
 
-Asked as: pending PO not found; open pending approval by id; cannot see pending PO; pending PO lookup error
+Asked as: filter my POs; PO list filter; show only active POs; list scope options
 
-Looking up one pending purchase order needs an id. Without it Turbo says 'purchase order id is required'. If the PO is not pending for the caller, Turbo says 'pending purchase order not found'.
+The list of visible purchase orders takes a scope: all (the default), mine, active, rejected, stale, expiring, approved_by_me_awaiting_second or group. Any other value fails with "scope must be one of: all, mine, active, rejected, stale, expiring, approved_by_me_awaiting_second, group".
 
-## Visible purchase orders list scopes
+## Stale and expiring lists are for payables staff
 
-Lines 647-659
+Lines 664-681
 
-Asked as: invalid list filter; scope not recognised; allowed PO filters; wrong list scope
+Asked as: cannot see stale POs; expiring PO list access; payables only report; no access to stale list
 
-The visible list scope defaults to all. Allowed scopes are all, mine, active, rejected, stale, expiring, approved_by_me_awaiting_second and group. Any other value fails with 'scope must be one of: all, mine, active, rejected, stale, expiring, approved_by_me_awaiting_second, group'.
+Only payables staff (the payables_admin claim) can list stale or expiring purchase orders. Others get "only payables staff can list stale or expiring purchase orders".
 
-## Visible purchase order list scope defaults to all
+## Required parameters for list scopes
 
-Lines 647-650
+Lines 683-704
 
-Asked as: default PO list; list without filter; all POs by default; PO list shows everything
+Asked as: list filter needs date; group filter missing; stale list error; expiring list needs date
 
-The visible purchase orders list uses scope 'all' when no scope is given. The scope is lower-cased and trimmed before checking.
-
-## Stale and expiring lists are for payables staff only
-
-Lines 661-678
-
-Asked as: cannot see stale POs; expiring POs only for payables; payables list refused; why stale list not allowed
-
-Only payables staff (the payables_admin claim) can list stale or expiring purchase orders. Others get 'only payables staff can list stale or expiring purchase orders' and see those POs with a label in their own list.
-
-## Stale and expiring lists use fallback rules for others
-
-Lines 661-663
-
-Asked as: stale POs in my list; expiring label on my PO; company wide stale list; why I see expiring tag
-
-Turbo describes stale and expiring purchase orders as a company-wide list only for payables staff (payables_admin). Other staff see these purchase orders with a label in their own list instead.
-
-## Required parameters for group, stale and expiring scopes
-
-Lines 680-701
-
-Asked as: group filter needs group; stale date required; expiring date required; filter missing date
-
-Scope group requires a group, or Turbo says 'group is required when scope=group'. Scope stale requires stale_before ('stale_before is required when scope=stale'). Scope expiring requires expiring_before ('expiring_before is required when scope=expiring').
+Scope group needs a group ("group is required when scope=group"). Scope stale needs stale_before ("stale_before is required when scope=stale"). Scope expiring needs expiring_before ("expiring_before is required when scope=expiring").
 
 ## List limit must be a positive integer
 
-Lines 702-713
+Lines 705-716
 
-Asked as: limit on PO list; list row limit error; maximum results number; only positive limit
+Asked as: PO list limit wrong; limit number error; how many POs shown
 
-The optional limit on the visible list must be a positive integer, or Turbo says 'limit must be a positive integer'. Without a limit, the list is not capped.
+An optional limit on the purchase order list must be a positive integer. Otherwise Turbo says "limit must be a positive integer". Without a limit, the list has none (0).
 
-## Single visible purchase order lookup
+## A visible PO lookup returns one PO or not-found
 
-Lines 729-752
+Lines 735-755
 
-Asked as: cannot open this purchase order; PO not visible to me; view PO not found; missing PO id
+Asked as: view single PO error; PO id missing; cannot load one PO
 
-Opening a PO the caller cannot see, or one that does not exist, returns 'purchase order not found or not visible'. A missing id returns 'purchase order id is required'.
+Viewing one visible purchase order returns "purchase order not found or not visible" when the PO is missing or the caller may not see it. A missing id returns "purchase order id is required".
 
-## Visible purchase order lookup requires an id
+## Rejection reason is required
 
-Lines 732-738
+Lines 795-826
 
-Asked as: open PO without id; view PO needs id; blank PO lookup; id missing for purchase order
+Asked as: reject without reason; reason too short; why reject needs text
 
-Looking up a visible purchase order with no id gives 'purchase order id is required'.
+Rejecting a purchase order needs a rejection reason of at least 5 characters after trimming spaces. A missing field fails with "you must provide a rejection reason". A short reason fails with "rejection reason must be at least 5 characters".
 
-## Search list of purchase orders
+## Only unapproved, unrejected purchase orders can be rejected
 
-Lines 758-774
+Lines 844-860
 
-Asked as: search purchase orders; find POs I can see; PO search results; search all my POs
+Asked as: reject again; cannot reject approved PO; reject already rejected
 
-The searchable purchase orders list returns the purchase orders that the caller may see under the visibility rules, for any scope.
-
-## Rejection reason is required and needs 5 characters
-
-Lines 791-823
-
-Asked as: reject without reason; rejection reason too short; why reject needs reason; reason minimum length
-
-Rejecting a PO without a rejection_reason field fails with 'you must provide a rejection reason'. A reason shorter than 5 characters after trimming fails with 'rejection reason must be at least 5 characters'.
-
-## Rejection without a rejection_reason field
-
-Lines 791-814
-
-Asked as: reject request refused; rejecting with no reason; reject form broken; reason field missing
-
-A rejection request without a rejection_reason field, or with an unreadable body, is refused with 'you must provide a rejection reason'.
-
-## Rejection reason needs 5 characters after trimming
-
-Lines 816-823
-
-Asked as: reason too short after spaces; trim rejection reason; short rejection note; saved reason text
-
-A rejection reason shorter than 5 characters after trimming spaces is refused with 'rejection reason must be at least 5 characters'. The saved reason is the original text, not trimmed.
-
-## Only unapproved, not-yet-rejected POs can be rejected
-
-Lines 841-857
-
-Asked as: cannot reject again; already rejected PO; reject approved PO; reject first approved PO
-
-Rejecting a PO that is already rejected fails with 'rejected purchase orders cannot be rejected again'. Rejecting a PO that is not Unapproved fails with 'only unapproved purchase orders can be rejected'. A first-approved PO that is still Unapproved can still be rejected.
-
-## Rejecting fails if the kind is invalid
-
-Lines 859-881
-
-Asked as: reject fails kind error; rejecting deleted kind; reject PO invalid type; kind gone reject
-
-When a PO is rejected, an expenditure kind that no longer exists gives 'purchase order kind is invalid or no longer exists'.
+A rejected purchase order fails with "rejected purchase orders cannot be rejected again". A purchase order that is not Unapproved fails with "only unapproved purchase orders can be rejected".
 
 ## Who can reject a purchase order
 
-Lines 883-963
+Lines 887-967
 
-Asked as: who can reject PO; reject button missing; not allowed to reject; rejection notification failed
+Asked as: who can decline PO; reject button missing; not allowed to decline
 
-A first-stage approver, a second-stage approver, or the assigned approver valid through bypass may reject. Anyone else gets 'you are not authorized to reject this purchase order'. A rejection records the time, the reason and the rejector, and notifies the creator. If the notification fails, the rejection still stands.
+A first-stage approver, the assigned approver valid by bypass, or a qualified second-stage approver can reject. Others get "you are not authorized to reject this purchase order". A purchase order with first approval but no activation can still be rejected. A rejection records the time, the reason and the rejector, and Turbo notifies the creator.
 
-## Rejecting records who, when and why
+## Rejecting a purchase order records who, when and why
 
-Lines 906-917
+Lines 910-967
 
-Asked as: who rejected my PO; rejection date and reason; record of rejection; PO stays unapproved after reject
+Asked as: rejection record; who rejected my PO; rejection email sent
 
-A rejection sets the rejected time, the rejection reason and the rejector (the caller). The PO stays Unapproved.
-
-## Rejection notifies the creator
-
-Lines 946-963
-
-Asked as: creator told about rejection; rejection email sent; notify creator rejected; rejection email failed
-
-After a rejection Turbo sends the PO creator the po_rejected notification with the reason. If the notification fails, the rejection still stands and the error is only logged.
+A successful rejection sets the rejected time, the rejection reason and the rejector (the caller). The status stays Unapproved. Turbo then sends the creator a rejection notification (po_rejected). If that notification fails, the rejection still stands.
 
 ## Rejected revision can be cancelled by its creator
 
-Lines 988-1000
+Lines 992-1004
 
-Asked as: cancel rejected revision; delete rejected revision; who can cancel rejected PO; only creator cancel revision
+Asked as: cancel rejected revision; delete rejected change; withdraw rejected revision
 
-A revision that was rejected can be cancelled only by its creator, even though it is not Active. Otherwise Turbo says 'only the creator can cancel a rejected revision'.
-
-## Cancelling checks for expenses even for a rejected revision
-
-Lines 988-1050
-
-Asked as: cancel rejected PO with expenses; expenses block cancel; uncommitted expense cancel; cancel check expenses
-
-The expense check applies to rejected revisions too, after the creator check. Any expense linked to the PO, committed or not, blocks cancellation.
+A rejected revision of a purchase order can be cancelled even though it is not Active. Only its creator can do it, or Turbo says "only the creator can cancel a rejected revision".
 
 ## Cancelling a purchase order
 
-Lines 1002-1055
+Lines 1005-1059
 
-Asked as: cancel my purchase order; how to cancel PO; cancel fails not authorised; cancelled PO record
+Asked as: cancel PO; stop active PO; cannot cancel PO
 
-Only an Active PO can be cancelled, or Turbo says 'only active purchase orders can be cancelled'. Its creator or payables staff (the payables_admin claim) may cancel it. Anyone else gets 'you are not authorized to cancel this purchase order'. Cancelling sets the status to Cancelled and records the time and the canceller.
+Only an Active purchase order can be cancelled ("only active purchase orders can be cancelled"). Its owner or payables staff (the payables_admin claim) can cancel it. Anyone else gets "you are not authorized to cancel this purchase order". Cancelling sets status Cancelled and records the time and the canceller.
 
-## Cancel is for active purchase orders only
+## Cancelling checks authority before expenses
 
-Lines 1002-1030
+Lines 1005-1034
 
-Asked as: cannot cancel PO; only active POs cancel; who may cancel PO; cancel button error
+Asked as: cancel someone else's PO; cancel not allowed; cancel draft PO
 
-Apart from a rejected revision, only an Active purchase order can be cancelled. Otherwise Turbo says 'only active purchase orders can be cancelled'. The owner or payables staff (payables_admin) may cancel; others get 'you are not authorized to cancel this purchase order'.
+For a normal purchase order, only the owner or payables staff (the payables_admin claim) may cancel it. Others get "you are not authorized to cancel this purchase order". The PO must be Active, or the message is "only active purchase orders can be cancelled".
 
-## Cancel authority: owner or payables staff
+## A PO with expenses cannot be cancelled
 
-Lines 1011-1029
+Lines 1036-1054
 
-Asked as: cancel someone else's PO; payables cancel PO; not owner cancel; cancel active PO rights
+Asked as: PO has expenses cancel; cancel blocked by expense; expense stops cancel
 
-A person who is not the PO's owner can cancel an Active PO only with the payables staff claim (payables_admin). Others get 'you are not authorized to cancel this purchase order'.
+A purchase order with any associated expense, committed or not, cannot be cancelled. Turbo says "this purchase order has associated expenses and cannot be cancelled".
 
-## PO with expenses cannot be cancelled
+## Cancelling a PO sets status, time and canceller
 
-Lines 1032-1050
+Lines 1056-1059
 
-Asked as: cannot cancel PO with expenses; expenses stop cancellation; PO has expense error; delete PO with expense
+Asked as: who cancelled PO; cancelled PO record; cancellation details
 
-A PO with any associated expense cannot be cancelled. Turbo says 'this purchase order has associated expenses and cannot be cancelled'.
+A cancelled purchase order gets status Cancelled, the cancellation time and the person who cancelled it (canceller).
 
-## Cancelling a PO is saved with who and when
+## Convert to Cumulative: status and type
 
-Lines 1052-1055
+Lines 1123-1140
 
-Asked as: who cancelled PO; cancelled date recorded; record of cancellation; cancel timestamp
+Asked as: make PO cumulative; convert one-time to cumulative; change PO type cumulative
 
-Cancelling sets the status to Cancelled, the cancelled time and the canceller (the caller).
+Only an Active purchase order, or one closed automatically by the system, can be converted to Cumulative. Imported purchase orders closed by the system are refused. Only One-Time purchase orders can be converted. The messages are "only active or automatically closed purchase orders can be converted to Cumulative" and "only One-Time purchase orders can be converted to Cumulative".
 
-## Cancel failure to save is not mapped to a status
+## Imported closed POs cannot be converted
 
-Lines 1057-1062
+Lines 1123-1131
 
-Asked as: cancel save failed; cancel error message; PO cancellation not saved; error updating purchase order
+Asked as: imported PO convert; closed PO cannot convert; imported closed order
 
-If saving a cancelled purchase order fails, Turbo gives the message 'error updating purchase order'.
-
-## Converting a One-Time PO to Cumulative: status and type
-
-Lines 1119-1136
-
-Asked as: make PO cumulative; convert one-time PO; change PO type; closed PO convert cumulative
-
-Only Active POs, or POs closed automatically by the system, can be converted. Otherwise Turbo says 'only active or automatically closed purchase orders can be converted to Cumulative'. Imported POs closed by the system are refused. Only One-Time POs convert, or Turbo says 'only One-Time purchase orders can be converted to Cumulative'.
-
-## Convert uses committed total only for automatic closures
-
-Lines 1119-1127
-
-Asked as: imported PO cannot convert; convert closed imported PO; system closed PO convert; active PO conversion
-
-An imported PO closed by the system is not treated as automatically closed, so it cannot be converted. Active POs are converted without the committed-total check.
+A Closed purchase order counts as closed by the system only if it is not imported (_imported). An imported closed PO cannot be converted and gets "only active or automatically closed purchase orders can be converted to Cumulative".
 
 ## Only payables staff can convert to Cumulative
 
-Lines 1138-1153
+Lines 1142-1157
 
-Asked as: who can convert to cumulative; convert not allowed; cumulative needs payables; convert permission refused
+Asked as: who can make cumulative; convert PO permission; no rights to convert
 
-Converting a PO to Cumulative requires the payables_admin claim. Others get 'you are not authorized to convert this purchase order to Cumulative'.
+Converting a purchase order to Cumulative needs the payables_admin claim (payables staff). Others get "you are not authorized to convert this purchase order to Cumulative".
 
-## Conversion refused when expenses exceed the PO total
+## Conversion blocked when expenses exceed the PO total
 
-Lines 1155-1174
+Lines 1159-1178
 
-Asked as: expenses more than PO total; cannot make cumulative; reduce expense before convert; expenses exceed total
+Asked as: expenses over PO total; convert blocked by expenses; too much spent to convert
 
-Conversion to Cumulative fails when the expenses of the PO, committed or not, total more than the PO total. Totals are compared in whole cents. A total equal to the PO total is allowed. Turbo says 'the expenses of this purchase order total more than the purchase order total, so it can't be Cumulative. Reduce or remove an expense first'.
+Conversion is refused if the expenses of the purchase order, committed or not, total more than the PO total, compared in whole cents. Turbo says "the expenses of this purchase order total more than the purchase order total, so it can't be Cumulative. Reduce or remove an expense first".
 
-## Convert to Cumulative compares totals in whole cents
+## Converting an auto-closed PO reopens it
 
-Lines 1168-1192
+Lines 1180-1204
 
-Asked as: convert total rounding; cents comparison expenses; equal total convert refused; convert closed PO cents
+Asked as: reopen closed PO; auto closed PO reopen; closed PO back to active
 
-The conversion compares expense totals with the PO total in whole cents. Expenses over the total refuse the conversion. For an automatically closed PO, committed expenses equal to or above the total also refuse it (the equal case is refused).
+For a purchase order closed by the system, conversion needs committed expenses below the PO total. If they equal or exceed it, Turbo says "committed expenses already use the full purchase order total, so there is no room for another invoice". Otherwise the purchase order becomes Active again, with closed, closer and closed_by_system cleared, and its type becomes Cumulative.
 
-## Converting an automatically closed PO reopens it
+## Convert to Cumulative blocked when no room remains
 
-Lines 1176-1200
+Lines 1180-1196
 
-Asked as: reopen closed PO; no room for invoice; closed PO back to active; convert closed PO full
+Asked as: no room for invoice; PO full can't convert; budget used up convert
 
-When a system-closed PO is converted, its committed expenses must be below the PO total. If they equal or exceed it, Turbo says 'committed expenses already use the full purchase order total, so there is no room for another invoice'. Otherwise the PO becomes Active again, with its closed time, closer and closed-by-system flag cleared, and its type becomes Cumulative.
+When Turbo converts an automatically closed PO, committed expenses must be below the PO total, compared in whole cents. If they equal or exceed it, Turbo refuses with "committed expenses already use the full purchase order total, so there is no room for another invoice".
 
-## Reopened PO needs room under total
+## Child PO number format
 
-Lines 1176-1192
+Lines 1253-1320
 
-Asked as: reopen one-time PO no room; full PO total reopen; closed PO no room left; invoice room limit
+Asked as: child PO number; sub PO numbering; suffix on PO number
 
-When an automatically closed One-Time PO is converted, committed expenses must stay below the PO total. If they equal or exceed it, Turbo says 'committed expenses already use the full purchase order total, so there is no room for another invoice'.
+A child purchase order gets its parent's number plus a two-digit suffix, starting at -01 and rising by one after the highest existing child. Number generation fails if the parent is not found or has no number. It also fails past 99 children for one parent.
 
-## Conversion changes type to Cumulative
+## PO number format
 
-Lines 1193-1200
+Lines 1323-1383
 
-Asked as: PO type after convert; cleared closed date; convert sets cumulative; reopened PO becomes active
+Asked as: PO number sequence; new PO number format; why PO number skips
 
-A successful conversion sets the type to Cumulative. For an automatically closed PO it also sets the status to Active and clears the closed time, the closer and closed_by_system.
+Turbo numbers a new purchase order YYMM-NNNN from the current year and month. It takes the highest number of that month below 5000 and adds one, skipping numbers in use. Numbers from 5000 up are reserved for manual or imported purchase orders. If none is free below 5000, number generation fails.
 
-## Parent PO number format and numbering range
+## Parent PO numbers skip 5000 and above
 
-Lines 1240-1247
+Lines 1323-1382
 
-Asked as: how PO numbers are made; PO number format; number range for POs; PO number 5000 reserved
+Asked as: no PO number free; unable to generate number; PO number error
 
-A parent PO number has the form YYMM-NNNN. Turbo uses the current year and month, and takes the next number after the highest one in that month. Automatic numbers stay below 5000, which is reserved for manual and imported numbers. If no free number is left, Turbo says 'unable to generate a unique PO number'.
-
-## Child PO number format and limit
-
-Lines 1249-1300
-
-Asked as: child PO number format; sub PO number suffix; child number from parent; suffix digits PO
-
-A child PO number is its parent's number plus a two-digit suffix starting at 01, such as 2401-0001-01. The suffix is the highest existing suffix plus one. The parent must exist and have a PO number. A parent allows at most 99 children.
-
-## Child PO number suffix runs 01 to 99
-
-Lines 1249-1315
-
-Asked as: maximum child POs; 99 child limit; too many child POs; child PO suffix limit
-
-A child PO number is its parent's number plus a two-digit suffix, one higher than the highest suffix already issued. The parent must exist and have a PO number. Above 99 Turbo refuses: 'maximum number of child POs reached (99)'.
-
-## Child PO number needs a numbered parent
-
-Lines 1250-1300
-
-Asked as: child PO no number; parent has no number; child number missing; parent missing for child
-
-A child PO's number is its parent's number plus a suffix, starting at 01 and rising by one. If the parent is missing or has no number, no number is generated.
-
-## Parent PO numbers run from 0001 to 4999 each month
-
-Lines 1317-1379
-
-Asked as: PO numbers monthly range; which PO number next; numbers below 5000; no free PO number
-
-Turbo numbers a parent PO as YYMM-NNNN, taking the next number after the highest in the month. It skips numbers already used and only uses numbers below 5000. If none is free it fails with 'unable to generate a unique PO number'.
-
-## Parent PO numbers start after the last one in the month
-
-Lines 1317-1378
-
-Asked as: next PO number in month; unable to generate PO number; PO number already used; manual PO number range
-
-A new parent PO number is YYMM- plus four digits. Turbo takes the highest auto-generated number for the month (below 5000) and adds one, skipping numbers already in use. Numbers from 5000 up are reserved for manual or imported POs. If none is free below 5000, Turbo says 'unable to generate a unique PO number'.
+Turbo numbers new parent POs from the highest number this month below 5000, plus one, and skips any number in use. Numbers from 5000 up are reserved for manual or imported POs. If none below 5000 is free, it fails with "unable to generate a unique PO number".
 
 ## Approver lookup requires valid inputs
 
-Lines 1381-1449
+Lines 1385-1453
 
-Asked as: approver lookup invalid amount; approver check missing division; has job not true false; approver search errors
+Asked as: approver lookup fails; find approvers error; has job invalid
 
-The approver lookup needs a numeric amount ('Amount must be a valid number'), a division ('division is required') and a kind. A has_job value must be a boolean ('has_job must be a valid boolean'). The kind defaults to the capital expenditure kind. Unknown kinds fail with 'kind is invalid or no longer exists'.
+Looking up approvers needs a numeric amount ("Amount must be a valid number"), a division ("division is required") and a kind ("kind is required"). has_job must be a valid boolean ("has_job must be a valid boolean"). The kind defaults to the default Capital expenditure kind.
 
-## Approver lookup defaults the kind
+## Recurring PO approver lookup uses total value
 
-Lines 1381-1450
+Lines 1456-1482
 
-Asked as: default kind for approvers; no kind chosen approver; approver lookup no job; which kind is used
+Asked as: recurring PO approver; recurring total value approval; recurrence error approver
 
-The approver lookup uses the default capital expenditure kind when no kind is given, and treats has_job as false when it is missing. The kind is then adjusted for whether the PO has a job.
+For a Recurring purchase order, the approver lookup uses the total value over all payments, calculated from the amount, start date, end date and frequency. Date or frequency errors come back as "invalid_recurrence" field errors.
 
-## Recurring PO approvers use the total value
+## Approver lookup converts foreign currency
 
-Lines 1452-1478
+Lines 1484-1497
 
-Asked as: recurring PO approver total; recurring amount approvers; who approves recurring PO; recurring total value
+Asked as: foreign currency approver; no exchange rate PO; currency error on PO
 
-For a Recurring PO, the approver lookup multiplies the amount by the number of payments between the dates, and finds approvers for that total. Invalid dates or frequency return 'invalid_recurrence' field errors.
+The approver lookup multiplies the amount by the currency rate to get the home-currency amount. An unknown currency fails with "currency is invalid or no longer exists". A foreign currency without an exchange rate fails with "selected foreign currency is missing an exchange rate".
 
-## Recurring approver lookup reports bad dates
+## Second approver lookup for the requester
 
-Lines 1462-1477
+Lines 1526-1548
 
-Asked as: recurring dates wrong; recurring frequency error; invalid recurrence dates; recurring form error
+Asked as: requester is approver; no second approver list; nobody can final approve
 
-If a recurring PO's dates or frequency are invalid, the lookup answers with the field errors, with code invalid_recurrence, so they show by the inputs.
+When second approval is required and the requester is a second-stage approver, the second approver list comes back empty, and the UI selects the requester. If second approval is required, the requester does not qualify and no candidate exists, Turbo says "no second-stage approvers can final-approve this amount; contact an administrator".
 
-## Foreign currency amounts are converted for approver lookup
+## Approver lookup for second approvers when requester qualifies
 
-Lines 1480-1493
+Lines 1526-1542
 
-Asked as: foreign currency approvers; convert currency for approval; exchange rate approver; currency approver amount
+Asked as: empty second approver list; assign myself second approval; no candidates second approval
 
-The approver lookup converts the amount to home currency with the currency's exchange rate. An invalid currency fails with 'currency is invalid or no longer exists'. A foreign currency with no rate fails with 'selected foreign currency is missing an exchange rate'.
+When the requester is a second-stage approver and second approval is required, the second approver list is empty and the UI assigns the requester. If it is required, the requester does not qualify and no candidates exist, Turbo says "no second-stage approvers can final-approve this amount; contact an administrator".
 
-## Currency must be valid for approver lookup
+## First approver list extras
 
-Lines 1480-1492
+Lines 1550-1566
 
-Asked as: currency not valid; no exchange rate for currency; foreign currency error; currency missing rate
+Asked as: add myself as approver; outside approver pool; requester in approver list
 
-An unknown currency gives 'currency is invalid or no longer exists'. A foreign currency with no exchange rate gives 'selected foreign currency is missing an exchange rate'.
+If second approval is required and the requester is outside the first-stage pool but has a non-zero limit for the kind, the requester is added to the first approver list. A requester outside the pool may also choose themself for a small Capital purchase order, which is flagged as self-approval.
 
-## Approver lookup fails for an unknown kind
+## Owner self-approval offered for small Capital POs
 
-Lines 1495-1513
+Lines 1550-1564
 
-Asked as: unknown kind approvers; kind not found lookup; expenditure kind missing; approver lookup kind error
+Asked as: self approve capital PO; approve my own capital order; own purchase order approve option
 
-If the expenditure kind does not exist, the approver lookup says 'kind is invalid or no longer exists'.
-
-## Second approver lookup
-
-Lines 1515-1537
-
-Asked as: who can second approve list; second approver list empty; no second approver available; contact admin second approver
-
-The second-approver lookup returns the second-stage approvers that can final-approve the amount. If the requester is himself a second-stage approver and second approval is required, the list is empty so the UI can select the requester. If second approval is required, the requester does not qualify, and nobody qualifies, Turbo says 'no second-stage approvers can final-approve this amount; contact an administrator'.
-
-## Qualifying requester gets an empty second approver list
-
-Lines 1516-1522
-
-Asked as: I am second approver list; requester can approve list empty; assign myself second approval; no second approver needed
-
-When the requester can give the second approval and it is required, the approver list is empty so the form assigns the requester themselves.
-
-## Second approver lookup with no eligible approver
-
-Lines 1525-1531
-
-Asked as: no second approvers exist; second approver not found; nobody can final approve; second approval none available
-
-If second approval is required, the requester does not qualify and no second-stage approver exists, Turbo says 'no second-stage approvers can final-approve this amount; contact an administrator'.
-
-## First approver lookup can add the requester
-
-Lines 1539-1546
-
-Asked as: add me to first approvers; requester in approver list; first approver list missing me; my limit approver list
-
-The first-approver lookup returns the first-stage approvers. If second approval is required and the requester is not a first-stage approver but has a non-zero limit for the kind, the requester is added to the list.
+A requester outside the first-stage approver pool may be added to the first approver list as a self-approver, flagged for the UI, if the policy allows owner self-approval. The requester is also added if second approval is required and they have a non-zero limit for the kind.

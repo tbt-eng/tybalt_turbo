@@ -9,7 +9,7 @@ This document explains how Turbo populates the Primary Approver list and the Sec
 - `FirstStageApprovers` supplies the Primary Approver list.
 - `SecondStageApprovers` supplies the Second Approver list.
 
-`createGetApproversHandler` in `app/routes/purchase_orders.go` prepares the purchase order data. It then calls `GetPOApproverPolicy` and returns the applicable list.
+`createGetApproversHandler` in `app/routes/purchase_orders.go` prepares the purchase order data. It then calls `GetPOApproverPolicyForOwner` with the requester as the owner and returns the applicable list. `GetPOApproverPolicyForOwner` builds the same pools as `GetPOApproverPolicy` and also applies the owner self-approval rule (`OwnerSelfApprovalApplies`).
 
 ## Prepare the purchase order amount
 
@@ -57,7 +57,10 @@ This design lets staff who are closer to the purchase vet the purchase order bef
 
 This design also reduces approval noise. Approval noise means too many unnecessary requests for users who have higher approval limits. The first-stage review helps these users focus on requests that need their financial authority.
 
-Turbo has one requester exception. For a purchase order that requires second approval, Turbo also includes the requester when the requester can give final approval. This exception lets the requester assign the purchase order to themselves.
+Turbo has two requester exceptions:
+
+- For a purchase order that requires second approval, Turbo also includes the requester when the requester can give final approval. This exception lets the requester assign the purchase order to themselves.
+- Owner self-approval. For a Capital purchase order with no job whose amount is below the no-PO limit, and that does not require second approval, Turbo also includes the requester when the requester holds the `time` claim and has an active admin profile. The requester does not need the `po_approver` claim. Turbo marks this entry with `self_approval: true`, and the user interface offers it instead of assigning it. See Owner Self-Approval in `purchase_orders.md`.
 
 ## Populate the Second Approver list
 
@@ -71,4 +74,4 @@ If second approval is required and no valid second approver exists, Turbo return
 
 ## Important result
 
-The two pools are separate. A user with a positive limit below the purchase order amount can appear only in the Primary Approver list. A user whose limit covers the purchase order amount can appear only in the Second Approver list. The requester exception can also add a final-qualified requester to the Primary Approver list.
+The two pools are separate. A user with a positive limit below the purchase order amount can appear only in the Primary Approver list. A user whose limit covers the purchase order amount can appear only in the Second Approver list. The requester exceptions can also add the requester to the Primary Approver list. They add the requester only to their own list and never to the pools of other people's purchase orders.

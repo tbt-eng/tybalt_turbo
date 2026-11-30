@@ -17,6 +17,8 @@
   - userId: authenticated caller user id.
   - poApproverClaim: claim id used for PO approver policy rows.
   - timeoutHours: second-stage timeout window for pending/actionability checks.
+  - ownerSelfApprovalLimit: the no-PO expense limit when it is in force, else 0
+    (utilities.EffectiveNoPOExpenseLimit).
 
   High-level policy model encoded here
   - Active POs are visible to any authenticated user.
@@ -30,6 +32,7 @@
       rejection_reason is blank for anyone but the creator, approver and rejector.
   - Actionability (pending queue) is intentionally narrower than visibility:
     - Stage 1 assigned-primary-approver path, including the requester exception.
+    - Stage 1 owner self-approval path for a small Capital PO.
     - Stage 2 priority owner path.
     - Stage 2 fallback after timeout path.
 
@@ -92,7 +95,26 @@ WITH caller_context AS (
           AND c1.name IN ('super_po', 'admin')
       ) THEN 1
       ELSE 0
-    END AS has_po_group_claim
+    END AS has_po_group_claim,
+    -- The caller may approve their own small Capital PO when they hold the
+    -- time claim and have an active admin profile. utilities.OwnerSelfApprovalApplies
+    -- is the same rule in Go.
+    CASE
+      WHEN EXISTS (
+        SELECT 1
+        FROM user_claims uc
+        JOIN claims c1 ON c1.id = uc.cid
+        WHERE uc.uid = {:userId}
+          AND c1.name = 'time'
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM admin_profiles ap
+        WHERE ap.uid = {:userId}
+          AND ap.active = 1
+      ) THEN 1
+      ELSE 0
+    END AS may_self_approve
 ),
 
 -- CTE: caller_approver_props
@@ -385,8 +407,9 @@ SELECT
   -- Flag: Actionable "pending now" semantics.
   --
   -- This encodes queue ownership paths used by /pending:
-  --  1) Stage 1 assigned approver path (including the first-stage pool rule and
-  --     the final-qualified requester exception for dual-stage records).
+  --  1) Stage 1 assigned approver path (including the first-stage pool rule,
+  --     the final-qualified requester exception for dual-stage records, and
+  --     owner self-approval of a small Capital PO).
   --  2) Stage 2 priority-second-approver exclusive path.
   --  3) Stage 2 fallback path after timeout.
   CASE
@@ -437,6 +460,26 @@ SELECT
                   )
                 )
               )
+          )
+        )
+        OR (
+          -- Stage 1 owner self-approval, the same rule as
+          -- utilities.OwnerSelfApprovalApplies: the owner is the assigned
+          -- approver of a Capital PO with no job, its amount is under the
+          -- no-PO limit, and it needs no second approval. It does not use the
+          -- po_approver claim, so it does not use caller_po_limits.
+          po.approved = ''
+          AND po.approver = {:userId}
+          AND po.uid = {:userId}
+          AND caller_context.may_self_approve = 1
+          AND po.job = ''
+          AND COALESCE(ek_display.name, ek_display_fallback.name, '') = 'capital'
+          AND {:ownerSelfApprovalLimit} > 0
+          AND COALESCE(NULLIF(po.approval_total_home, 0), po.approval_total) < {:ownerSelfApprovalLimit}
+          AND NOT (
+            COALESCE(ek_display.second_approval_threshold, ek_display_fallback.second_approval_threshold, 0) > 0
+            AND COALESCE(NULLIF(po.approval_total_home, 0), po.approval_total)
+              > COALESCE(ek_display.second_approval_threshold, ek_display_fallback.second_approval_threshold, 0)
           )
         )
         OR (

@@ -1222,3 +1222,116 @@ func TestValidateExpense_POExcessLimitByCurrency(t *testing.T) {
 		})
 	}
 }
+
+// A Capital PO that its owner approved under the no-PO limit allows no excess:
+// an expense may be at most the PO total. The POs are fixtures
+// (app/test_seed_data/data/purchase_orders.csv): selfapprpo00005 is One-Time
+// with a total of 80; selfapprpo00006 is Recurring, 20 x 4 = 80; and
+// selfapprpo00007 is Recurring, 30 x 4 = 120, which is over the $100 limit in
+// total, so the usual excess applies.
+func TestValidateExpense_OwnerSelfApprovedPOAllowsNoExcess(t *testing.T) {
+	app := testseed.NewSeededTestApp(t)
+	defer app.Cleanup()
+	if err := utilities.ValidateExpenditureKindsConfig(app); err != nil {
+		t.Fatalf("failed to load expenditure kinds config: %v", err)
+	}
+
+	tests := map[string]struct {
+		poID         string
+		expenseTotal float64
+		wantCode     string // "" means valid
+	}{
+		"one_time_exact_total":         {poID: "selfapprpo00005", expenseTotal: 80, wantCode: ""},
+		"one_time_cent_over":           {poID: "selfapprpo00005", expenseTotal: 80.01, wantCode: "exceeds_self_approved_po_total"},
+		"recurring_exact_total":        {poID: "selfapprpo00006", expenseTotal: 20, wantCode: ""},
+		"recurring_cent_over":          {poID: "selfapprpo00006", expenseTotal: 20.01, wantCode: "exceeds_self_approved_po_total"},
+		"recurring_over_limit_excess":  {poID: "selfapprpo00007", expenseTotal: 31.50, wantCode: ""},
+		"recurring_over_limit_too_far": {poID: "selfapprpo00007", expenseTotal: 31.51, wantCode: "validation_max_less_equal_required"},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			po, err := app.FindRecordById("purchase_orders", tt.poID)
+			if err != nil {
+				t.Fatalf("failed to load fixture PO %s: %v", tt.poID, err)
+			}
+			date := po.GetString("date")
+			if po.GetString("type") == "Recurring" {
+				date = "2026-03-15"
+			}
+			record := buildRecordFromMap(expensesCollection, map[string]any{
+				"allowance_types": []string{},
+				"date":            date,
+				"description":     "Owner self-approved PO excess test",
+				"kind":            po.GetString("kind"),
+				"payment_type":    "OnAccount",
+				"purchase_order":  tt.poID,
+				"total":           tt.expenseTotal,
+				"vendor":          "2zqxtsmymf670ha",
+				"attachment":      "dummy.pdf",
+			})
+
+			err = validateExpense(app, record, po, 0, false)
+			if tt.wantCode == "" {
+				if err != nil {
+					t.Fatalf("expected valid, got: %v", err)
+				}
+				return
+			}
+			errMap, ok := err.(validation.Errors)
+			if !ok {
+				t.Fatalf("expected validation.Errors, got %T: %v", err, err)
+			}
+			totalErr, ok := errMap["total"].(validation.Error)
+			if !ok {
+				t.Fatalf("expected total validation error, got %v", errMap)
+			}
+			if totalErr.Code() != tt.wantCode {
+				t.Fatalf("expected code %s, got %s (%s)", tt.wantCode, totalErr.Code(), totalErr.Error())
+			}
+		})
+	}
+}
+
+// The no-excess rule uses the current no-PO limit. This test changes the
+// expenses app_config row at test time to set the limit to 0 (every expense
+// needs a PO), so the usual excess applies again to selfapprpo00005.
+func TestValidateExpense_OwnerSelfApprovedPOExcessWhenNoPOLimitOff(t *testing.T) {
+	app := testseed.NewSeededTestApp(t)
+	defer app.Cleanup()
+	if err := utilities.ValidateExpenditureKindsConfig(app); err != nil {
+		t.Fatalf("failed to load expenditure kinds config: %v", err)
+	}
+	config, err := app.FindFirstRecordByData("app_config", "key", "expenses")
+	if err != nil || config == nil {
+		collection, findErr := app.FindCollectionByNameOrId("app_config")
+		if findErr != nil {
+			t.Fatal(findErr)
+		}
+		config = core.NewRecord(collection)
+		config.Set("key", "expenses")
+	}
+	config.Set("value", `{"no_po_expense_limit":0}`)
+	if err := app.Save(config); err != nil {
+		t.Fatal(err)
+	}
+
+	po, err := app.FindRecordById("purchase_orders", "selfapprpo00005")
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := buildRecordFromMap(expensesCollection, map[string]any{
+		"allowance_types": []string{},
+		"date":            po.GetString("date"),
+		"description":     "Owner self-approved PO excess test",
+		"kind":            po.GetString("kind"),
+		"payment_type":    "OnAccount",
+		"purchase_order":  po.Id,
+		"total":           80.50,
+		"vendor":          "2zqxtsmymf670ha",
+		"attachment":      "dummy.pdf",
+	})
+	if err := validateExpense(app, record, po, 0, false); err != nil {
+		t.Fatalf("expected the usual excess with no no-PO limit, got: %v", err)
+	}
+}

@@ -226,11 +226,13 @@ func purchaseOrderVisibilityParams(
 		"userId":          userID,
 		"poApproverClaim": constants.PO_APPROVER_CLAIM_ID,
 		"timeoutHours":    utilities.GetPurchaseOrderSecondStageTimeoutHours(app),
-		"scope":           scope,
-		"staleBefore":     staleBefore,
-		"expiringBefore":  expiringBefore,
-		"limit":           limit,
-		"groupId":         "",
+		// The owner self-approval rule in po_visibility_base.sql.
+		"ownerSelfApprovalLimit": utilities.EffectiveNoPOExpenseLimit(app),
+		"scope":                  scope,
+		"staleBefore":            staleBefore,
+		"expiringBefore":         expiringBefore,
+		"limit":                  limit,
+		"groupId":                "",
 	}
 }
 
@@ -301,12 +303,13 @@ func createApprovePurchaseOrderHandler(app core.App) func(e *core.RequestEvent) 
 			kindID := utilities.NormalizeExpenditureKindID(po.GetString("kind"), hasJob)
 			approvalTotal := utilities.EffectiveApprovalTotalHome(po)
 
-			policy, err := utilities.GetPOApproverPolicy(
+			policy, err := utilities.GetPOApproverPolicyForOwner(
 				txApp,
 				po.GetString("division"),
 				approvalTotal,
 				kindID,
 				hasJob,
+				po.GetString("uid"),
 			)
 			if err != nil {
 				if errors.Is(err, utilities.ErrUnknownExpenditureKind) {
@@ -465,7 +468,7 @@ func createApprovePurchaseOrderHandler(app core.App) func(e *core.RequestEvent) 
 					}
 				} else {
 					// Single-stage PO that was first-approved but never activated.
-					if assignedApproverID == "" || !policy.IsFirstStageApprover(assignedApproverID) {
+					if assignedApproverID == "" || !assignedApproverValidForFirstStage {
 						httpResponseStatusCode = http.StatusBadRequest
 						return &CodeError{
 							Code:    "invalid_approver_for_stage",
@@ -858,12 +861,13 @@ func createRejectPurchaseOrderHandler(app core.App) func(e *core.RequestEvent) e
 
 			hasJob := po.GetString("job") != ""
 			kindID := utilities.NormalizeExpenditureKindID(po.GetString("kind"), hasJob)
-			policy, err := utilities.GetPOApproverPolicy(
+			policy, err := utilities.GetPOApproverPolicyForOwner(
 				txApp,
 				po.GetString("division"),
 				utilities.EffectiveApprovalTotalHome(po),
 				kindID,
 				hasJob,
+				po.GetString("uid"),
 			)
 			if err != nil {
 				if errors.Is(err, utilities.ErrUnknownExpenditureKind) {
@@ -1492,12 +1496,19 @@ func createGetApproversHandler(app core.App, forSecondApproval bool) func(e *cor
 		}
 		req.Amount = req.Amount * utilities.CurrencyRateOrOne(currencyInfo)
 
-		policy, err := utilities.GetPOApproverPolicy(
+		// The caller is the requester: the editor saves a purchase order with
+		// the caller as its owner.
+		requesterID := ""
+		if auth != nil {
+			requesterID = auth.Id
+		}
+		policy, err := utilities.GetPOApproverPolicyForOwner(
 			app,
 			req.Division,
 			req.Amount,
 			req.Kind,
 			req.HasJob,
+			requesterID,
 		)
 		if err != nil {
 			if errors.Is(err, utilities.ErrUnknownExpenditureKind) {
@@ -1540,6 +1551,15 @@ func createGetApproversHandler(app core.App, forSecondApproval bool) func(e *cor
 		if auth != nil && policy.SecondApprovalRequired && !policy.IsFirstStageApprover(auth.Id) && policy.HasNonZeroLimitForKind(auth.Id) {
 			if requesterApprover, ok := policy.EligibleApprover(auth.Id); ok {
 				approvers = append(approvers, requesterApprover)
+			}
+		}
+		// Owner self-approval: a requester outside the pool may choose
+		// themself for a small Capital purchase order. self_approval tells the
+		// UI to offer them rather than assign them.
+		if auth != nil && !policy.IsFirstStageApprover(auth.Id) {
+			if owner, ok := policy.OwnerSelfApprover(); ok && owner.ID == auth.Id {
+				owner.SelfApproval = true
+				approvers = append(approvers, owner)
 			}
 		}
 

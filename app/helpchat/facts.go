@@ -281,7 +281,7 @@ func poLimitFacts(app core.App, uid string, kinds []kind) ([]string, error) {
 		return nil, nil
 	}
 	lines := []string{"PO approval limit for each kind of PO: " + strings.Join(parts, "; ") +
-		". A limit is the largest PO amount for which this user's approval is final. With a limit of $0, this user cannot approve a PO of that kind." +
+		". A limit is the largest PO amount for which this user's approval is final. With a limit of $0, this user cannot approve a PO of that kind, except their own Capital PO under the no-PO limit." +
 		" For a larger PO that needs a second approval, this user can give the first approval and not the final one."}
 
 	var ids []string
@@ -367,6 +367,8 @@ func turboFacts(app core.App, kinds []kind) ([]string, error) {
 	}
 	lines = append(lines, fmt.Sprintf("The expenses of a PO can go over its total by %s of %s%% and %s CAD (po_expense_allowed_excess)",
 		which, number(math.Round(excess.Percent*10000)/100), dollars(excess.Value)))
+	lines = append(lines, "Staff with the time claim can approve their own Capital PO (no job) under the no-PO limit without the po_approver claim. "+
+		"Its expenses cannot go over its total.")
 	lines = append(lines, fmt.Sprintf("Hours that a PO waits for its second approval before the timeout (second_stage_timeout_hours): %s",
 		number(utilities.GetPurchaseOrderSecondStageTimeoutHours(app))))
 

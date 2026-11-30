@@ -54,6 +54,25 @@ The PO `kind` determines which `po_approver_props` limit column is used:
 
 - <sup>1.</sup> Turbo does not currently enforce sponsorship budget limits. The `sponsorship_max` column in `po_approver_props` caps individual PO approval authority, but there is no aggregate budget check. A branch manager could exceed the annual budget by approving multiple POs. It is the responsibility of the branch manager to manage this budget.
 - <sup>2.</sup> It will be given an approval amount for computers up to $500 and thus can act as first approver and vet computer/software purchases for branch managers.
+- All Staff `< 100$` for Capital means a Capital purchase under the no-PO limit needs no PO. Some vendors ask for a PO number anyway, so the owner of such a PO may approve it themself (see Owner Self-Approval below). The `100$` is `no_po_expense_limit` in `app_config` (default $100).
+
+### Owner Self-Approval
+
+The owner (`uid`) of a purchase order may be its final approver, without the `po_approver` claim, when all are true:
+
+- The kind is `capital` and the PO has no job.
+- `approval_total_home < no_po_expense_limit`, the same strict test as the no-PO rule for expenses. For a Recurring PO this is the whole scheduled value (`total * occurrences`).
+- There is an effective positive no-PO limit: `LIMIT_NON_PO_AMOUNTS` is on and the limit is above 0. Otherwise the rule does not apply.
+- The PO does not require second approval. With the default settings this is always true, because the Capital threshold is above the no-PO limit.
+- The owner holds the `time` claim and has an active admin profile.
+
+It does not use `po_approver`, `po_approver_props` or divisions, and it makes the owner an approver of their own PO only. It never adds anyone to the pools of another person's PO.
+
+- `utilities.OwnerSelfApprovalApplies` is the rule. `utilities.GetPOApproverPolicyForOwner` builds the policy for a PO's owner and applies it, so `IsValidFirstStageViaBypass(approver, uid)` accepts the owner. Save validation, the approve and reject routes and the approvers endpoint use it. `po_visibility_base.sql` repeats the rule for the pending queue, with the limit bound as `ownerSelfApprovalLimit`.
+- Saving never approves. The owner selects themself as `approver` and runs the normal approve action.
+- `GET /api/purchase_orders/approvers` adds the requester with `self_approval: true`. The editor offers them in the Approver list, marked "(you)", and does not assign them.
+- The PO group upload does not offer the owner, because the owner differs from row to row.
+- An expense may not exceed such a PO at all (see One-Time and Recurring below).
 
 ### Implementation Notes
 
@@ -101,6 +120,8 @@ If dual approval is not required:
 
 - First-stage pool includes eligible approvers with `limit >= approval_total` (single-stage approver is a final approver)
 
+Owner self-approval (see Authority Matrix) never changes the pools. The owner is a valid approver of their own PO outside them.
+
 ## Second Approver Endpoint Contract
 
 `GET /api/purchase_orders/second_approvers` returns candidates who can final-approve the evaluated amount.
@@ -121,7 +142,8 @@ Behavior by policy state:
 
 - If requester is in the first-stage pool, UI may auto-assign requester.
 - For dual-required contexts, if the requester can give final approval, the endpoint also includes the requester as an extra candidate. This rule supports owner self-assignment.
-- If no first-stage approvers qualify and requester is not included via the rule above, endpoint returns `200` with an empty list (`[]`).
+- For a single-stage Capital PO under the no-PO limit, a requester outside the pool who meets the owner self-approval rule is added with `self_approval: true`. The UI offers this entry and does not auto-assign it.
+- If no first-stage approvers qualify and requester is not included via the rules above, endpoint returns `200` with an empty list (`[]`).
 
 ## Editor UX (Current)
 
@@ -147,6 +169,7 @@ For dual-required POs (`approval_total > second_approval_threshold`):
 For single-stage POs:
 
 - `priority_second_approver` is cleared
+- `approver` must be in the first-stage pool, or equal `uid` when the owner self-approval rule applies
 
 ### Validation and Approval Error Codes
 
@@ -268,7 +291,7 @@ Route: `POST /api/purchase_orders/{id}/approve`
 When PO is not first-approved yet (`approved` empty):
 
 - Caller must equal assigned `approver`
-- Assigned `approver` must still be a valid first-stage approver. For a dual-required PO, a final-qualified requester can also be the assigned first approver.
+- Assigned `approver` must still be a valid first-stage approver. For a dual-required PO, a final-qualified requester can also be the assigned first approver. For a small Capital PO, the owner can be the assigned approver when the owner self-approval rule applies.
 - Sets:
   - `approved = now`
   - `approver = caller`
@@ -307,6 +330,7 @@ Visibility is stage-based and denoising-oriented.
 Before first approval (`approved` empty):
 
 - Only assigned `approver` sees the PO in pending
+- The owner of a small Capital PO who is its assigned approver sees it in pending when the owner self-approval rule applies, without the `po_approver` claim. The list Approve button and the details page read this queue.
 
 ### Stage 2 exclusive visibility
 
@@ -519,7 +543,7 @@ Baseline gate:
 
 ### One-Time and Recurring
 
-For `One-Time` and `Recurring` POs, a small overage is allowed.
+For `One-Time` and `Recurring` POs, a small overage is allowed, except on an owner self-approved PO (below).
 
 - Allowed maximum for a single expense is:
   - `po.total * (1 + MAX_PURCHASE_ORDER_EXCESS_PERCENT)`, capped by
@@ -538,6 +562,8 @@ For `One-Time` and `Recurring` POs, a small overage is allowed.
   - On a foreign-currency PO the amounts carry their currency codes, for
     example `expense exceeds purchase order total of 1,500.00 USD by more than
 100.00 CAD (74.07 USD)`.
+
+Owner self-approved Capital PO: when the PO's `approver` equals its `uid`, it is `capital` with no job, and its `approval_total_home` is under the current no-PO limit (`utilities.IsOwnerSelfApprovedUnderNoPOLimit`), an expense may not exceed `po.total` at all (whole cents). Save fails with code `exceeds_self_approved_po_total` on `total`. Turbo works this out from those fields each time; no field stores it. It also removes the overage from a `po_approver` holder's own small Capital PO that they approved themself. Commit does not repeat this check, the same as for the usual overage.
 
 Recurring-specific date rules still apply (expense date must be within PO date and end date range).
 
