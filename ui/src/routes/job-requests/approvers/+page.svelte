@@ -90,19 +90,19 @@
     errors[id] = "";
   }
 
-  function hint(row: Approver) {
-    const value = valueFor(row);
-    if (value === null) return "";
-    // The field holds bare digits, so show the saved limit with its commas.
-    if (value === current(row)) return wholeCAD(value);
-    return valid(value) ? `Will save as ${wholeCAD(value)}.` : "Enter whole dollars, $1 or more.";
+  // Save and Cancel show only on a row whose field differs from its saved limit.
+  const changed = (row: Approver) => valueFor(row) !== current(row);
+
+  function cancel(id: string) {
+    delete drafts[id];
+    errors[id] = "";
   }
 
   async function save(row: Approver, event: SubmitEvent) {
     event.preventDefault();
     const id = row.id,
       value = valueFor(row);
-    if (!valid(value)) return;
+    if (!valid(value) || value === current(row)) return;
     saving = id;
     saved[id] = "";
     errors[id] = "";
@@ -177,10 +177,11 @@
           {name(row)}
         {:else if isAdmin}
           {@const value = valueFor(row)}
-          <div class="max-w-md space-y-2">
-            {#if !row.has_limit}<DsLabel tone="warning" size="sm">No limit set</DsLabel>{/if}
-            <form class="flex flex-wrap items-start gap-2" onsubmit={(event) => save(row, event)}>
-              <div class="min-w-0 flex-1 basis-40">
+          <div class="space-y-2">
+            <!-- One line: the field, then the amount it holds with commas, as
+                 readers see it, then Save and Cancel once it changes. -->
+            <form class="flex items-center gap-2" onsubmit={(event) => save(row, event)}>
+              <div class="w-32 shrink-0">
                 <DSTextInput
                   type="number"
                   min={1}
@@ -190,18 +191,31 @@
                   placeholder="e.g. 250000"
                   errors={{}}
                   fieldName={`limit-${row.id}`}
-                  helperText={hint(row)}
                   bind:value={() => value ?? "", (next) => edit(row.id, next)}
                 />
               </div>
-              <DSActionButton
-                type="submit"
-                variant="primary"
-                loading={saving === row.id}
-                disabled={(saving !== "" && saving !== row.id) ||
-                  !valid(value) ||
-                  value === current(row)}>Save</DSActionButton
-              >
+              <span class="shrink-0" data-testid="limit-value">
+                {#if value === null}
+                  {#if !row.has_limit}<DsLabel tone="warning" size="sm">No limit set</DsLabel>{/if}
+                {:else if valid(value)}
+                  {wholeCAD(value)}
+                {:else}
+                  Enter whole dollars, $1 or more.
+                {/if}
+              </span>
+              {#if changed(row)}
+                <DSActionButton
+                  type="submit"
+                  color="green"
+                  loading={saving === row.id}
+                  disabled={(saving !== "" && saving !== row.id) || !valid(value)}
+                  >Save</DSActionButton
+                >
+                <!-- The default chip: a neutral one is lost on the grey rows. -->
+                <DSActionButton action={() => cancel(row.id)} disabled={saving === row.id}
+                  >Cancel</DSActionButton
+                >
+              {/if}
             </form>
             {#if saved[row.id]}
               <div role="status"><DSCallout tone="success">{saved[row.id]}</DSCallout></div>

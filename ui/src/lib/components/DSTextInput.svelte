@@ -71,9 +71,9 @@
         {disabled}></textarea>
     {:else}
       <input
-        class="flex-1 rounded border border-neutral-300 {stacked ? 'px-2 py-1' : 'px-1'} {disabled
-          ? 'opacity-50'
-          : ''} {disabled ? 'cursor-not-allowed' : ''}"
+        class="min-w-0 flex-1 rounded border border-neutral-300 {stacked
+          ? 'px-2 py-1'
+          : 'px-1'} {disabled ? 'opacity-50' : ''} {disabled ? 'cursor-not-allowed' : ''}"
         {type}
         step={step || null}
         min={min || null}

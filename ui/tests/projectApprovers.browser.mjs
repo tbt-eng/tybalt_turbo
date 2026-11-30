@@ -66,8 +66,13 @@ await runBrowserHarness(async (page, origin) => {
   assert.match(await row("Casey Carter").innerText(), /\$1,000,000/);
   assert.match(await row("Bailey Baker").innerText(), /No limit set/);
   assert.equal(await page.getByRole("spinbutton").count(), 0);
-  assert.equal(await page.getByRole("button", { name: /save/i }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: /save|cancel/i }).count(), 0);
   assert.equal(await page.getByRole("link", { name: "Assign more approvers" }).count(), 0);
+  // Each row is one line tall.
+  const rowHeights = () =>
+    table.locator("tbody tr").evaluateAll((rows) => rows.map((r) => r.offsetHeight));
+  const readOnlyHeights = await rowHeights();
+  assert.ok(Math.max(...readOnlyHeights) <= 48, `read-only rows ${readOnlyHeights}`);
   assert.equal(collectionReads, 0, "a non-admin must not read the admin-only collections");
 
   // The limit sorts largest first; people without a limit stay last.
@@ -111,17 +116,34 @@ await runBrowserHarness(async (page, origin) => {
     await page.getByRole("link", { name: "Assign more approvers" }).getAttribute("href"),
     "/claims/projectauth0001/details",
   );
+  // The field and the amount it holds sit on one line, as tall as a read-only row.
+  const able = row("Avery Able");
+  const field = await able.getByRole("spinbutton").boundingBox();
+  const amount = await able.getByTestId("limit-value").boundingBox();
+  assert.equal(await able.getByTestId("limit-value").innerText(), "$250,000");
+  assert.ok(amount.x >= field.x + field.width, "the amount sits right of the field");
+  assert.ok(
+    Math.abs(amount.y + amount.height / 2 - (field.y + field.height / 2)) < 2,
+    "the amount and the field share a line",
+  );
+  const adminHeights = await rowHeights();
+  assert.ok(Math.max(...adminHeights) <= 48, `admin rows ${adminHeights}`);
+
+  // Save and Cancel show only on a changed row.
   const baker = row("Bailey Baker");
   const bakerSave = baker.getByRole("button", { name: "Save" });
   assert.match(await baker.innerText(), /No limit set/);
-  assert.equal(await bakerSave.isDisabled(), true);
+  assert.equal(await page.getByRole("button", { name: /save|cancel/i }).count(), 0);
   await baker.getByRole("spinbutton", { name: "Limit for Bailey Baker" }).fill("0");
   await baker.getByText("Enter whole dollars, $1 or more.").waitFor();
   assert.equal(await bakerSave.isDisabled(), true);
   await baker.getByRole("spinbutton").fill("1.5");
   assert.equal(await bakerSave.isDisabled(), true);
   await baker.getByRole("spinbutton").fill("250000");
-  await baker.getByText("Will save as $250,000.").waitFor();
+  assert.equal(await baker.getByTestId("limit-value").innerText(), "$250,000");
+  assert.equal(await bakerSave.isDisabled(), false);
+  const editingHeights = await rowHeights();
+  assert.ok(Math.max(...editingHeights) <= 48, `a row with buttons ${editingHeights}`);
   await bakerSave.click();
   await baker
     .getByRole("status")
@@ -133,10 +155,18 @@ await runBrowserHarness(async (page, origin) => {
     url: writes.at(-1).url,
     body: { user_claim: "uc_baker", max_value: 250000 },
   });
-  assert.equal(await bakerSave.isDisabled(), true, "a saved value needs no second save");
+  assert.equal(await bakerSave.count(), 0, "a saved value needs no second save");
+
+  // Cancel puts back the saved limit and saves nothing.
+  const writeCount = writes.length;
+  await able.getByRole("spinbutton").fill("7");
+  await able.getByRole("button", { name: "Cancel" }).click();
+  assert.equal(await able.getByRole("spinbutton").inputValue(), "250000");
+  assert.equal(await able.getByTestId("limit-value").innerText(), "$250,000");
+  assert.equal(await able.getByRole("button").count(), 0);
+  assert.equal(writes.length, writeCount);
 
   // A holder with a limit updates its record.
-  const able = row("Avery Able");
   await able.getByRole("spinbutton").fill("300000");
   await able.getByRole("button", { name: "Save" }).click();
   await able.getByRole("status").waitFor();
@@ -155,7 +185,12 @@ await runBrowserHarness(async (page, origin) => {
   await carter.getByRole("spinbutton").fill("5");
   await carter.getByRole("button", { name: "Save" }).click();
   await carter.getByRole("alert").getByText("Test refusal.").waitFor();
-  assert.match(await carter.innerText(), /\$5\./, "the draft stays after a refusal");
+  assert.equal(
+    await carter.getByTestId("limit-value").innerText(),
+    "$5",
+    "the draft stays after a refusal",
+  );
+  assert.equal(await carter.getByRole("button", { name: "Save" }).isDisabled(), false);
   saveMode = "normal";
 
   // Only the table scrolls on a phone.
