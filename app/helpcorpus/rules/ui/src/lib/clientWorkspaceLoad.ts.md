@@ -1,68 +1,68 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"ui/src/lib/clientWorkspaceLoad.ts","sha256":"e643e9b496dd707bb86ca3d2cded14ef48fb28d3d89abb60438c3b6597086a83","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"ui/src/lib/clientWorkspaceLoad.ts","sha256":"99ceaed9252302341fc88f7430e6071a78e47117b33d0753c259a7969faccdc0","model":"claude-sonnet-5-5"} -->
 
 # Rules in ui/src/lib/clientWorkspaceLoad.ts
 
-## Only the details tab loads divisions and rate sheets
+## Client page shows divisions and rate sheets only on details tab
 
-Lines 23-38
+Lines 22-37
 
-Asked as: divisions empty on jobs tab; rate sheets missing; time divisions not showing; why are divisions blank; rate sheets not loading
+Asked as: divisions missing on client page; rate sheets empty; client divisions not showing; rate sheets only on details
 
-Turbo loads a client's time divisions and rate sheets only on the details tab. On the jobs and notes tabs these lists are empty.
+Turbo loads the client's time divisions and rate sheets only when the Details tab is open. The Jobs and Notes tabs show empty lists for them.
 
-## Client page shows 'Client not found.' for a missing client
+## Missing client shows 'Client not found.'
 
-Lines 41-54
+Lines 46-53
 
-Asked as: client not found error; client page error; can't open client; missing client message; client does not exist
+Asked as: client not found message; client page says not found; can't find client; missing client error
 
-When a client's page loads and the client record does not exist, Turbo shows the error 'Client not found.' Any other failure loading the client is passed on unchanged.
+When Turbo cannot find the client (the server answers not found), the client page shows the message "Client not found." Any other failure is passed on as it is.
 
-## Jobs tab loads job lists; notes tab loads notes
+## Client page loads only the data of the open tab
 
-Lines 57-70
+Lines 56-59
 
-Asked as: notes tab empty; jobs tab no notes; notes not loading; client notes missing; why no jobs on notes tab
+Asked as: client tab loads slowly; jobs empty on details tab; notes not showing on details; switching client tabs slow
 
-Turbo loads the client's jobs only on the jobs tab and the client's notes only on the notes tab. The other tabs get empty job and note lists, so each tab loads only what it shows.
+The Jobs tab loads the client's jobs and counts, and the Notes tab loads notes and jobs. The Details tab loads neither jobs nor notes, which stay empty. This keeps switching tabs quick.
 
-## Jobs lists show 20 per page, highest number first
+## Notes tab lists jobs where client is the client or the job owner
 
-Lines 63-106
+Lines 73-84
 
-Asked as: how many jobs per page; job list order; jobs sorted wrong; page parameter jobs; jobs list paging
+Asked as: jobs where client is owner on notes; notes tab job list; client's jobs missing on notes; jobs listed under notes
 
-The open job list (view) shows 20 jobs per page, sorted by number from highest to lowest. Each of the other two lists is fetched with one job only, to give its count. Each list has its own page parameter: projectsPage, proposalsPage and ownerPage.
+The Notes tab loads the client's notes. It also loads the jobs where the client is the job's client (client) or the job owner (job_owner), newest first (by created date, descending). Only the id, number and description of each job are fetched.
 
-## Notes tab also lists the client's jobs, newest first
+## Proposals are jobs whose number starts with P
 
-Lines 72-83
+Lines 90-92
 
-Asked as: jobs showing on notes tab; job owner jobs on notes; why are jobs listed under notes; newest jobs first notes
+Asked as: proposals vs projects split; what counts as proposal; jobs starting with P; project list missing proposals
 
-On the notes tab, Turbo also loads the jobs where the client is the client or the job owner (job_owner). They are sorted by newest created first, and only id, number and description are fetched.
+On a client's Jobs tab, proposals are the jobs of that client whose number starts with 'P'. Projects are the jobs of that client whose number does not start with 'P'.
 
-## Client jobs split into projects, proposals and owner jobs
+## Owner view lists jobs the client owns
 
-Lines 91-95
+Lines 93-93
 
-Asked as: proposals vs projects; where are proposals listed; owner jobs list; jobs starting with P; client jobs categories
+Asked as: owner view empty; jobs client owns; jobs where client is owner; owned jobs not showing
 
-The jobs tab has three lists. Proposals are the client's jobs whose number starts with P. Projects are the client's jobs whose number does not start with P. Owner jobs are jobs where the client is the job owner (job_owner).
+The Owner view on a client's Jobs tab lists the jobs where this client is the job owner (job_owner), whichever client the job is for.
 
-## Page beyond the last page falls back to the last page
+## Counts on the other Jobs tab views come from the server
 
-Lines 108-122
+Lines 95-115
 
-Asked as: blank job page; page past the end; old bookmark shows wrong page; jobs page empty after deleting; last page of jobs
+Asked as: job count wrong on tab; tab counts don't match; how jobs total is counted; wrong number beside view
 
-If the requested page of a job list is past the last page, for example from an old bookmark or after a job is removed, Turbo shows the last page instead. The number of pages is at least 1, even with no jobs. The code rounds the number of pages up from the total divided by 20.
+The count for each view that is not open comes from the server's total of matching jobs. The count of the open view is the number of jobs loaded.
 
-## Job counts cover all three lists
+## Jobs tab lists the open view's jobs by number, highest first
 
-Lines 119-128
+Lines 102-109
 
-Asked as: job count wrong; total jobs number; how many projects shown; count of proposals; job totals on tab
+Asked as: jobs out of order; job list sorting; highest job number first; jobs not sorted by number
 
-The jobs tab shows the total number of projects, proposals and owner jobs, whichever list is open.
+The Jobs tab loads every job of the open view (projects, proposals or owner), sorted by job number in descending order. The page then filters and pages the list.

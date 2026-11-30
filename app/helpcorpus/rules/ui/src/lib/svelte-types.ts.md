@@ -1,164 +1,156 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"ui/src/lib/svelte-types.ts","sha256":"902a4993d148f1677f82c2465ed97f444977b12a7974bd02d76e4bdc66d6cf05","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"ui/src/lib/svelte-types.ts","sha256":"80b2569b598a8ec5efee5d9173a5aad28d671175be0e5a175aaae5aabfd782a2","model":"claude-sonnet-5-5"} -->
 
 # Rules in ui/src/lib/svelte-types.ts
 
-## Purchase order page can carry parent PO and load error
-
-Lines 32-36
-
-Asked as: parent PO number; PO load failed; purchase order won't load; child PO parent currency
-
-A purchase order page can carry the parent PO's number (parent_po_number) and currency (parent_currency). It can also carry a load error message (loadError) when the record fails to load.
-
-## Second approver check reports one of four statuses
+## Second approver status has four possible values
 
 Lines 37-53
 
-Asked as: second approver needed; why does PO need second approver; second approval threshold; second approver status
+Asked as: PO needs a second signer; who else must approve a PO; second sign-off status; why PO wants another approver
 
-The check for a purchase order's second approver returns a status (SecondApproverStatus): not_required, requester_qualifies, candidates_available or required_no_candidates. It also returns a reason code and message, the evaluated amount, the occurrence count, the second approval threshold, the limit column used, and the second-stage timeout in hours.
+The check for a second approver on a purchase order returns one of four statuses: not_required, requester_qualifies, candidates_available or required_no_candidates. The result also gives the evaluated amount, the number of occurrences, the second approval threshold, the limit column and the second stage timeout in hours.
 
-## Purchase order details page flags whether the viewer can approve or reject
+## Second approver check reports amount, threshold and timeout
+
+Lines 39-53
+
+Asked as: second approver threshold; PO approval timeout hours; why does PO need another approver; approval limit for PO amount
+
+The second approver check returns the approvers with details on whether a second approval is required and whether the requester qualifies. It also returns the evaluated amount, the number of occurrences, the second approval threshold, the limit column used, and the second stage timeout in hours.
+
+## Purchase order detail page tracks whether the user can approve or reject
 
 Lines 54-59
 
-Asked as: can I approve this PO; approve or reject button missing; viewer permission to approve; PO details approval rights
+Asked as: can I approve this PO; approve or reject button missing; PO page approve option; who can sign off a PO
 
-The purchase order details page loads the PO, its expenses and the second approver diagnostics (which can be empty). It also carries a flag (canApproveOrReject) that says whether the viewer can approve or reject the PO.
+The purchase order detail page data includes whether the user can approve or reject the PO (canApproveOrReject). It also includes the expenses on the PO and the second approver diagnostics, which can be empty.
 
-## Currency defaults to CAD when a purchase order's currency is blank
+## Currency code defaults to CAD when a linked PO has none
+
+Lines 60-66
+
+Asked as: PO has no currency; expense currency is blank; linked PO missing currency; currency empty defaults to dollars
+
+A purchase order summary linked to an expense carries the code of the currency its amounts are in (currency_code). The code treats a blank currency code as CAD.
+
+## Recurring PO summary shows expected and remaining occurrences
 
 Lines 60-73
 
-Asked as: blank PO currency; PO currency is empty; currency code missing on PO; default currency CAD
+Asked as: recurring PO how many left; PO occurrences remaining; how many times PO repeats; recurring PO remaining balance
 
-A linked purchase order summary carries a currency code (currency_code) for the currency its amounts are in. Turbo treats that code as CAD when the purchase order's currency is blank.
+A linked purchase order summary can show the expected and remaining occurrences of a recurring PO. It can also show the remaining amount.
 
-## Recurring purchase order summary shows remaining occurrences and amount
-
-Lines 70-72
-
-Asked as: recurring PO remaining occurrences; how many PO payments left; recurring purchase order remaining amount; expected occurrences recurring
-
-A linked purchase order summary can show the expected and remaining occurrences of a recurring PO, and the remaining amount. Each of these three values is optional.
-
-## Creating a project from a proposal lists existing projects that reference it
+## Job page data lists existing projects that reference a proposal
 
 Lines 78-82
 
-Asked as: projects already made from proposal; duplicate project from proposal; proposal already has project; see projects linked to proposal
+Asked as: project already made from proposal; proposal already has a project; duplicate project from proposal; job page shows existing projects
 
-The job page can list the existing projects that already reference the proposal when a person creates a project from a proposal.
+When a person creates a project from a proposal, the job page data lists any existing projects that already reference the proposal.
 
-## Client details page has separate tabs and page counters
+## Client details page counts projects, proposals and owner jobs
 
-Lines 86-102
+Lines 86-97
 
-Asked as: client page tab page number; client projects tab paging; client owner tab count; client notes pages
+Asked as: client project count; how many jobs for client; client page proposals total; client notes and tabs
 
-The client details page keeps a separate page number for the projects tab (projectsPage), the proposals tab (proposalsPage) and the owner tab (ownerPage). It also keeps a count of jobs for each of these three tabs (counts). Notes have their own page and total pages (page, totalPages).
+The client details page shows counts of the client's projects, proposals and owner jobs, and has notes and tabs.
 
-## Expense list pages are paged
+## Currency list shows whether POs or expenses use each currency
 
-Lines 107-113
+Lines 110-113
 
-Asked as: expense list page count; how many pages of expenses; expense list paging; expenses total pages
+Asked as: which currencies are in use; currency used by POs; is this currency being used; currency used by expenses
 
-Expense list pages return rows with the total number of pages (totalPages) and the page size (limit). Both values are optional.
+Each currency in the currency list shows whether purchase orders (used_by_purchase_orders) or expenses (used_by_expenses) use it.
 
-## Currency list marks currencies used by purchase orders or expenses
+## Currency setup status counts POs and expenses with blank currency
 
-Lines 115-118
+Lines 115-121
 
-Asked as: which currencies are in use; currency used by expenses; can I delete this currency; currency used on POs
+Asked as: currency setup check; home currency not set up; expenses with no currency; POs missing currency count
 
-Each currency row shows whether any purchase order uses it (used_by_purchase_orders) and whether any expense uses it (used_by_expenses).
+The currency setup status shows whether the home currency exists and is ready. It also counts purchase orders (blank_purchase_orders) and expenses (blank_expenses) that have a blank currency.
 
-## Currency setup status counts records with a blank currency
+## Expense commit queue rows carry settlement and currency details
 
-Lines 120-126
+Lines 129-157
 
-Asked as: currency setup check; home currency missing; records with no currency; blank currency count
+Asked as: expense commit queue details; who committed the expense; commit queue approver name; expense settled amount in queue
 
-The currency setup status reports whether the home currency exists and is ready. It also counts the purchase orders and expenses with a blank currency (blank_purchase_orders, blank_expenses).
+Each row in the expense commit queue (ExpenseCommitQueueRow) shows the expense total and its settled total (settled_total). It also shows the currency code, symbol, rate and rate date, and the names of the approver, committer, rejector and settler.
 
-## Expense commit queue rows show approval, rejection and settlement details
+## Expense settlement rows show indicative CAD total and age
 
-Lines 134-162
+Lines 159-182
 
-Asked as: expense commit queue who approved; who committed this expense; expense rejected by whom; settled expense queue details
+Asked as: expense settlement CAD value; how old is this expense; expense days outstanding; settlement list estimated dollars
 
-Each row in the expense commit queue shows who approved, committed, rejected and settled the expense. It also shows the total, the settled total, the currency with its rate and rate date, and the PO number. The committed date is optional.
-
-## Expense settlement rows show indicative CAD total and age in days
-
-Lines 164-187
-
-Asked as: expense settlement CAD estimate; how old is this expense; credit card last four digits; settlement list payment type
-
-Each row in the expense settlement list shows the total and the settled total. It also shows the settler, the payment type, the last 4 digits of the credit card, the currency rate and rate date, an indicative CAD total (indicative_cad_total), and the expense's age in days (age_days).
+Each row in the expense settlement list (ExpenseSettlementRow) shows the total, the settled total, the currency rate and rate date, an indicative CAD total (indicative_cad_total) and the age of the expense in days (age_days).
 
 ## Claim list shows how many people hold each claim
 
-Lines 189-204
+Lines 185-190
 
-Asked as: how many people have this claim; claim holders list; who holds the claim; claim list holder count
+Asked as: how many people have this claim; claim holder count; claims list number of holders; how many hold a claim
 
-Each claim in the claims list has a name, a description and a holder count (holder_count). The claim details list each holder with their given name, surname and admin profile.
+Each claim in the claims list shows its name, description and the number of people who hold it (holder_count).
 
-## Assignable users for a claim show name, username and email
+## Claim details list holders and assignable users
 
-Lines 206-228
+Lines 192-223
 
-Asked as: who can be assigned to claim; claim assignee list; users available for claim; assign user to claim
+Asked as: who has this claim; claim holders list; who can be given a claim; assign claim to user
 
-For a claim, Turbo returns a list of users who can be assigned to it (assignable_users). Each user has a name, username, email and admin profile ID.
+A claim's details list the people who hold it. A separate view lists the users that can be assigned to the claim, with their username and email.
 
-## Work record search uses prefix K, Q or F
+## Work record search uses prefixes K, Q and F
 
-Lines 230-235
+Lines 225-230
 
-Asked as: search work record by K Q F; work record prefix search; how many time entries for record; work record lookup
+Asked as: work record search prefix; record starts with K or Q; how many time entries on record; search work records by letter
 
-A work record search result has a prefix of K, Q or F. It also shows the number of time entries (entry_count) and the search text.
+A work record search result has the prefix K, Q or F. It also gives the number of time entries for the record.
 
-## Work record entries show week, hours, job and person
+## Work record entry rows show hours per time sheet
 
-Lines 237-249
+Lines 232-244
 
-Asked as: which timesheet has this entry; hours per week on work record; entries for work record; job number on time entry
+Asked as: hours by timesheet; which timesheet has these hours; week ending for time entries; link to timesheet from entry
 
-Each entry found for a work record shows the week ending, the hours, the job number and the job. It also shows the description, the person's name and the time sheet it belongs to (timesheet_id).
+Each work record entry row shows the week ending, the person, the hours, the job number and the description, and links to the time sheet (timesheet_id).
 
-## Uncommit outcome is either uncommit and reject, or uncommit only
+## Expense uncommit requests have four statuses and two outcomes
 
-Lines 251-259
+Lines 246-254
 
-Asked as: uncommit only option; reverse committed expense; undo commit expense reject; uncommit note required
+Asked as: uncommit request status; why uncommit was declined; uncommit reason default outcome; uncommit note required
 
-Uncommitting a committed expense has one of two outcomes: uncommit_and_reject or uncommit_only. Each uncommit reason has a default outcome, a note prompt, and a flag that says whether a note is required.
+An expense uncommit request is pending, approved, declined or cancelled. Its outcome is uncommit_and_reject or uncommit_only. Each uncommit reason sets a default outcome and a note prompt, and it can require a note (note_required).
 
-## Uncommit is blocked when payroll is closed or the expense is too old
+## Expense uncommit is blocked when payroll is closed or the expense is too old
 
-Lines 261-267
+Lines 256-262
 
-Asked as: cannot uncommit expense; uncommit blocked payroll; expense too old to uncommit; why uncommit grayed out
+Asked as: cannot uncommit expense; uncommit blocked message; payroll closed so no uncommit; expense too old to uncommit
 
-An uncommit can be blocked for one of two reasons: payroll_closed or too_old. The block carries a message. It can also carry the pay period ending, the pay date and the limit in days.
+Turbo can block uncommitting a committed expense for one of two reasons (code): payroll_closed or too_old. The block comes with a message. It can also give the pay period ending, the pay date and the limit in days (limit_days).
 
-## Uncommit request status and blank fields
+## Uncommit request rows can have blank expense and reason fields
 
-Lines 269-294
+Lines 264-289
 
-Asked as: uncommit request cancelled; uncommit request blank expense; uncommit request reason missing; uncommit request declined
+Asked as: uncommit request expense missing; reason blank on uncommit row; deleted expense in uncommit list; direct uncommit no reason shown
 
-An expense uncommit request has the status pending, approved, declined or cancelled. Its expense field is blank once the expense is deleted. Its reason name is blank on rows written by a direct uncommit.
+The expense on an uncommit request row is blank once the expense is deleted. The reason name is blank on rows that a direct uncommit wrote.
 
-## Uncommit request state tells whether a request can be made
+## Expense uncommit request state shows whether a request is allowed
 
-Lines 296-300
+Lines 291-295
 
-Asked as: can I request uncommit; uncommit request button disabled; pending uncommit request; why no uncommit request allowed
+Asked as: can I request uncommit; why uncommit request is blocked; existing uncommit request on expense; expense uncommit eligibility
 
-The uncommit request state for an expense says whether a request can be made (can_request). It can include the block that prevents a request, and the pending request.
+For an expense, Turbo reports whether an uncommit request can be made (can_request). It can also give the reason it is blocked and the pending request that already exists.
