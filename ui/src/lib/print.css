@@ -4,17 +4,36 @@
   classes; the page's own <style> keeps only what is its own. Hide what must
   not print with data-print-hide (app.css).
 
-  Paper: @page is global and Svelte cannot scope it, so each page names its own
-  paper, with its size and margins, and puts it on its root:
-    @page rate-sheet { margin: 2cm; }
-    .print-page { page: rate-sheet; }
-  A named page applies only to the document that uses it.
+  The three documents are one family: the same paper, margins, font, title and
+  tables. Change the family here, not on one page.
 
   Every class starts with print-, because this file stays loaded after the app
-  leaves a print page.
+  leaves a print page. This file is not in a cascade layer, so its rules win
+  over Tailwind classes on the same element.
 */
 
-/* The document's root. In print it fills the paper inside the @page margins. */
+/* The paper. @page is global and Svelte cannot scope it, so the paper is a
+   named page that only .print-page uses: it never reaches another printout
+   in the same tab. */
+@page print-document {
+  size: letter portrait;
+  margin: 0.5in;
+}
+
+/* The document's root. On screen it is a sheet of the same width and margins
+   as the paper; in print it fills the paper inside the @page margins. */
+.print-page {
+  page: print-document;
+  max-width: 8.5in;
+  margin: 1rem auto;
+  padding: 0.5in;
+  background: white;
+  color: black;
+  font:
+    11pt/1.25 Arial,
+    Helvetica,
+    sans-serif;
+}
 @media print {
   .print-page {
     margin: 0 !important;
@@ -31,6 +50,13 @@
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+}
+
+/* The document's title, beside or under the company name. */
+.print-title {
+  font-size: 20pt;
+  font-weight: bold;
+  line-height: 1.15;
 }
 
 /* A header that repeats at the top of each printed page: the document is one
@@ -50,9 +76,46 @@
   color: black;
 }
 
+/* A table of values, such as rates: a bold header over a heavier rule, a fine
+   rule under each row, and the outer columns flush with the text. Its thead
+   repeats on each page. Right-align number columns with .print-number. */
+.print-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.print-table th,
+.print-table td {
+  padding: 0.025in 0.08in;
+  line-height: 1.15;
+  border-bottom: 0.5pt solid black;
+  text-align: left;
+  vertical-align: top;
+}
+.print-table th {
+  font-weight: bold;
+  border-bottom-width: 1pt;
+}
+.print-table :is(th, td):first-child {
+  padding-left: 0;
+}
+.print-table :is(th, td):last-child {
+  padding-right: 0;
+}
+.print-table .print-number {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.print-table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
 /* Page breaks. A heading stays with what follows it; a .print-keep block
    moves to the next page whole; .print-break-before starts a new page. Any
-   other block may break across pages. */
+   other block may break across pages. A .print-box (a bordered box) that
+   breaks draws its top border and padding again on the next page; Chrome
+   leaves the bottom open at the break. */
 .print-page :is(h1, h2, h3) {
   break-after: avoid;
   page-break-after: avoid;
@@ -65,13 +128,31 @@
   break-before: page;
   page-break-before: always;
 }
+.print-box {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* One party's signature block: its heading, then two lines a row (printed
+   name and title, signature and date), so two parties side by side fit under
+   the agreement on the last page. */
+.print-signature {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  column-gap: 0.15in;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.print-signature > :first-child {
+  grid-column: 1 / -1;
+}
 
 /* A line to sign or write on, with its label below it. */
 .print-signature-line {
   border-bottom: 1px solid black;
-  height: 0.32in;
+  height: 0.3in;
   position: relative;
-  margin-bottom: 0.12in;
+  margin-bottom: 0.1in;
 }
 .print-signature-line > span {
   position: absolute;

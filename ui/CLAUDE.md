@@ -80,10 +80,11 @@ source in src/routes/dev/components/+page.svelte).
 ## Print pages
 
 A `/print` route imports `$lib/print.css` and uses its `print-` classes:
-the page root, black ink, the repeated reference header, page breaks and
-signature lines. Its own `<style>` keeps only its own look and its named
-`@page` (size and margins). Hide screen-only parts with `data-print-hide`.
-Never write a page's own copy of a shared print rule; add it to print.css.
+the page root (which brings the shared paper, margins and font), black ink,
+the title, the repeated reference header, tables of values, page breaks and
+signature blocks. Its own `<style>` keeps only its own look. Hide screen-only
+parts with `data-print-hide`. Never write a page's own copy of a shared print
+rule, or its own `@page`; change print.css, so the documents stay one family.
 
 ## The check
 

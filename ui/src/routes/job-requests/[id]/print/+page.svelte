@@ -11,14 +11,15 @@
     printMissing,
   } from "$lib/jobRequests";
   import { clientLabel } from "$lib/clientWorkspace";
+  import { formatCurrency, shortDate } from "$lib/utilities";
   let { data } = $props();
   const r = $derived(data.detail.request),
     d = $derived(data.detail.related);
   const missing = $derived(printMissing(data.detail));
+  const generated = $derived(shortDate(data.generated, true));
   const shown = (value: any) =>
     value === undefined || value === null || value === "" ? "Not provided" : value;
-  const rate = (value: number) =>
-    Number.isFinite(value) ? `$${value.toFixed(2)}` : "Not provided";
+  const rate = (value: number) => (Number.isFinite(value) ? formatCurrency(value) : "Not provided");
   const agreement = $derived(
     "The client authorizes TBT Engineering Limited to perform the work described above on the " +
       "stated fee basis and agrees to the stated project value and invoicing details. " +
@@ -49,7 +50,7 @@
     content="noindex"
   /></svelte:head
 >
-<div class="mx-auto max-w-4xl space-y-2 p-4" data-print-hide>
+<div class="mx-auto max-w-[8.5in] space-y-2 p-4" data-print-hide>
   <a class="text-blue-700 underline" href={`/job-requests/${r.id}`}>Back to request</a>
   <p class="rounded border bg-neutral-100 p-3">
     The print dialog should open automatically. Use your browser's print command to print or Save as
@@ -62,7 +63,7 @@
       ><tr
         ><td
           ><div class="print-reference">
-            Request reference: {r.id} · Version {r.version} · Generated: {data.generated}
+            Request reference: {r.id} · Version {r.version} · Generated: {generated}
           </div></td
         ></tr
       ></thead
@@ -73,7 +74,7 @@
             <img src="/logo.svg" alt="TBT Engineering Limited" />
             <div>
               <strong>TBT Engineering Limited</strong>
-              <h1>Project Authorization</h1>
+              <h1 class="print-title">Project Authorization</h1>
             </div>
           </header>
           <p>Project number: To be assigned</p>
@@ -190,7 +191,7 @@
               <p>{agreement}</p>
               <div class="columns signatures">
                 {#each [`For the client: ${d.client.name}`, "For TBT Engineering Limited"] as title}<div
-                    class="print-keep"
+                    class="print-signature"
                   >
                     <h3>{title}</h3>
                     {#each ["Printed name", "Title", "Signature", "Date"] as label}<div
@@ -204,9 +205,12 @@
           {#if r.time_and_materials}<section class="print-break-before">
               <h2>Client billing rate sheet — CAD</h2>
               <h3>{shown(d.rate_sheet?.code)} — Revision {shown(d.rate_sheet?.revision)}</h3>
-              <table class="rates">
+              <table class="print-table rates">
                 <thead
-                  ><tr><th>Role</th><th>Regular hourly rate</th><th>Overtime hourly rate</th></tr
+                  ><tr
+                    ><th>Role</th><th class="print-number">Regular hourly rate</th><th
+                      class="print-number">Overtime hourly rate</th
+                    ></tr
                   ></thead
                 ><tbody
                   >{#each d.rate_sheet_entries || [] as entry}<tr
@@ -215,7 +219,9 @@
                           entry.expand?.role?.name ||
                           entry.role?.name ||
                           "Not provided"}</td
-                      ><td>{rate(entry.rate)}</td><td>{rate(entry.overtime_rate)}</td></tr
+                      ><td class="print-number">{rate(entry.rate)}</td><td class="print-number"
+                        >{rate(entry.overtime_rate)}</td
+                      ></tr
                     >{:else}<tr
                       ><td colspan="3"
                         >Client billing rates are not available. DRAFT - NOT FOR SIGNATURE.</td
@@ -231,16 +237,6 @@
 </article>
 
 <style>
-  .print-page {
-    max-width: 8.5in;
-    margin: 1rem auto;
-    padding: 0.5in;
-    color: black;
-    background: white;
-    font:
-      11pt/1.25 Arial,
-      sans-serif;
-  }
   header {
     display: flex;
     align-items: center;
@@ -250,15 +246,11 @@
     width: 0.48in;
     height: 0.48in;
   }
-  h1 {
-    font-size: 20pt;
-    margin: 0;
-  }
   h2 {
     font-size: 12pt;
     font-weight: bold;
     border-bottom: 1px solid black;
-    margin: 0 0 0.06in;
+    margin: 0 0 0.04in;
   }
   h3 {
     font-size: 11pt;
@@ -266,10 +258,10 @@
     margin: 0;
   }
   section {
-    margin-top: 0.1in;
+    margin-top: 0.08in;
   }
   p {
-    margin: 0.035in 0;
+    margin: 0.02in 0;
     overflow-wrap: anywhere;
   }
   .preserve {
@@ -296,39 +288,18 @@
     border: 0;
   }
   ul {
-    margin: 0.05in 0;
+    margin: 0.04in 0;
     padding-left: 0.2in;
   }
   .signatures {
     margin-top: 0.1in;
   }
   .rates {
-    width: 100%;
-    border-collapse: collapse;
     margin-top: 0.15in;
   }
-  .rates th,
-  .rates td {
-    padding: 0.08in;
-    border-bottom: 1px solid black;
-    text-align: right;
-  }
-  .rates th:first-child,
-  .rates td:first-child {
-    text-align: left;
-  }
-  .rates tr {
-    break-inside: avoid;
-  }
-  /* This document's paper (see $lib/print.css). The scope of work may break
-     across pages; short sections and each signature block are .print-keep. */
-  @page project-authorization {
-    size: letter portrait;
-    margin: 0.5in;
-  }
-  .print-page {
-    page: project-authorization;
-  }
+  /* The paper, font, title, rate table and signature blocks come from
+     $lib/print.css. The scope of work may break across pages; short sections
+     are .print-keep, and the agreement stays with its signatures. */
   @media print {
     header img {
       filter: grayscale(1);

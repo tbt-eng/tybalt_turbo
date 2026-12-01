@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { runBrowserHarness } from "./browserHarness.mjs";
 
-// The three print pages share $lib/print.css. Each keeps its own paper as a
-// named @page, so the margins stay apart: a page that loses its name, or a
-// shared rule that stops reaching a page, fails here.
+// The three print pages share $lib/print.css and print as one family: the same
+// named paper (letter, 0.5in margins), font and title. A page that loses the
+// paper, or a shared rule that stops reaching a page, fails here.
 const record = {
   id: "printuser",
   collectionName: "users",
@@ -127,22 +127,12 @@ await runBrowserHarness(
       return reply({});
     });
 
-    // The paper each page names, and what print.css must do to it.
+    // Every page prints on the one paper print.css names.
     const pages = [
-      { url: "/pos/printpo/print", name: "purchase-order", margin: "1.25cm", padding: "18.8976px" },
-      { url: "/rate-sheets/rsprint/print", name: "rate-sheet", margin: "2cm", sheet: "rsprint" },
-      {
-        url: "/rate-sheets/rsdraftsheet001/print",
-        name: "rate-sheet",
-        margin: "2cm",
-        sheet: "rsdraftsheet001",
-      },
-      {
-        url: "/job-requests/jrprint0000001/print",
-        name: "project-authorization",
-        margin: "0.5in",
-        size: "letter portrait",
-      },
+      { url: "/pos/printpo/print" },
+      { url: "/rate-sheets/rsprint/print", sheet: "rsprint" },
+      { url: "/rate-sheets/rsdraftsheet001/print", sheet: "rsdraftsheet001" },
+      { url: "/job-requests/jrprint0000001/print" },
     ];
     let first = true;
     for (const expected of pages) {
@@ -179,6 +169,9 @@ await runBrowserHarness(
             ? getComputedStyle(reference.closest("thead")).display
             : "no reference line",
           heading: getComputedStyle(root.querySelector("h1")).breakAfter,
+          title: root.querySelector("h1").classList.contains("print-title"),
+          font: style.fontFamily,
+          text: root.innerText,
           // The purchase order keeps its greys; the others print in black.
           ink: root.classList.contains("print-black")
             ? [root, ...root.querySelectorAll("*")].every(
@@ -187,14 +180,24 @@ await runBrowserHarness(
             : "greys",
         };
       });
-      assert.equal(result.page, expected.name, expected.url);
+      assert.equal(result.page, "print-document", expected.url);
       assert.equal(result.unnamed, 0, expected.url);
-      const rule = result.rules.find((rule) => rule.name === expected.name);
-      assert.equal(rule?.margin, expected.margin, expected.url);
-      if (expected.size) assert.equal(rule.size, expected.size, expected.url);
+      assert.deepEqual(
+        result.rules.filter((rule) => rule.name === "print-document"),
+        [{ name: "print-document", margin: "0.5in", size: "letter portrait" }],
+        expected.url,
+      );
       assert.equal(result.margin, "0px", expected.url);
-      assert.equal(result.padding, expected.padding ?? "0px", expected.url);
+      assert.equal(result.padding, "0px", expected.url);
       assert.equal(result.heading, "avoid", expected.url);
+      assert.ok(result.title, expected.url);
+      assert.match(result.font, /^Arial/, expected.url);
+      // Dates and money are formatted, and stored values become labels.
+      assert.doesNotMatch(result.text, /\d{4}-\d{2}-\d{2}(?!\d)/, expected.url);
+      if (expected.url.startsWith("/pos/")) {
+        assert.match(result.text, /On Account/);
+        assert.doesNotMatch(result.text, /OnAccount/);
+      }
       assert.ok(
         result.hidden.every((display) => display === "none"),
         expected.url,
@@ -202,7 +205,7 @@ await runBrowserHarness(
       assert.equal(result.ink, expected.url.startsWith("/pos/") ? "greys" : true, expected.url);
       if (!expected.url.startsWith("/pos/"))
         assert.equal(result.header, "table-header-group", expected.url);
-      // Letter paper: the authorization sets it; the others take the default here.
+      // Letter paper.
       const pdf = await page.pdf({ preferCSSPageSize: true });
       assert.match(pdf.toString("latin1"), /\/MediaBox \[0 0 612 792\]/, expected.url);
     }

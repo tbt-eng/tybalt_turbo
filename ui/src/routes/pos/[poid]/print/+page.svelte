@@ -5,6 +5,7 @@
   import "$lib/print.css";
   import type { PageData } from "./$types";
   import { shortDate, trimmedOrEmpty } from "$lib/utilities";
+  import { allExpensePaymentTypeOptions } from "$lib/expensePaymentTypes";
 
   let { data }: { data: PageData } = $props();
 
@@ -21,6 +22,12 @@
   const vendorAlias = $derived(trimmedOrEmpty(po.vendor_alias));
   const vendorLine = $derived(
     vendorAlias ? `${displayValue(po.vendor_name)} (${vendorAlias})` : displayValue(po.vendor_name),
+  );
+
+  // The label, such as Corporate Credit Card, not the stored value.
+  const paymentType = $derived(
+    allExpensePaymentTypeOptions.find((option) => option.id === String(po.payment_type))?.name ??
+      displayValue(po.payment_type),
   );
 
   // Blank or only spaces prints nothing.
@@ -44,7 +51,7 @@
   <meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="mx-auto max-w-5xl px-4 pt-4 pb-0" data-print-hide>
+<div class="mx-auto max-w-[8.5in] px-4 pt-4 pb-0" data-print-hide>
   <div
     class="rounded-sm border border-neutral-300 bg-neutral-100 px-4 py-2 text-sm text-neutral-700"
   >
@@ -53,7 +60,7 @@
   </div>
 </div>
 
-<article class="print-page mx-auto my-4 max-w-5xl bg-white p-8 text-black">
+<article class="print-page">
   <!-- Header -->
   <div class="border-b-2 border-black pb-4" style="overflow: hidden;">
     <div class="border border-black px-4 py-3 text-sm" style="float: right; min-width: 225px;">
@@ -69,7 +76,7 @@
         <div class="text-sm font-semibold tracking-[0.2em] uppercase">Purchase Order</div>
       </div>
     </div>
-    <h1 class="mt-2 text-3xl font-bold">{displayValue(po.po_number, "Pending Number")}</h1>
+    <h1 class="print-title mt-2">{displayValue(po.po_number, "Pending Number")}</h1>
     <p class="mt-1 text-sm text-neutral-700">
       This document confirms authorization for goods or services up to the stated amount.
     </p>
@@ -82,15 +89,13 @@
     <tbody>
       <tr>
         <td style="width: 50%; vertical-align: top; border: 1px solid black; padding: 1rem;">
-          <div class="text-xs font-semibold tracking-[0.2em] text-neutral-600 uppercase">
-            Vendor
-          </div>
+          <h2 class="text-xs font-semibold tracking-[0.2em] text-neutral-600 uppercase">Vendor</h2>
           <div class="mt-2 text-xl font-semibold">{vendorLine}</div>
         </td>
         <td style="vertical-align: top; border: 1px solid black; padding: 1rem;">
-          <div class="text-xs font-semibold tracking-[0.2em] text-neutral-600 uppercase">
+          <h2 class="text-xs font-semibold tracking-[0.2em] text-neutral-600 uppercase">
             Purchase Order Summary
-          </div>
+          </h2>
           <table class="mt-2 text-sm" style="width: 100%; border-collapse: collapse;">
             <tbody>
               <tr>
@@ -110,7 +115,7 @@
                 </td>
                 <td style="padding: 0.25rem 0; vertical-align: top;">
                   <div class="font-semibold">Payment Type</div>
-                  <div>{displayValue(po.payment_type)}</div>
+                  <div>{paymentType}</div>
                 </td>
               </tr>
               <tr>
@@ -147,17 +152,17 @@
     <tbody>
       <tr>
         <td style="width: 60%; vertical-align: top; border: 1px solid black; padding: 1rem;">
-          <div class="text-xs font-semibold tracking-[0.2em] text-neutral-600 uppercase">
+          <h2 class="text-xs font-semibold tracking-[0.2em] text-neutral-600 uppercase">
             Description
-          </div>
+          </h2>
           <div class="mt-2 text-sm leading-6 whitespace-pre-wrap">
             {displayValue(po.description)}
           </div>
         </td>
         <td style="vertical-align: top; border: 1px solid black; padding: 1rem;">
-          <div class="text-xs font-semibold tracking-[0.2em] text-neutral-600 uppercase">
+          <h2 class="text-xs font-semibold tracking-[0.2em] text-neutral-600 uppercase">
             Job / Client Context
-          </div>
+          </h2>
           <div class="mt-2 space-y-2 text-sm">
             {#if trimmedOrEmpty(po.job_number)}
               <div>
@@ -198,10 +203,10 @@
   creator typed. Svelte 5 drops the template whitespace around the value, so
   pre-wrap shows only the text itself. -->
   {#if hasScopeOfServices}
-    <div class="p-4" style="border: 1px solid black; margin-top: 1rem;">
-      <div class="text-xs font-semibold tracking-[0.2em] text-neutral-600 uppercase">
+    <div class="print-box p-4" style="border: 1px solid black; margin-top: 1rem;">
+      <h2 class="text-xs font-semibold tracking-[0.2em] text-neutral-600 uppercase">
         Scope of Services
-      </div>
+      </h2>
       <div class="mt-2 font-mono text-sm leading-6 break-words whitespace-pre-wrap">
         {po.scope_of_services}
       </div>
@@ -210,9 +215,9 @@
 
   <!-- Billing Instructions -->
   <div class="p-4" style="border: 1px solid black; margin-top: 1rem;">
-    <div class="text-xs font-semibold tracking-[0.2em] text-neutral-600 uppercase">
+    <h2 class="text-xs font-semibold tracking-[0.2em] text-neutral-600 uppercase">
       Billing Instructions
-    </div>
+    </h2>
     <table
       class="mt-3 text-sm"
       style="width: 100%; border-collapse: collapse; table-layout: fixed;"
@@ -257,21 +262,3 @@
     </table>
   </div>
 </article>
-
-<style>
-  /* This document's paper (see $lib/print.css). */
-  @page purchase-order {
-    margin: 1.25cm;
-    size: auto;
-  }
-  .print-page {
-    page: purchase-order;
-  }
-
-  @media print {
-    .print-page {
-      padding: 0.5cm !important;
-      background: white !important;
-    }
-  }
-</style>
