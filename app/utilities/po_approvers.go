@@ -15,10 +15,6 @@ type Approver struct {
 	ID        string `db:"id" json:"id"`
 	GivenName string `db:"given_name" json:"given_name"`
 	Surname   string `db:"surname" json:"surname"`
-	// SelfApproval marks the requester in the Primary Approver list when only
-	// the owner self-approval rule puts them there. The UI then offers them as
-	// a choice instead of assigning them.
-	SelfApproval bool `db:"-" json:"self_approval,omitempty"`
 }
 
 type approverWithLimit struct {

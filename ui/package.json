@@ -64,6 +64,7 @@
     "test:change-client-browser": "node tests/changeClient.browser.mjs",
     "test:close-project-browser": "node tests/closeProject.browser.mjs",
     "test:po-age": "node --test --experimental-strip-types tests/poAge.test.ts",
+    "test:po-first-approver": "node --test --experimental-strip-types tests/poFirstApprover.test.ts",
     "test:po-age-labels-browser": "node tests/poAgeLabels.browser.mjs",
     "test:po-end-browser": "node tests/poEnd.browser.mjs",
     "test:expense-tracking-browser": "node tests/expenseTracking.browser.mjs",

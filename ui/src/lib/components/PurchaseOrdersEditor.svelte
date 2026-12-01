@@ -44,6 +44,7 @@
     fetchPoSecondApprovers,
     type PoApproverRequest,
   } from "$lib/poApprovers";
+  import { firstApproverChoice } from "$lib/poFirstApprover";
   import DsActionButton from "./DSActionButton.svelte";
   import DsLabel from "./DsLabel.svelte";
   import DSCallout from "./DSCallout.svelte";
@@ -300,9 +301,18 @@
   const canShowSelfAssignmentHints = $derived.by(
     () => isCreateMode && approversLoaded && canFetchApprovers && !approversFetchError,
   );
+  // On an edit, the hint shows only when saving changes the approver to the
+  // requester, for example after a smaller total puts the PO under the owner
+  // self-approval rule.
+  const approverChangesToRequester = $derived.by(
+    () => isOwnPOContext && (data.item.approver ?? "") !== authUserID,
+  );
   const showApproverAutoAssignHint = $derived.by(
     () =>
-      canShowSelfAssignmentHints &&
+      approversLoaded &&
+      canFetchApprovers &&
+      !approversFetchError &&
+      (isCreateMode || approverChangesToRequester) &&
       !showApproverField &&
       (firstStageRequesterQualifies || isDualBypassSelfMode),
   );
@@ -681,18 +691,18 @@
 
       const nextApprovers = firstResult.value;
       approvers = nextApprovers;
-      // A requester in the pool is assigned. A requester listed only by owner
-      // self-approval (self_approval) is offered as a choice instead.
-      firstStageRequesterQualifies =
-        requesterID !== "" &&
-        nextApprovers.some((approver) => approver.id === requesterID && !approver.self_approval);
+      // A listed requester (in the pool, or the owner of a small PO) is the
+      // approver. Otherwise keep a selection only while it is still listed.
+      const firstChoice = firstApproverChoice(nextApprovers, requesterID, item.approver ?? "");
+      firstStageRequesterQualifies = firstChoice.requesterQualifies;
+      // On another person's PO the stored approver stays as it is: the viewer
+      // cannot save it, and must not replace its approver in the form.
+      const keepStoredApprover = firstChoice.requesterQualifies && !isOwnPOContextNow;
+      if (!keepStoredApprover && item.approver !== firstChoice.approver) {
+        item.approver = firstChoice.approver;
+      }
       firstApproverReasonMessage =
         !firstStageRequesterQualifies && nextApprovers.length === 0 ? firstPoolEmptyMessage : "";
-      const approverStillEligible =
-        item.approver !== "" && nextApprovers.some((approver) => approver.id === item.approver);
-      if (!firstStageRequesterQualifies && !approverStillEligible) {
-        item.approver = "";
-      }
       if (
         errors.approver?.code === "first_pool_empty" &&
         (firstStageRequesterQualifies || nextApprovers.length > 0)
@@ -743,9 +753,10 @@
 
       const dualBypassSelfMode = isDualBypassMode(nextSecondStatus, requesterID, isOwnPOContextNow);
 
-      // Auto-self only when the caller is actually in the first-stage pool.
-      // Otherwise keep the approver selector visible (including empty-state),
-      // except when a dual-required requester can give final approval.
+      // Hide the approver selector when the requester is listed (in the
+      // first-stage pool, or the owner of a small PO) or a dual-required
+      // requester can give final approval. Otherwise keep it visible
+      // (including empty-state).
       showApproverField = !firstStageRequesterQualifies && !dualBypassSelfMode;
 
       // Show second approver selector only when candidates are available.
@@ -899,7 +910,9 @@
         item.priority_second_approver = item.uid;
       }
 
-      // Auto-assign self only when requester is in the first-stage pool.
+      // Assign the requester when the approvers list names them: they are in
+      // the first-stage pool, or the owner self-approval rule of a small PO
+      // applies. Saving never approves.
       if (firstStageRequesterQualifies) {
         item.approver = item.uid;
       }
@@ -1478,7 +1491,7 @@ breaks typed here. A child PO copies its parent's. -->
         required
       >
         {#snippet optionTemplate(item)}
-          {item.given_name} {item.surname}{item.self_approval ? " (you)" : ""}
+          {item.given_name} {item.surname}
         {/snippet}
       </DsSelector>
       {#if firstApproverReasonMessage}

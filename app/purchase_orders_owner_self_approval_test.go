@@ -153,13 +153,15 @@ func TestPurchaseOrdersOwnerSelfApproval(t *testing.T) {
 	scenarios := []tests.ApiScenario{
 		// The Primary Approver list.
 		{
-			Name:           "approvers offer a qualifying owner themself for a small Capital PO",
+			Name:           "approvers list a qualifying owner for a small Capital PO",
 			Method:         http.MethodGet,
 			URL:            approversURL("50", capitalKindID, false, nil),
 			Headers:        map[string]string{"Authorization": selfToken},
 			ExpectedStatus: http.StatusOK,
+			// The entry is a plain approver: the editor assigns a listed
+			// requester as the approver, in the pool or not.
 			ExpectedContent: []string{
-				`"id":"selfapprove0001","given_name":"Selma","surname":"Selfapprove","self_approval":true`,
+				`{"id":"selfapprove0001","given_name":"Selma","surname":"Selfapprove"}`,
 				`"id":"wegviunlyr2jjjv"`, // the usual pool is still offered
 			},
 			TestAppFactory: testutils.SetupTestApp,
@@ -170,17 +172,17 @@ func TestPurchaseOrdersOwnerSelfApproval(t *testing.T) {
 			URL:                approversURL("100", capitalKindID, false, nil),
 			Headers:            map[string]string{"Authorization": selfToken},
 			ExpectedStatus:     http.StatusOK,
-			NotExpectedContent: []string{selfUser, `"self_approval"`},
+			NotExpectedContent: []string{selfUser},
 			TestAppFactory:     testutils.SetupTestApp,
 		},
 		{
-			Name:           "approvers offer a qualifying owner themself for a small Project PO on a job",
+			Name:           "approvers list a qualifying owner for a small Project PO on a job",
 			Method:         http.MethodGet,
 			URL:            approversURL("50", projectKindID, true, nil),
 			Headers:        map[string]string{"Authorization": selfToken},
 			ExpectedStatus: http.StatusOK,
 			ExpectedContent: []string{
-				`"id":"selfapprove0001","given_name":"Selma","surname":"Selfapprove","self_approval":true`,
+				`{"id":"selfapprove0001","given_name":"Selma","surname":"Selfapprove"}`,
 			},
 			TestAppFactory: testutils.SetupTestApp,
 		},
@@ -190,7 +192,7 @@ func TestPurchaseOrdersOwnerSelfApproval(t *testing.T) {
 			URL:                approversURL("100", projectKindID, true, nil),
 			Headers:            map[string]string{"Authorization": selfToken},
 			ExpectedStatus:     http.StatusOK,
-			NotExpectedContent: []string{selfUser, `"self_approval"`},
+			NotExpectedContent: []string{selfUser},
 			TestAppFactory:     testutils.SetupTestApp,
 		},
 		{
@@ -199,7 +201,7 @@ func TestPurchaseOrdersOwnerSelfApproval(t *testing.T) {
 			URL:                approversURL("50", computerKindID, true, nil),
 			Headers:            map[string]string{"Authorization": selfToken},
 			ExpectedStatus:     http.StatusOK,
-			NotExpectedContent: []string{selfUser, `"self_approval"`},
+			NotExpectedContent: []string{selfUser},
 			TestAppFactory:     testutils.SetupTestApp,
 		},
 		{
@@ -253,7 +255,7 @@ func TestPurchaseOrdersOwnerSelfApproval(t *testing.T) {
 			URL:                approversURL("50", capitalKindID, false, nil),
 			Headers:            map[string]string{"Authorization": noTimeToken},
 			ExpectedStatus:     http.StatusOK,
-			NotExpectedContent: []string{noTimeUser, `"self_approval"`},
+			NotExpectedContent: []string{noTimeUser},
 			TestAppFactory:     testutils.SetupTestApp,
 		},
 		{
@@ -262,7 +264,7 @@ func TestPurchaseOrdersOwnerSelfApproval(t *testing.T) {
 			URL:                approversURL("50", capitalKindID, false, nil),
 			Headers:            map[string]string{"Authorization": poApproverToken},
 			ExpectedStatus:     http.StatusOK,
-			NotExpectedContent: []string{selfUser, `"self_approval"`},
+			NotExpectedContent: []string{selfUser},
 			TestAppFactory:     testutils.SetupTestApp,
 		},
 

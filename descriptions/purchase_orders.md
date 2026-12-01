@@ -70,8 +70,8 @@ The owner (`uid`) of a purchase order may be its final approver, without the `po
 It does not use `po_approver`, `po_approver_props` or divisions, and it makes the owner an approver of their own PO only. It never adds anyone to the pools of another person's PO.
 
 - `utilities.OwnerSelfApprovalApplies` is the rule. `utilities.GetPOApproverPolicyForOwner` builds the policy for a PO's owner and applies it, so `IsValidFirstStageViaBypass(approver, uid)` accepts the owner. Save validation, the approve and reject routes and the approvers endpoint use it. `po_visibility_base.sql` repeats the rule for the pending queue, with the limit bound as `ownerSelfApprovalLimit`.
-- Saving never approves. The owner selects themself as `approver` and runs the normal approve action.
-- `GET /api/purchase_orders/approvers` adds the requester with `self_approval: true`. The editor offers them in the Approver list, marked "(you)", and does not assign them.
+- `GET /api/purchase_orders/approvers` adds the requester to the list. The editor treats them as it treats a requester in the pool: it hides the Approver field and saves the owner as `approver`.
+- Saving never approves. The owner then runs the normal approve action.
 - The PO group upload does not offer the owner, because the owner differs from row to row.
 - An expense may not exceed such a PO at all (see One-Time and Recurring below).
 
@@ -143,7 +143,7 @@ Behavior by policy state:
 
 - If requester is in the first-stage pool, UI may auto-assign requester.
 - For dual-required contexts, if the requester can give final approval, the endpoint also includes the requester as an extra candidate. This rule supports owner self-assignment.
-- For a single-stage Capital PO with no job or Project PO with a job under the no-PO limit, a requester outside the pool who meets the owner self-approval rule is added with `self_approval: true`. The UI offers this entry and does not auto-assign it.
+- For a single-stage Capital PO with no job or Project PO with a job under the no-PO limit, a requester outside the pool who meets the owner self-approval rule is added. The UI assigns them as for a requester in the pool.
 - If no first-stage approvers qualify and requester is not included via the rules above, endpoint returns `200` with an empty list (`[]`).
 
 ## Editor UX (Current)
@@ -152,7 +152,8 @@ Behavior by policy state:
 - If required and second-stage candidates are available, show the `priority_second_approver` selector.
 - If required and no second-stage candidates are available, show an error state with explanation/diagnostics ("Why?").
 - If second approval is not required, no second-approver status hint is shown.
-- Own-PO automatic assignment: when the PO is dual-required and the requester can give final approval (`requester_qualifies`), hide both approver selectors. Persist `approver = requester` and `priority_second_approver = requester`.
+- Own-PO automatic assignment: when the first approver list includes the requester (in the pool, or by the owner self-approval rule), hide the approver selector and persist `approver = requester`. The editor re-evaluates on each change to the amount, currency, kind, job, division or recurrence: a requester who is no longer listed is cleared and the selector shows again (`firstApproverChoice` in `ui/src/lib/poFirstApprover.ts`). On create, or on an edit that changes the saved approver to the requester, the editor says "You will be set as the approver."
+- Own-PO automatic assignment, dual-required: when the PO is dual-required and the requester can give final approval (`requester_qualifies`), hide both approver selectors. Persist `approver = requester` and `priority_second_approver = requester`.
 - Final-qualified requester exception: for a dual-required PO, a requester who can give final approval can also be the first approver.
 
 ## Required Assignment Rules on Save

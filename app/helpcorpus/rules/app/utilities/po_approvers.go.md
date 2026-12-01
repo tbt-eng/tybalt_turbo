@@ -1,228 +1,188 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/utilities/po_approvers.go","sha256":"919cf1dd1b06c93dd5696347fd927dc12ab41346b32e822f28eb76c879aeaffe","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/utilities/po_approvers.go","sha256":"b4a5a9bfd224dbcd70e3358ee9541a97395d16fbd1b32512424f6386d19399c4","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/utilities/po_approvers.go
 
-## Checks of first and second stage approvers use the pools
+## Requester may take the first stage of their own PO
 
-Lines 49-57
+Lines 65-88
 
-Asked as: first stage approver pool; wrong approver pool; approver not in pool; which pool am I in
+Asked as: approve my own PO; owner approves own purchase order; first stage own PO; my own manager approval; self approve first stage
 
-A person is a first-stage approver only if they are in the first-stage pool, and a second-stage approver only if they are in the second-stage pool. Turbo checks the limit that the pool recorded for them.
+The owner of a PO can approve it at the first stage outside the first-stage pool when second approval is required and the owner has a limit above 0 for the kind. The approver must be the owner. A blank approver or owner is refused.
 
-## Only an approver with a limit for the kind is eligible
+## Owner self-approval of small POs is final
 
-Lines 59-67
+Lines 65-94
 
-Asked as: not showing as approver; no limit for kind; approver not eligible; can't see me as approver
+Asked as: self approval final; owner approves small PO; approve my own small PO; no second approver needed; own PO final approval
 
-Turbo knows an eligible approver for the kind of a purchase order only if their limit for the kind is positive. Everyone who passes the eligibility query is recorded, whatever the stage pool.
+When owner self-approval applies, the owner is accepted as approver even without the PO approver claim. The approval is final. The owner is never added to the approver lists of other people's POs.
 
-## Requester can approve own PO in the first stage
+## Final approval requires a sufficient limit
 
-Lines 69-92
+Lines 105-113
 
-Asked as: approve my own PO first stage; my own manager approves; self approval first stage; I am the first approver
+Asked as: final approval limit too low; second approver cannot approve; approver limit not enough; can't give final approval; limit below PO amount
 
-A PO's owner can be the first-stage approver outside the first-stage pool when second approval is required and the owner has a positive limit for the kind. Only the owner can use this exception, not another person.
+A second-stage approver passes the final limit check only when they are in the second-stage pool and their limit is greater than or equal to the PO amount.
 
-## Owner is the final approver under owner self-approval
+## Second approval needed only above the kind's threshold
 
-Lines 76-98
+Lines 115-117
 
-Asked as: final approval my own PO; approve own purchase order; owner approves own PO; self approve final
+Asked as: when does PO need second approval; second signature required; PO needs two approvers; amount over threshold approval; why second approver asked
 
-When the policy was built for a PO's owner and owner self-approval applies, the owner is a valid approver of their own PO, and that approval is final. The owner's own ID must match the approver.
+A purchase order needs a second approval when its expenditure kind has a second approval threshold above 0 and the PO amount is strictly greater than that threshold. An amount equal to the threshold needs only one approval. A kind with no threshold (null or 0) never needs a second approval.
 
-## Owner approver check needs both IDs
+## Unknown or blank expenditure kind is refused
 
-Lines 76-84
+Lines 119-161
 
-Asked as: blank approver ID; owner check fails; can't self approve mismatch; approver and owner differ
+Asked as: unknown expenditure kind error; expenditure kind missing; blank kind on PO; division is required error; kind not recognised
 
-The bypass that lets an owner approve their own PO returns false when the approver ID or the owner ID is blank, or when the two differ.
+When Turbo looks up a kind's second approval threshold, a blank kind or a kind not found in expenditure kinds gives an unknown expenditure kind error. Building the approver list also needs a non-blank division and kind, otherwise it fails with 'division is required' or the unknown kind error.
 
-## Final approval needs a sufficient second-stage limit
+## Missing expenditure kind threshold counts as zero
 
-Lines 109-117
+Lines 128-141
 
-Asked as: not enough final limit; limit too low to finalise; second stage limit short; final approver limit insufficient
+Asked as: kind has no threshold; blank second approval threshold; threshold empty means; no threshold set kind; null threshold approval
 
-A person has a sufficient final limit only if they are in the second-stage pool and their limit is at least the amount (equal passes).
+If a kind has no second-approval threshold, Turbo reads it as 0. A threshold of 0 means the kind never needs second approval.
 
-## When a PO needs second approval
+## Division is required to find purchase order approvers
 
-Lines 119-145
+Lines 150-152
 
-Asked as: when does PO need second approval; second sign off needed; two signatures required; threshold for second approver
+Asked as: no division on PO; approver list division error; PO has no division; can't find approvers division; missing division PO
 
-A PO needs second approval only when its expenditure kind's second-approval threshold (second_approval_threshold) is above 0 and the amount is strictly greater than it. An amount equal to the threshold needs no second approval. A kind with no threshold set counts as 0, so it never needs one.
+When Turbo builds the approver list for a purchase order, it refuses a blank division. The error is "division is required".
 
-## Second approval threshold of a kind defaults to 0
+## Approver limit column depends on kind and whether PO has a job
 
-Lines 123-145
+Lines 158-161
 
-Asked as: second approval threshold blank; threshold zero kind; no second approval set; default approval threshold
+Asked as: which approver limit column; limit column for PO; approver limit depends on job; PO with job limit used; which limit applies to PO
 
-Turbo reads the second approval threshold from the expenditure kind. A blank threshold counts as 0, and a kind with a threshold of 0 never needs second approval.
+Turbo picks the limit column (LimitColumn) from the PO's expenditure kind and whether it has a job. Which column applies comes from ResolvePOApproverLimitColumn, which is in another file.
 
-## PO approver pools need a division and a known kind
+## Who is eligible to approve a purchase order
 
-Lines 154-170
+Lines 169-193
 
-Asked as: approver list error; division is required error; unknown expenditure kind; approvers won't load
+Asked as: who can approve my PO; why approver not listed; approver not showing on PO; eligible approvers for PO; approver missing from list
 
-Turbo refuses to build the approver lists when the division is blank ("division is required"). It also refuses when the expenditure kind is blank or unknown (unknown expenditure kind).
+An eligible approver holds the PO approver claim and has an active admin profile. Their PO approver limit for the PO's kind (and job or no job) must be above 0. Their divisions list must be empty (all divisions) or include the PO's division. Approvers are sorted by surname, then given name.
 
-## Approver search runs only with a PO division
+## Approver division list limits which approvers qualify
 
-Lines 154-156
+Lines 184-191
 
-Asked as: no approvers found blank division; approver search fails; division missing on PO; empty division approvers error
+Asked as: approver only some divisions; approver division restriction; approver not allowed this division; divisions list approver; approver can't see division
 
-Turbo refuses to build the list of purchase order approvers when the division is blank, and returns the error "division is required". A blank or spaces-only division counts as blank.
+An approver with an empty list of divisions can approve POs in any division. An approver with a list qualifies only for a PO whose division is in that list.
 
-## Which approver limit applies depends on kind and job
+## Approver lists are sorted by surname, then given name
 
-Lines 162-165
+Lines 192-192
 
-Asked as: which limit column used; approver limit wrong column; job or kind limit; limit depends on job
+Asked as: approver list order; why approvers in this order; sort approvers by name; approver names sorted; approver list alphabetical
 
-Turbo chooses the approver limit column (LimitColumn) with ResolvePOApproverLimitColumn from the expenditure kind and whether the purchase order has a job. Which column each case uses is decided outside this file.
+Turbo lists eligible approvers in order of surname, then given name.
 
-## Who can approve a purchase order: eligibility
+## Eligible approvers are recorded even when excluded from pools
 
-Lines 173-197
+Lines 215-217
 
-Asked as: why can't I approve PO; who can approve purchase order; not offered as approver; not on approver list
+Asked as: approver not in either pool; approver excluded from pools; eligible but not in pool; approver hidden from pool; requester exception approver
 
-A person can be offered as a PO approver only if they hold the PO approver claim (po_approver), have an active admin profile, and have a limit above 0 for the PO's kind and job setting. Their divisions list must be empty (all divisions) or include the PO's division. Turbo lists approvers by surname, then given name.
+Turbo treats every approver who passes the claim, limit and division filter as eligible for the PO's kind. In single-approval POs, an approver whose limit is below the amount is eligible but is in neither pool. The requester exception relies on this.
 
-## An approver's limit counts as 0 when it is not set
+## Single-approval POs: approver limit must cover the amount
 
-Lines 178-187
+Lines 219-228
 
-Asked as: blank approver limit; limit not set; zero limit approver; approver limit missing
+Asked as: single approval approver limit; one approver PO limit too low; approver can't approve alone; no second approval approver list; approver list empty one approval
 
-A purchase order approver whose limit for the kind is blank counts as 0 (COALESCE(pap.limit, 0)). A limit of 0 or less excludes the person from the approver pools, so only a positive limit qualifies.
+When a PO needs no second approval, only eligible approvers whose limit is at least the PO amount are in the approver list. An approver whose limit equals the amount qualifies. Their approval is final.
 
-## Approvers must have an active admin profile and the PO approver claim
+## Approver limit comparison with the amount is inclusive
 
-Lines 179-187
+Lines 219-241
 
-Asked as: inactive user can't approve; no PO approver claim; approver profile inactive; missing approver permission
+Asked as: limit equal to PO amount; approver exactly at amount; limit same as PO total; boundary approver limit amount; approver limit matches amount
 
-Only active staff qualify as purchase order approvers: they hold the PO approver claim (PO_APPROVER_CLAIM_ID), have approver settings, and have an admin profile with active = 1. A person with an inactive admin profile is not offered as an approver.
+When a PO needs one approval, an approver whose limit equals the amount qualifies. In two-stage approval, an approver whose limit equals the amount goes in the final-approval pool. Only a limit below the amount puts the approver in the first-stage pool.
 
-## Approver divisions: an empty list means every division
+## Two-stage approval splits approvers by limit
 
-Lines 188-195
+Lines 230-241
 
-Asked as: approver only one division; approve all divisions; division restricted approver; can't approve other division
+Asked as: first stage pool; second stage pool; which approvers vet request; two stage approval approvers; approver pools split
 
-A purchase order approver with no divisions on their approver settings (po_approver_props.divisions) can approve in every division. An approver with divisions can approve only in the division of the purchase order.
+When a PO needs a second approval, eligible approvers whose limit is below the amount form the first-stage pool, which vets the request. Approvers whose limit is at least the amount form the second-stage pool, which gives final approval. The two pools do not overlap.
 
-## Approver list is sorted by surname, then given name
+## Owner self-approval never adds the owner to the approver lists
 
-Lines 196-196
+Lines 246-270
 
-Asked as: approver list order; approvers sorted by name; list of approvers order
+Asked as: owner listed as approver; owner shows in approver list; why I am in approver list; own name in approvers; owner appears on other PO
 
-When Turbo builds the list of people who can approve a purchase order, it sorts them by surname and then by given name (ORDER BY p.surname, p.given_name).
+When Turbo builds the approver policy for a purchase order's owner (GetPOApproverPolicyForOwner), the first-stage and second-stage approver lists are the same as for anyone else. Turbo records the owner as the self-approver (ownerSelfApprover) apart from those lists. The owner does not appear in the lists of other people's purchase orders.
 
-## Every eligible approver is recorded with their limit
+## Owner self-approval is worked out with the PO's second-approval requirement
 
-Lines 219-222
+Lines 259-269
 
-Asked as: who is recorded as approver; approver left out of pools; eligible approvers saved
+Asked as: owner self approver not set; no policy for owner; self approver blank error; owner policy missing; second approval stops self approval
 
-Turbo records each eligible approver, and the limit that applies to the PO's kind, whichever pool they join. An approver who is left out of both pools still counts as eligible for the kind.
+For a purchase order's owner, Turbo first works out whether second approval is required for the amount. It passes that result to the owner self-approval test. If second approval is required, the owner is not a self-approver. If the self-approval check fails with an error, Turbo returns no policy.
 
-## Single-stage PO: approver limit must cover the amount
+## No-PO expense limit can be off or zero
 
-Lines 223-232
+Lines 272-298
 
-Asked as: single approver limit too low; one stage approval amount; approver can't sign PO amount
+Asked as: no PO limit zero; expense needs PO always; non PO limit setting off; no PO expense limit; expenses without PO allowed
 
-When a PO does not need second approval, only eligible approvers whose limit is at least the PO amount (equal passes) can approve it. Approvers with a lower limit are left out. This approval is final.
+The effective no-PO expense limit is 0 when the LIMIT_NON_PO_AMOUNTS setting is false or when the stored limit is 0 or less. A limit of 0 means every expense needs a PO. With no limit in force, no PO counts as under the limit.
 
-## Two-stage PO: first and second approver pools are separate
+## Under the no-PO limit is a strict comparison
 
-Lines 234-245
+Lines 287-298
 
-Asked as: two stage approval split; who goes first stage; first and second approvers different
+Asked as: under no PO limit; exactly at no PO limit; recurring PO amount limit; expense equal to limit; just under limit no PO
 
-When a PO needs second approval, an eligible approver whose limit is below the amount goes in the first-stage pool and vets the PO. An approver whose limit is at least the amount goes in the second-stage pool and gives final approval. No one is in both pools.
+A PO is under the no-PO limit only when its home-currency amount is strictly less than the limit. An amount equal to the limit is not under it. For a Recurring PO, the amount is total times occurrences.
 
-## Two-stage approver with a limit equal to the amount gives final approval
+## Only Capital without job or Project with job allow self-approval
 
-Lines 237-245
+Lines 300-316
 
-Asked as: limit equals amount second stage; equal limit final approver; approver same as PO amount
+Asked as: self approval not allowed kind; computer PO self approve; which kinds self approve; capital job self approval; blank kind self approval
 
-When a purchase order needs second approval, an approver whose limit is below the amount goes in the first-stage pool. An approver whose limit equals or exceeds the amount goes in the second-stage pool.
+Other kinds, such as Computer, never allow owner self-approval, with or without a job. A blank kind counts as Capital or Project depending on the job. A Capital kind with a job is read as Project.
 
-## Self-approval does not add owner to approver pools
+## Conditions for owner self-approval
 
-Lines 250-274
+Lines 318-389
 
-Asked as: owner added to approver list; self approval list; owner not showing as approver
+Asked as: can I approve my own PO; why can't I self approve; self approval conditions; owner approve without approver claim; time claim self approve
 
-The owner self-approval rule does not add the owner to the approver lists. It applies only to POs the person owns.
+An owner may approve their own PO only if all hold: the kind is Capital with no job, or Project with a job; the amount (approval total in home currency) is strictly under the no-PO limit; second approval is not required; and the owner holds the time claim and has an active admin profile. PO approver claim, limits and divisions do not matter. A blank owner never qualifies.
 
-## No-PO limit comparison is strict and can be off
+## Self-approved small POs get no allowed excess on expenses
 
-Lines 276-302
+Lines 391-406
 
-Asked as: no PO limit exceeded; non PO limit wrong; limit exactly equal amount; recurring PO limit total
+Asked as: expense over PO total; no excess allowed on expense; allowed excess expense PO; expense more than self approved PO; self approved PO expense limit
 
-The no-PO expense limit is in force only if the LIMIT_NON_PO_AMOUNTS setting is on and the configured limit is above 0. A limit of 0, or the setting off, means no limit applies. An amount must be strictly under the limit, so an amount equal to it does not qualify. For a Recurring PO the amount is the total times the occurrences.
+A PO is treated as owner self-approved under the no-PO limit when its approver is its owner, it is Capital without a job or Project with a job, and its approval total in home currency is under the current no-PO limit. An expense may not exceed the total of such a PO, so the allowed excess does not apply. Turbo works this out each time from the record, and it is not stored.
 
-## Self-approval kinds: Capital without job, Project with job only
+## When a purchase order counts as under revision
 
-Lines 304-320
+Lines 408-416
 
-Asked as: self approve computer; which kinds self approve; self approval not allowed kind
+Asked as: PO under revision; why PO can be edited; unapproved PO revision; PO still editable; revise unapproved purchase order
 
-Self-approval is allowed only for Capital POs with no job and Project POs with a job. Every other kind is excluded, with or without a job, including Computer. A blank kind is read as Capital or Project depending on the job. A Capital kind with a job is read as Project.
-
-## Owner self-approval of small POs
-
-Lines 322-393
-
-Asked as: approve my own small PO; owner final approval small; self approve without claim
-
-An owner can approve their own PO as final approver without the PO approver claim when all of these are true: the PO is Capital with no job, or Project with a job; its home-currency approval total is under the no-PO limit; second approval is not required; and the owner holds the time claim and has an active admin profile. The owner's PO approver limits and divisions do not matter.
-
-## Self-approval is blocked when second approval is required or owner is blank
-
-Lines 360-367
-
-Asked as: self approval blocked; can't self approve blank owner; self approve needs second approval
-
-The self-approval rule does not apply when the purchase order needs second approval or the owner is blank. It also needs the amount under the no-PO limit.
-
-## Self-approval needs the time claim and an active admin profile
-
-Lines 370-393
-
-Asked as: self approve missing time claim; no time claim self approval; self approval inactive profile
-
-The owner of a purchase order may approve it themselves only if they hold the time claim and have an active admin profile. Without both, the self-approval rule does not apply to them.
-
-## Self-approved small PO gets no allowed excess on expenses
-
-Lines 395-410
-
-Asked as: expense over PO total; no excess on expense; self approved PO expense limit
-
-A PO is a self-approved small PO when its owner is its approver, it is Capital with no job or Project with a job, and its home-currency approval total is under the current no-PO limit. An expense may not exceed the total of such a PO, and the usual allowed excess does not apply. Turbo works this out each time from the record, so the limit change can alter the result.
-
-## A PO under revision
-
-Lines 412-420
-
-Asked as: PO is being revised; PO locked unapproved; can't edit unapproved PO; revision status PO
-
-A PO is under revision when its status is Unapproved, it already has a PO number, and it is not a legacy manual entry (legacy_manual_entry).
+A PO is under revision when its status is Unapproved, it already has a PO number, and it is not a legacy manual entry.

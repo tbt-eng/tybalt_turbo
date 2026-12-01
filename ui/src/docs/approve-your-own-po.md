@@ -8,10 +8,9 @@ A small PO is a Capital PO with no job, or a Project PO with a job. Its amount i
 
 ## Approve it
 
-1. Create the PO.
-2. Select yourself as the **Approver**.
-3. Select **Save**.
-4. In **My Purchase Orders**, select **Approve** on the PO.
+1. Create the PO. Turbo sets you as its **Approver**.
+2. Select **Save**.
+3. In **My Purchase Orders**, select **Approve** on the PO.
 
 ## Expenses
 

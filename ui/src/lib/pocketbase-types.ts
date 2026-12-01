@@ -1588,9 +1588,6 @@ export type PoApproversResponse = {
   id: string;
   given_name: string;
   surname: string;
-  // The requester, listed only because they may approve their own small
-  // Capital PO (owner self-approval).
-  self_approval?: boolean;
 };
 
 export type ClientDetails = {
