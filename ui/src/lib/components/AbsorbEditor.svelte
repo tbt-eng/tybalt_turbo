@@ -172,10 +172,6 @@
 
   async function handlePropose() {
     errors = {};
-    if (reason.trim() === "") {
-      errors = { reason: { message: "Enter a reason" } };
-      return;
-    }
     submitting = true;
     try {
       await pb.send("/api/absorb_proposals", {
@@ -352,7 +348,7 @@
         <DsActionButton
           action={handlePropose}
           loading={submitting}
-          disabled={recordsToAbsorb.length === 0 || reason.trim() === ""}>Propose</DsActionButton
+          disabled={recordsToAbsorb.length === 0}>Propose</DsActionButton
         >
       {:else}
         <DsActionButton action={handleAbsorb} disabled={recordsToAbsorb.length === 0}

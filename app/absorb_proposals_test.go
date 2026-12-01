@@ -130,7 +130,6 @@ func TestAbsorbProposalCreate(t *testing.T) {
 		{"duplicate ids", map[string]any{"collection_name": "client_contacts", "target_id": contactJoe, "record_ids": []string{contactFranklin, contactFranklin}, "reason": "x"}, 400, "duplicate_records"},
 		{"missing record", map[string]any{"collection_name": "client_contacts", "target_id": contactJoe, "record_ids": []string{"doesnotexist000"}, "reason": "x"}, 404, "record_not_found"},
 		{"contacts of two clients", map[string]any{"collection_name": "client_contacts", "target_id": contactJoe, "record_ids": []string{contactDavidBrown}, "reason": "x"}, 400, "different_parent"},
-		{"blank reason", map[string]any{"collection_name": "client_contacts", "target_id": contactJoe, "record_ids": []string{contactFranklin}, "reason": "  "}, 400, "reason_required"},
 		{"reason too long", map[string]any{"collection_name": "client_contacts", "target_id": contactJoe, "record_ids": []string{contactFranklin}, "reason": strings.Repeat("x", 1001)}, 400, "reason_too_long"},
 		// absorbprop00001 already absorbs BN Rail.
 		{"item of another open proposal", map[string]any{"collection_name": "clients", "target_id": clientAtlantic, "record_ids": []string{clientBNRail}, "reason": "x"}, 409, "record_in_open_proposal"},
@@ -147,8 +146,24 @@ func TestAbsorbProposalCreate(t *testing.T) {
 		})
 	}
 
+	// The reason is optional. Ricky Bobby's and Dick's Auto Parts are in no
+	// open proposal (absorbprop00004 is declined, absorbprop00005 withdrawn).
+	status, body := create(map[string]any{"collection_name": "vendors", "target_id": vendorRicky, "record_ids": []string{vendorDicks}})
+	if status != http.StatusOK {
+		t.Fatalf("proposal without a reason: %d %s", status, body)
+	}
+	var noReason struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(body, &noReason); err != nil {
+		t.Fatal(err)
+	}
+	if proposal, err := app.FindRecordById("absorb_proposals", noReason.ID); err != nil || proposal.GetString("reason") != "" {
+		t.Fatalf("proposal without a reason not saved with a blank reason: %v %v", proposal, err)
+	}
+
 	// Two proposals may keep the same record.
-	status, body := create(map[string]any{"collection_name": "clients", "target_id": clientMobilia, "record_ids": []string{clientAtlantic}, "reason": "Atlantic is Mobilia"})
+	status, body = create(map[string]any{"collection_name": "clients", "target_id": clientMobilia, "record_ids": []string{clientAtlantic}, "reason": "Atlantic is Mobilia"})
 	if status != http.StatusOK {
 		t.Fatalf("second proposal keeping Mobilia: %d %s", status, body)
 	}

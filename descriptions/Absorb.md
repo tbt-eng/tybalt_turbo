@@ -39,7 +39,7 @@ clients, client contacts or vendors, and an `absorb` holder carries it out
 with the normal absorb. Rate sheets take no proposal.
 
 - Data. `absorb_proposals` holds the collection, the target, the requester,
-  the reason (required, at most 1000 characters), the status (`pending`,
+  the reason (optional, at most 1000 characters), the status (`pending`,
   `accepted`, `declined`, `withdrawn`, `obsolete`), `decided_by`,
   `decided_at` and `decision_comment`. `absorb_proposal_records` holds the
   records to absorb. Both keep the names of the target and the records, and

@@ -174,9 +174,7 @@ func createCreateAbsorbProposalHandler(app core.App) func(e *core.RequestEvent) 
 			if err != nil {
 				return err
 			}
-			if reason == "" {
-				return absorbProposalFailure(http.StatusBadRequest, "reason_required", "say why these records should be absorbed")
-			}
+			// The reason is optional: it is often obvious for clear duplicates.
 			if len(reason) > absorb.ProposalTextMaxLength {
 				return absorbProposalFailure(http.StatusBadRequest, "reason_too_long", "the reason is too long")
 			}

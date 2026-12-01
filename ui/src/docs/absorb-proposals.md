@@ -6,7 +6,7 @@ When two clients, contacts or vendors are the same, staff with absorb access abs
 
 1. Select the absorb icon beside the record to keep, on **Clients**, **Vendors** or a client's contacts.
 2. In **Select Record**, select each duplicate.
-3. Enter the **Reason**.
+3. Enter the **Reason**. It is optional.
 4. Select **Propose**.
 
 Your proposal shows on **Absorb Proposals** under **Business**. To withdraw it, select **Withdraw** beside it.

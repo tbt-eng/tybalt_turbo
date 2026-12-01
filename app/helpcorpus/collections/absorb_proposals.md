@@ -35,7 +35,7 @@ No rule. Nobody can do this through the API, except a PocketBase superuser.
 | `client_id` | text |  |
 | `client_name` | text |  |
 | `requester` | relation | required; maxSelect 1; to `users` |
-| `reason` | text | required; max 1000 |
+| `reason` | text | max 1000 |
 | `status` | select | required; values ["pending","accepted","declined","withdrawn","obsolete"]; maxSelect 1 |
 | `decided_by` | relation | maxSelect 1; to `users` |
 | `decided_at` | date |  |
