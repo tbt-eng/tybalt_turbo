@@ -1,84 +1,84 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/helpcorpus/collections/jobs.md","sha256":"560997b35cc4e07f82191df5ba776457fdb0b3caeba4599f7e8ac0daefc5823f","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/helpcorpus/collections/jobs.md","sha256":"b61cfdb392bfa83ee5cc45e710cd480a264da7057bba42fc5ede1105d8cdf91a","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/helpcorpus/collections/jobs.md
 
 ## Who can list and view jobs
 
-Lines 9-17
+Lines 7-17
 
-Asked as: view job list; who can see jobs; jobs visible when logged out; open a single job
+Asked as: who can see jobs; view job list; anyone signed in see jobs; job not showing for me
 
-Any signed-in person can list jobs and view a single job. Anyone who is not signed in cannot.
+Any signed-in person can list jobs and view a single job. A request with no signed-in user cannot.
 
-## Who can create a job
+## Only procurement can create a job through the API
 
-Lines 21-24
+Lines 19-24
 
-Asked as: create new job; cannot add job; job creation permission; make a new job api
+Asked as: cannot create job; add new job api; procurement only create; create job forbidden
 
-Only a signed-in person with the procurement claim (the job claim) can create a job through the API.
+A signed-in person with the job claim (procurement) can create a job record. Other people cannot create jobs through the API.
 
 ## Who can update a job
 
-Lines 29-29
+Lines 26-29
 
-Asked as: edit job not allowed; proposal manager edit; update job without claim; alternate manager editing
+Asked as: edit proposal manager; change job as manager; alternate manager edit; can't update job
 
-A person can update a job only if their admin profile is active (active = true). They must also have the job claim (procurement), or the job must be a proposal (number starts with P) and they must be its manager (manager) or alternate manager (alternate_manager). So a proposal's managers can edit it without the job claim.
+Procurement (the job claim) can update any job. The manager or the alternate manager of a proposal (a job whose number starts with P) can also update that proposal. Managers of a job that is not a proposal cannot update it unless they have the job claim.
 
-## Job number cannot be changed
-
-Lines 29-29
-
-Asked as: change job number; renumber job; job number won't update; rename job code
-
-An update request must not change the job number (number). No one can change it through the API, whatever their role.
-
-## Client and project value are locked on non-proposals
+## A job's number cannot change on update
 
 Lines 29-29
 
-Asked as: client locked after save; project value won't change; edit client on job; changing value of awarded job
+Asked as: change job number; rename job number; job number locked; edit job code
 
-For a job whose number does not start with P, an update must not change the client or the project value (project_value). For a proposal, these two fields can change.
+An update is refused if it changes the job number (number), for everyone, including procurement.
 
-## Who can delete a job
+## Client and project value are locked on non-proposal jobs
 
-Lines 35-36
+Lines 29-29
 
-Asked as: remove a job; job delete button missing; cannot delete job; get rid of job
+Asked as: change client on job; job value locked; edit project value; update client non proposal
 
-Only a signed-in admin (the admin claim) can delete a job through the API.
+On a job whose number does not start with P, an update must not change the client or the project value (project_value). On a proposal (number starts with P), these fields can be changed by anyone who may update it.
 
-## Job with linked records cannot be deleted
+## Only admins can delete a job, and only if unused
 
-Lines 38-45
+Lines 32-45
 
-Asked as: delete job blocked; job has timesheets; job still in use; delete fails linked records
+Asked as: delete job; remove job record; job delete refused; job still in use
 
-A job cannot be deleted while time entries, purchase orders, expenses or job attachments still refer to it.
+Only a person with the admin claim can delete a job through the API. The delete is refused if any time entry, purchase order, expense or job attachment still refers to the job.
 
-## Job number format
+## Job number format and uniqueness
 
 Lines 53-53
 
-Asked as: invalid job number; job code rejected; wrong number format; duplicate job number
+Asked as: invalid job number; job number format; duplicate job number; job code already exists
 
-A job number must match this pattern: an optional P, two digits, a hyphen, 3 or 4 digits, an optional L, then an optional suffix of 1 or 2 digits and an optional suffix of 1 digit, each after a hyphen. Examples are 25-123, P25-1234 and 25-123-01. Job numbers must be unique.
+A job number (number) must match the pattern: an optional P, 2 digits, a dash, 3 or 4 digits, an optional L, then an optional subjob suffix of 1 or 2 digits and an optional final single digit, each after a dash. Two jobs cannot have the same number (unique index).
 
-## Required job fields and minimum description
+## Required job fields and limits
 
-Lines 54-69
+Lines 54-75
 
-Asked as: job won't save required; missing job description; job needs branch; description too short
+Asked as: job missing description; client PO too long; job needs branch; job description too short
 
-A job needs a description of at least 3 characters, a client and a branch.
+A job needs a description of at least 3 characters, a client and a branch. The client PO (client_po) can have at most 64 characters.
 
-## Job field formats and limits
+## Job status and authorizing document values
 
-Lines 60-81
+Lines 60-74
 
-Asked as: job date format error; location plus code; client po too long; job status options; authorizing document type
+Asked as: job status options; allowed job status values; authorizing document options; invalid status on job
 
-Job dates must be written YYYY-MM-DD. The location must be a plus code. The client PO (client_po) holds at most 64 characters. The proposal value and project value must be whole numbers. Status must be one of Active, Closed, Cancelled, Awarded, Not Awarded, Submitted, In Progress or No Bid. The authorizing document must be Unauthorized, PO or PA.
+The job status (status) is one of Active, Closed, Cancelled, Awarded, Not Awarded, Submitted, In Progress or No Bid. The authorizing document (authorizing_document) is one of Unauthorized, PO or PA.
+
+## Job date, location and value formats
+
+Lines 61-81
+
+Asked as: job date format; location plus code wrong; proposal value decimal; job value not whole number
+
+Job dates (award, opening, submission due, completion, outstanding balance date) must be written YYYY-MM-DD. The location must be a plus code of 8 characters, a plus sign, then 2 or 3 characters. The proposal value and project value must be whole numbers.

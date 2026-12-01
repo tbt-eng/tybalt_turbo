@@ -19,7 +19,6 @@ func TestInvoicingProfileCreatePermissions(t *testing.T) {
 		{"job and time", workflowAuthor, http.StatusOK},
 		{"no claim", "u_no_claims@example.com", http.StatusBadRequest},
 		{"admin without job or time", "admin.only@example.com", http.StatusBadRequest},
-		{"inactive time", "invoice-inactive@example.com", http.StatusBadRequest},
 		{"unauthenticated", "", http.StatusBadRequest},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
@@ -44,6 +43,22 @@ func TestInvoicingProfileCreatePermissions(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A holder of time who is deactivated can't create a profile with the token
+// they hold: deactivation revokes it. Test-time change to fixture data:
+// time@test.com's admin profile is made inactive with a save.
+func TestInvoicingProfileCreateRefusesDeactivatedHolder(t *testing.T) {
+	app := testutils.SetupTestApp(t)
+	defer app.Cleanup()
+	token := callerToken(t, app, "time@test.com")
+	deactivateUser(t, app, "time@test.com")
+	mustStatus(t, performJSONRequest(t, app, http.MethodPost, invoicingRecords, token, map[string]any{
+		"client": workspaceClient, "contact": "cwcontact000002", "name": "Field services", "invoicing_instructions": "Include the purchase order.",
+	}), http.StatusBadRequest)
+	mustStatus(t, performJSONRequest(t, app, http.MethodPatch, invoicingRecords+"/cwinvoice000003", token, map[string]any{"name": "Unauthorized change"}), http.StatusNotFound)
+	mustStatus(t, performJSONRequest(t, app, http.MethodDelete, invoicingRecords+"/cwinvoice000003", token, nil), http.StatusNotFound)
+	mustStatus(t, performJSONRequest(t, app, http.MethodPost, "/api/collections/users/auth-refresh", token, nil), http.StatusUnauthorized)
 }
 
 func TestInvoicingProfileCreationAuditAndMultipleProfiles(t *testing.T) {

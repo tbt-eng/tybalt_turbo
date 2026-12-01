@@ -1,28 +1,52 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/helpcorpus/collections/client_contacts.md","sha256":"1d250f41b8a0e21911c1e7bf0dec70d0f591848448bcf59621de5de889adc1db","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/helpcorpus/collections/client_contacts.md","sha256":"530b532cb7b3f86bbba479b8d693c6ba23a29b863ad1c2777ef8a720fd7894e5","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/helpcorpus/collections/client_contacts.md
 
-## Who can list or view client contacts
+## Who can list and view client contacts
 
 Lines 7-17
 
-Asked as: see client contacts list; who can view contacts; open a client contact; contacts visible to everyone
+Asked as: view client contacts; who can see contacts; list contacts without login; contact list access
 
-Any signed-in person can list client contacts and view one contact (list and view rules). Signing in is the only check; no claim is needed.
+Any signed-in person can list client contacts and view a single client contact. A request with no signed-in user is refused.
 
-## Who can create or update a client contact
+## Only procurement can create client contacts
 
-Lines 19-31
+Lines 19-24
 
-Asked as: edit client contact; change contact details; add new client contact; procurement cannot update contact
+Asked as: add a new contact; create client contact; cannot add contact; why can't I add a contact
 
-Only procurement (the job claim) can create or update a client contact through the API. The person must also have an active admin profile (active = true). Turbo's own server code is not limited by this rule.
+Only a signed-in person who holds the job claim (procurement) can create a client contact through the API. Other signed-in staff cannot.
 
-## Who can delete a client contact, and when deletion is blocked
+## Only procurement can update client contacts
+
+Lines 26-31
+
+Asked as: edit client contact; change contact details; cannot edit contact; update contact not allowed
+
+Only a signed-in person who holds the job claim (procurement) can update a client contact through the API. Other signed-in staff cannot.
+
+## Deleting a client contact: procurement only, and only if unused
 
 Lines 33-40
 
-Asked as: cannot delete contact; remove client contact; contact still in use; delete contact blocked
+Asked as: delete a contact; remove client contact; cannot delete contact; contact still in use
 
-Only procurement (the job claim) with an active admin profile can delete a client contact. Turbo refuses the deletion while any job, any project request or any client invoicing profile still uses the contact as its contact. Turbo's own server code is not limited by this rule.
+Only procurement (the job claim) can delete a client contact through the API. Turbo refuses the delete when a job (jobs.contact), a project request (job_requests.contact) or a client invoicing profile (client_invoicing_information.contact) still uses the contact.
+
+## Required fields on a client contact
+
+Lines 46-50
+
+Asked as: mandatory contact fields; contact needs surname; client contact required details; deleting client removes contacts
+
+A client contact must have a surname (surname), a given name (given_name) and a client (client). Email is optional. Deleting the client also deletes its contacts (cascadeDelete).
+
+## Client contact email must be unique when filled in
+
+Lines 67-67
+
+Asked as: duplicate contact email; email already used; same email two contacts; email taken contact
+
+Two client contacts cannot have the same email address. A blank email is not checked, so many contacts can have no email (unique index on email where email is not empty).

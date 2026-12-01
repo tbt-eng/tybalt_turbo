@@ -1,52 +1,44 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/helpcorpus/collections/client_invoicing_information.md","sha256":"047a05ce27c9c00927980952c4a0a2eed2075fc97047838a3d1f4e90bc3ff333","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/helpcorpus/collections/client_invoicing_information.md","sha256":"4497be8d776bd761a8816f180f104c722da421f6223f38a2354ea8ba6fb7a452","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/helpcorpus/collections/client_invoicing_information.md
 
-## Who can list or view invoicing profiles
+## Who can list and view invoicing profiles
 
 Lines 7-17
 
-Asked as: who can see invoicing profiles; list invoicing profiles; view client billing details; read invoicing info without claim
+Asked as: see invoicing profiles; who can view billing details; list client billing info; open a billing profile
 
-Any signed-in person with an active admin profile (admin_profiles active = true) can list invoicing profiles (client_invoicing_information) and view one. No claim is needed to read them.
+Any signed-in person can list invoicing profiles (client_invoicing_information) and view one. No claim is needed.
 
 ## Who can create an invoicing profile
 
 Lines 19-23
 
-Asked as: add new invoicing profile; create billing profile for client; why can't I make invoice profile; time claim create invoicing
+Asked as: add a new billing profile; cannot create invoicing profile; need time claim to make profile; make a new client invoice details
 
-A signed-in person with an active admin profile can create an invoicing profile (client_invoicing_information) if they hold the job claim (procurement) or the time claim. Anyone else is refused.
+A signed-in person who holds the procurement claim (the job claim) or the time claim can create an invoicing profile (client_invoicing_information). Other people cannot create one through the API.
 
 ## Who can update an invoicing profile
 
 Lines 25-29
 
-Asked as: edit invoicing profile; change billing details; update client invoicing info; can't save invoicing changes
+Asked as: edit billing profile; change invoicing details; cannot update billing info; time claim can't edit profile
 
-Only a signed-in person with an active admin profile and the job claim (procurement) can update an invoicing profile (client_invoicing_information). The time claim does not allow updates, although it allows creating.
+Only a signed-in person with the procurement claim (the job claim) can update an invoicing profile. The time claim does not allow updates, though it allows creating a profile.
 
-## Delete an invoicing profile only when no job or project request uses it
+## Who can delete an invoicing profile and when it is blocked
 
 Lines 31-35
 
-Asked as: delete invoicing profile; remove billing profile; cannot delete invoicing profile in use; invoice profile still linked to job
+Asked as: remove billing profile; delete invoicing profile fails; profile still used by job; why can't I delete billing details
 
-Only a signed-in person with an active admin profile and the job claim (procurement) can delete an invoicing profile. The delete is refused when any job (jobs.invoicing_information) or any project request (job_requests.invoicing_information) still uses the profile.
+Only procurement (the job claim) can delete an invoicing profile. Turbo refuses the delete when any job (jobs.invoicing_information) or project request (job_requests.invoicing_information) still uses the profile.
 
-## Required fields on an invoicing profile
+## Invoicing profile required fields and billing name choices
 
-Lines 44-47
+Lines 44-50
 
-Asked as: invoicing profile required fields; missing client or contact; name too long billing; character limit invoicing name
+Asked as: invoice profile missing client; billing name options; billing profile required fields; invoice name too long
 
-Every invoicing profile must name a client and a contact (client, contact), one each. The name field holds at most 120 characters.
-
-## Billing name choice on an invoicing profile
-
-Lines 50-50
-
-Asked as: billing name options; billing name name or alias; which billing name to pick; billing name value rejected
-
-The billing name (billing_name) accepts only one value: 'name' or 'alias'.
+An invoicing profile must have a client and a contact. The name can be at most 120 characters. The billing name (billing_name) is either 'name' or 'alias'.

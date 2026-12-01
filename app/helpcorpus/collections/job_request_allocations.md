@@ -7,13 +7,13 @@
 ## Who can list the records (list rule): job_request_allocations
 
 ```
-@request.auth.id != '' && @request.auth.admin_profiles_via_uid.active = true && (request.creator = @request.auth.id || @request.auth.user_claims_via_uid.cid.name ?= 'job' || (request.approver = @request.auth.id && @request.auth.user_claims_via_uid.cid.name ?= 'project_authorization'))
+@request.auth.id != '' && (request.creator = @request.auth.id || @request.auth.user_claims_via_uid.cid.name ?= 'job' || (request.approver = @request.auth.id && @request.auth.user_claims_via_uid.cid.name ?= 'project_authorization'))
 ```
 
 ## Who can view one record (view rule): job_request_allocations
 
 ```
-@request.auth.id != '' && @request.auth.admin_profiles_via_uid.active = true && (request.creator = @request.auth.id || @request.auth.user_claims_via_uid.cid.name ?= 'job' || (request.approver = @request.auth.id && @request.auth.user_claims_via_uid.cid.name ?= 'project_authorization'))
+@request.auth.id != '' && (request.creator = @request.auth.id || @request.auth.user_claims_via_uid.cid.name ?= 'job' || (request.approver = @request.auth.id && @request.auth.user_claims_via_uid.cid.name ?= 'project_authorization'))
 ```
 
 ## Who can create a record (create rule): job_request_allocations

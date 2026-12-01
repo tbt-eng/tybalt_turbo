@@ -97,8 +97,10 @@ WITH caller_context AS (
       ELSE 0
     END AS has_po_group_claim,
     -- The caller may approve their own small Capital or Project PO when they
-    -- hold the time claim and have an active admin profile.
-    -- utilities.OwnerSelfApprovalApplies is the same rule in Go.
+    -- hold the time claim. utilities.OwnerSelfApprovalApplies is the same rule
+    -- in Go, which also checks that the owner has an active admin profile.
+    -- Here the owner is the caller, and a signed-in caller is always active:
+    -- deactivating a person revokes their tokens (hooks/admin_profiles.go).
     CASE
       WHEN EXISTS (
         SELECT 1
@@ -106,20 +108,14 @@ WITH caller_context AS (
         JOIN claims c1 ON c1.id = uc.cid
         WHERE uc.uid = {:userId}
           AND c1.name = 'time'
-      )
-      AND EXISTS (
-        SELECT 1
-        FROM admin_profiles ap
-        WHERE ap.uid = {:userId}
-          AND ap.active = 1
       ) THEN 1
       ELSE 0
     END AS may_self_approve
 ),
 
 -- CTE: caller_approver_props
--- Fetches caller PO approver properties only when caller has the PO approver claim,
--- and only while the caller's admin profile is active.
+-- Fetches caller PO approver properties only when caller has the PO approver claim.
+-- It does not check that the caller is active: a signed-in caller always is.
 caller_approver_props AS (
   SELECT
     pap.divisions,
@@ -131,7 +127,6 @@ caller_approver_props AS (
     pap.computer_max
   FROM user_claims uc
   JOIN po_approver_props pap ON pap.user_claim = uc.id
-  JOIN admin_profiles ap ON ap.uid = uc.uid AND ap.active = 1
   WHERE uc.uid = {:userId}
     AND uc.cid = {:poApproverClaim}
 ),

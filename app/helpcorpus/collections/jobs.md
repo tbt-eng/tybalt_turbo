@@ -26,7 +26,7 @@
 ## Who can update a record (update rule): jobs
 
 ```
-@request.auth.id != '' && @request.auth.admin_profiles_via_uid.active = true && (@request.auth.user_claims_via_uid.cid.name ?= 'job' || (number ~ 'P%' && (manager = @request.auth.id || alternate_manager = @request.auth.id))) && @request.body.number:changed = false && (number ~ 'P%' || (@request.body.client:changed = false && @request.body.project_value:changed = false))
+@request.auth.id != '' && (@request.auth.user_claims_via_uid.cid.name ?= 'job' || (number ~ 'P%' && (manager = @request.auth.id || alternate_manager = @request.auth.id))) && @request.body.number:changed = false && (number ~ 'P%' || (@request.body.client:changed = false && @request.body.project_value:changed = false))
 ```
 
 ## Who can delete a record (delete rule): jobs

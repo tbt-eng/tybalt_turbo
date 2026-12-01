@@ -1,5 +1,5 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/helpcorpus/collections/clients.md","sha256":"95763bc8f9fa4de74b2a61c1be666dbb27b484e6324c4b04ba5de30127ecbc5b","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/helpcorpus/collections/clients.md","sha256":"f0f325afa88e154730d48ae0567e1ce5b6907d9412582b10015c6649405e97ef","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/helpcorpus/collections/clients.md
 
@@ -7,54 +7,54 @@
 
 Lines 7-17
 
-Asked as: list clients; see all clients; view client details; who can see clients; clients visible to everyone
+Asked as: view client list; who can see clients; find a client record; browse clients without login
 
-Any signed-in person can list the clients and view one client. No claim is needed.
+Any signed-in person can list clients and view a single client record. No claim is required.
 
-## Who can create a client
+## Who can create or update a client
 
-Lines 19-24
+Lines 19-31
 
-Asked as: add a new client; create client; cannot add client; procurement create client; new client form fails
+Asked as: edit client details; change client info via api; who may add a client; can't save client changes
 
-Only procurement (the job claim) can create a client through the API. The person must also have an active admin profile (active = true).
+Only procurement (the job claim) can create or update a client through the API. Other signed-in people cannot.
 
-## Who can update a client
-
-Lines 26-31
-
-Asked as: edit client; change client details; update client via api; cannot edit client; client update rejected
-
-Only procurement (the job claim) can update a client through the API. The person must also have an active admin profile (active = true). The filter does not limit which fields a request changes.
-
-## Who can delete a client and when deletion is blocked
+## Who can delete a client, and when deletion is blocked
 
 Lines 33-40
 
-Asked as: delete client; remove client; cannot delete client; client has jobs; deletion blocked
+Asked as: delete a client; can't remove client; client delete blocked; remove client with open jobs
 
-Only procurement (the job claim) with an active admin profile can delete a client through the API. The filter blocks deletion while a job, a project request (job_requests) or an invoicing profile record (client_invoicing_information) still refers to the client. Turbo's own code is not limited by this rule.
+Only procurement (the job claim) can delete a client through the API. Turbo blocks the deletion while any job, project request or client invoicing profile (client_invoicing_information) still refers to the client.
 
 ## Client name is required and must be unique
 
 Lines 47-47
 
-Asked as: client name too short; duplicate client name; name already taken; client name exists; unique client name
+Asked as: client name too short; duplicate client name error; name already taken; minimum length client name
 
 A client needs a name of at least 2 characters (name). Two clients cannot have the same name, because of a unique index on name.
 
-## Client business development lead is one optional person
+## Client business development lead is a single optional user
 
 Lines 51-51
 
-Asked as: business development owner; assign bd lead; client sales lead; second bd lead; bd contact for client
+Asked as: assign client sales owner; bizdev contact for client; second lead on client; optional client account manager
 
 A client can have at most one business development lead (business_development_lead), who must be a user. The field is optional.
 
-## Client alias length limit
+## Client alias has a length limit
 
-Lines 58-58
+Lines 52-58
 
-Asked as: client alias too long; alias character limit; max alias length; client nickname length; shorter client alias
+Asked as: client alias too long; how many characters alias; alias character limit; client nickname max length
 
-A client's alias (alias) can have at most 120 characters. The alias is optional.
+The optional alias of a client holds at most 120 characters (alias). Address, city, province or state, postal code, country and phone are optional free text.
+
+## Client unique name index
+
+Lines 62-64
+
+Asked as: two clients same name; clashing client names; client name conflict; unique client name rule
+
+A unique index on the name field stops two clients from sharing a name.

@@ -283,7 +283,7 @@ signed-in user is always active.
 | Reject a request before job creation | Its selected approver, or a holder of `job` once it is `Awaiting creation`, with a reason. |
 | Create a job from an approved request | A holder of `job`. |
 | View the Job Create Queue and its badge | Holders of `job`, when the request workflow is enabled. |
-| Create an invoicing profile using an existing client contact | Active holders of `time` or `job`. No separate profile approval is required. |
+| Create an invoicing profile using an existing client contact | Holders of `time` or `job`. No separate profile approval is required. |
 | Edit existing invoicing profiles, or maintain clients and contacts | Holders of `job`. A profile creator without `job` cannot edit it. |
 | Delete an unused invoicing profile, or replace one that is in use | Holders of `job`. A profile creator without `job` cannot delete or replace it. |
 | List the jobs and requests that use a contact or invoicing profile | Any signed-in user. The list leaves out requests the user may not read and says how many. |
@@ -801,13 +801,12 @@ do not keep redirects or the old `?tab=` links to job and note views. All editor
 return links must stay within the same client's workspace. A project-form
 return link may target only a supported local job or request form.
 
-Active holders of `time` or `job` can create an invoicing profile using an
-existing contact of the same client. Only holders of `job` can edit an existing
+Holders of `time` or `job` can create an invoicing profile using an existing
+contact of the same client. Only holders of `job` can edit an existing
 profile, including a profile created by the requester, or create and edit client
 and contact records. Other authorized viewers can read and select profiles but
 cannot create or edit them. Enforce these rules on the server and in the UI;
-`admin` alone does not grant profile creation or shared-record editing. Writes
-to clients, contacts, and profiles also require an active account. Enforce
+`admin` alone does not grant profile creation or shared-record editing. Enforce
 these permissions with collection rules, so PocketBase superusers keep
 dashboard access for data correction. A profile created by a superuser has no
 creator.
@@ -1327,6 +1326,9 @@ Later migrations add to these. `1792003502_job_client_changed_email.go` adds the
 **Change Client** email. `1793983731_request_checklists.go` and
 `1793996004_request_checklist_scope.go` add `request_checklists`, its scopes, and
 `job_attachments.creation_checklist_version`, and remove `checklist_answers`.
+`1796151405_remove_caller_active_rule_clauses.go` removes the active-account
+check from the rules of these collections (issue 225): a signed-in user is
+always active (see **Permissions**).
 
 The first migration shipped alone in the PA1 release, with the client workspace,
 invoicing profiles, and removal of the legacy workflow. It is deployed and must
@@ -1784,7 +1786,7 @@ Acceptance tests must cover these cases:
   cause automatic rejection.
 * Separate approval and creation permissions, including one person with both
   claims. Approval creates no job; `job` alone cannot approve a value.
-* The **Job Create Queue** and badge are available only to active `job` holders
+* The **Job Create Queue** and badge are available only to `job` holders
   while the request flag is on. Both include all approved requests in
   `Awaiting creation`, including subjobs and requests created by other users.
   Test matching queue/count selection across pagination, addition on approval,
@@ -1908,7 +1910,7 @@ Acceptance tests must cover these cases:
   document/value/approver history, and block ordinary job-client reassignment.
 * **Change Client** moves a project, its subjobs, and their notes to another
   client with a recorded reason and emails, and is refused for proposals,
-  subjobs, users without active `job`, and jobs with open value changes,
+  subjobs, users without `job`, and jobs with open value changes,
   subjob requests, or undoable merges.
 * Optional address fields on clients and contacts, optional contact email and
   phone, and the **No email address** mark: a contact cannot have both, and
@@ -1987,7 +1989,7 @@ until approval. A failed save leaves both the job and its approval evidence
 unchanged.
 
 Holders of `job` maintain client details, contacts, and reusable invoicing profiles
-from the **Client details** tab of the client's workspace. Active holders of
+from the **Client details** tab of the client's workspace. Holders of
 `time` can create profiles from existing contacts, but cannot edit shared records.
 Select a contact or profile to edit it when authorized. Use a different profile when only one project's invoicing
 arrangement should change. Admins maintain approval limits from the claims
@@ -2103,7 +2105,7 @@ with the rest of sections 2 to 6:
   **Close project** also requires `job`, and closes any `Active` project without
   its billing data (see `project_close.md`).
 * The contact **No email address** mark, and invoicing profile creation by
-  active holders of `time`.
+  holders of `time`.
 * Optional request notes, printed on request and copied to the job's first
   client note.
 * The workflow emails, sent when each action commits.

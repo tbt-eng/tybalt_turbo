@@ -1,260 +1,284 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/po_visibility_base.sql","sha256":"816dfa7f28f64ff5f7bf158fe20cc07544765b0b33958ad5ab94dabca9beb108","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/po_visibility_base.sql","sha256":"6ddc024c85ea5f84b09baa2aa5f0a5354bff0530f094ec95de824f92f3e70976","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/po_visibility_base.sql
 
-## Report, legacy and PO-group claims are read from the caller's claims
+## Owner self-approval limit is 0 when the no-PO limit is not in force
+
+Lines 20-21
+
+Asked as: can't approve my own PO; self approval turned off; no PO limit approval; approve own expense blocked
+
+The query takes ownerSelfApprovalLimit, which is the no-PO expense limit when it is in force and 0 otherwise (utilities.EffectiveNoPOExpenseLimit). A limit of 0 turns off owner self-approval in the pending queue.
+
+## Pending is narrower than visibility
+
+Lines 33-37
+
+Asked as: I can see PO but can't approve; PO not in my queue; why not in pending list; see PO but no action
+
+The pending queue lists only POs a person can act on now. Seeing a PO through visibility does not mean it is in that person's queue.
+
+## Report, group and legacy claims drive some visibility
 
 Lines 67-98
 
-Asked as: can't see closed orders; report permission for POs; super PO access; legacy PO rights; PO group access missing
+Asked as: can't see old POs; missing access to closed POs; why can't I see group POs; report access missing
 
-Turbo checks whether the caller holds the report claim, the legacy_po_create_update claim, or the super_po or admin claim. These checks feed who can see Closed or Cancelled, legacy manual, and group purchase orders.
+The query reads three claims of the caller: report, legacy_po_create_update, and either super_po or admin. These claims decide who sees Closed or Cancelled POs, legacy manual POs and group POs.
 
-## Owner self-approval needs the time claim and an active admin profile
+## Owner self-approval needs the time claim
 
-Lines 99-117
+Lines 99-113
 
-Asked as: approve my own PO; self approve button missing; can't approve my own order; self approval not showing; timesheet permission for approving
+Asked as: approve my own small PO; need permission to self approve; own PO approval blocked; self approve permission missing
 
-A person may approve their own small Capital or Project purchase order only when they hold the time claim and have an active admin profile (admin_profiles.active = 1). Without both, the flag may_self_approve is 0 and the self-approval path in the pending queue does not apply.
+A caller may approve their own small Capital or Project PO only when they hold the time claim (may_self_approve). The query does not check that the owner has an active admin profile, because a signed-in caller is always active.
 
-## Approver limits count only with an active admin profile
+## Approver limits apply only to holders of the PO approver claim
 
-Lines 120-137
+Lines 116-132
 
-Asked as: approval limit ignored; my approver limit not working; can't approve despite limit; inactive admin profile limit; approver limit missing
+Asked as: no approval limit shown; approver limit missing; can't approve any amount; approver rights not showing
 
-A person's PO approver limits (max_amount, project_max, sponsorship_max, staff_and_social_max, media_and_event_max, computer_max and divisions) apply only if they hold the PO approver claim and their admin profile is active.
+Approver divisions and limits (max_amount, project_max, sponsorship_max, staff_and_social_max, media_and_event_max, computer_max) come from the caller's PO approver claim. A caller without that claim has no limits row, so the approver-limit paths in the visibility and pending flags never match. The query does not check that the caller is active.
 
-## Which limit applies to a purchase order's kind
+## Approver limit resolves by PO kind, with job-based fallback
 
-Lines 139-172
+Lines 134-167
 
-Asked as: which limit applies to PO; wrong approval limit used; project PO limit; no limit for this type; PO kind limit
+Asked as: which limit applies to my PO; max amount by PO type; project PO approval limit; limit for capital PO
 
-Turbo picks the approver's limit by the PO's kind: capital uses max_amount, project uses project_max, and sponsorship, staff_and_social, media_and_event and computer use their own limits. Any other kind has no limit. If the PO has no kind, it counts as project when it has a job and capital when it has none. The second-approval threshold falls back to that kind's threshold, then to 0.
+The approver's limit comes from the PO's kind: capital uses max_amount, project uses project_max, and sponsorship, staff and social, media and event, and computer use their own maximums. Any other kind has no limit. A PO with no kind is treated as project when it has a job and as capital when it has none. The second-approval threshold takes the same fallback kind, and is 0 when none is found.
 
-## Revisions are visible to everyone; rejection reason is hidden
+## Second-approval threshold falls back to 0
 
-Lines 193-199
+Lines 146-159
 
-Asked as: rejection reason blank; who can read rejection note; revised PO visible to everyone; reason for rejecting hidden; revision visibility rules
+Asked as: no second approval needed; second approval threshold zero; why no second sign off; second approver not required
 
-A revision is an Unapproved purchase order that has a po_number. Any signed-in user can see it. Its rejection reason is blank for everyone except the creator, the approver and the rejector.
+If the PO's kind has no second approval threshold, Turbo uses the threshold of the job-based kind (project with a job, capital without). If none is found, the threshold is 0, so no second approval applies. An unknown kind gives the approver no limit.
 
-## Home-currency approval total falls back to the approval total
+## Rejection reason is hidden on revisions
 
-Lines 219-223
+Lines 188-194
 
-Asked as: home currency total zero; approval total wrong currency; amount in home currency missing; limit check uses which total; total falls back
+Asked as: rejection reason is blank; can't see why PO was rejected; rejection note missing on revision; hidden rejection reason
 
-The approval total in home currency is used if it is non-zero. Otherwise Turbo uses the approval total. Approval limit checks use this value.
+On a revision, the rejection reason is blank unless the viewer is the PO's creator, approver or rejector.
+
+## Approval total in home currency falls back to approval total
+
+Lines 215-218
+
+Asked as: wrong amount for approval; approval total in CAD; which amount is used for threshold; home currency amount wrong
+
+The approval total in home currency is the PO's approval_total_home when it is not 0. Otherwise it is approval_total. All threshold and limit comparisons use this amount.
 
 ## Currency defaults to CAD
 
-Lines 224-229
+Lines 219-224
 
-Asked as: PO shows no currency; currency blank on order; why CAD showing; default currency; missing currency code
+Asked as: currency shows CAD; PO has no currency; default currency blank; currency missing on PO
 
-A purchase order with no currency shows code CAD, symbol CAD and rate 1.
+A PO with no currency record shows code CAD, symbol CAD and rate 1.
 
-## Committed expense count versus expense total
+## Remaining amount and recurring occurrences
 
-Lines 230-231
+Lines 225-240
 
-Asked as: committed expense count wrong; uncommitted expenses in total; expense total includes unposted; count of committed expenses; expenses total mismatch
+Asked as: recurring PO occurrences left; how many occurrences remain; recurring PO balance; occurrences go negative
 
-The committed expenses count only includes expenses that have been committed. The expenses total sums all expenses on the purchase order, committed or not.
+For a Recurring PO, the remaining amount is the approval total minus all its expenses' totals. For other types it is the PO total minus all its expenses' totals. The committed expense count includes only committed expenses. A Recurring PO's remaining occurrences are its occurrences minus the committed expenses, never below 0.
 
-## Recurring occurrences remaining
+## Committed expenses count and expenses total
 
-Lines 232-237
+Lines 225-226
 
-Asked as: recurring payments left; occurrences remaining wrong; how many recurring left; recurring PO occurrences count; occurrences left to pay
+Asked as: committed expense count wrong; expenses total looks wrong; uncommitted expenses included; expense total mismatch
 
-For a Recurring purchase order, the expected occurrences are its occurrences value. The remaining occurrences are that value minus its committed expenses, never below 0. Other types show 0 for both.
+The committed expenses count (committed_expenses_count) counts only expenses with a committed value. The expenses total (expenses_total) sums all expenses on the PO, committed or not, and is 0 when there are none.
 
-## Remaining amount calculation
+## Remaining amount of Recurring POs uses approval total
 
-Lines 233-245
+Lines 228-240
 
-Asked as: how much left on PO; remaining balance purchase order; amount left after expenses; PO balance remaining; money left on order
+Asked as: remaining amount on recurring PO; how much is left on PO; PO remaining balance wrong; recurring PO remaining value
 
-For a Recurring purchase order, the remaining amount is the approval total minus the total of all its expenses. For other types it is the total minus all expenses. Both counts include uncommitted expenses.
+For a Recurring PO, remaining amount is approval_total minus all expenses. For other types it is total minus all expenses. Remaining occurrences never go below 0.
 
-## Remaining amount depends on PO type
+## Maximum printable amount for a PO
 
-Lines 238-245
+Lines 241-250
 
-Asked as: remaining amount recurring PO; remaining differs by PO type; balance for one-time PO; recurring remaining calculation; why remaining amount different
+Asked as: how much can I print; maximum amount to print; print amount for vendor; PO print limit
 
-For a Recurring PO, the remaining amount is the approval total minus the total of all linked expenses. For One-Time and Cumulative POs, it is the PO total minus the total of all linked expenses. The expenses counted are all linked expenses, committed or not.
+The most a person can print for the vendor is the PO total, rounded to 2 decimals. For a Cumulative PO it is the total minus the committed expenses only.
 
-## Maximum printable amount for a purchase order
+## Print maximum for Cumulative POs subtracts committed expenses
 
-Lines 246-255
+Lines 245-250
 
-Asked as: how much can I print; printable amount for vendor; cumulative PO print amount; vendor print total wrong; print amount rounding
+Asked as: cumulative PO print amount; cumulative PO printing total; print amount minus expenses; cumulative print limit wrong
 
-The most a person can print for the vendor is the total, less committed expenses for a Cumulative purchase order. It is rounded to 2 decimals. Uncommitted expenses are not subtracted.
+For a Cumulative PO, the maximum printable amount is the total minus committed expenses only, rounded to 2 decimals. For other types it is the PO total.
 
-## Missing names display as blank
+## Each PO row carries who and what names for display
 
-Lines 256-274
+Lines 251-269
 
-Asked as: name missing on PO; blank vendor name; empty job name; client name not showing; error when name missing
+Asked as: names missing on PO list; approver name blank; PO list shows no names; blank job description on PO
 
-When a related person, vendor, job, client, division, category, branch or parent PO is missing, its name shows as an empty string instead of failing.
+Each row shows the names of the creator, approvers, rejector, canceller and closer, and the parent PO number, vendor name and alias, job number and description, client, division, category and branch. A name is blank when the record is missing.
 
-## Kind name and label fall back to job-based kind
+## Kind name falls back to job-based kind
 
-Lines 275-276
+Lines 270-271
 
-Asked as: kind blank on purchase order; PO type shows wrong label; project or capital label; missing kind name; kind label empty
+Asked as: PO kind is blank; kind shows empty; no kind on PO; PO type missing
 
-When a purchase order has a blank kind, Turbo shows the kind as Project if the PO has a job and Capital if it has no job. Kind name and label come from that fallback kind.
+When a PO has a blank kind, Turbo shows the Project kind if it has a job and the Capital kind if not.
 
 ## Active purchase orders are visible to everyone signed in
 
-Lines 279-287
+Lines 274-282
 
-Asked as: anyone can see active PO; why can I see this order; active PO visibility; active orders shown to all; who sees active orders
+Asked as: anyone can see active PO; why can I see this PO; active PO visible to all; everyone sees open PO
 
-Any signed-in user can see a purchase order whose status is Active (is_active_visible). Seeing the purchase order does not mean the person can see all of its linked expenses, which follow their own rules.
+Any signed-in user can see a purchase order whose status is Active (is_active_visible). Turbo applies no other test to Active POs.
 
-## Who can see Closed or Cancelled purchase orders
+## Who sees Closed or Cancelled purchase orders
 
-Lines 289-311
+Lines 284-306
 
-Asked as: can't see closed PO; cancelled order missing; I see my expense not the PO; closed purchase order hidden; who sees cancelled orders
+Asked as: can't see closed PO; cancelled PO missing; who can view closed POs; closed PO not showing
 
-A Closed or Cancelled purchase order is visible only to its creator, its first approver, its second approver, the job's manager or alternate manager, and holders of the report claim. Expense owners do not see it unless they are in one of these groups. A person can therefore see their own expense but not its closed PO.
+A Closed or Cancelled purchase order is visible to its creator, its first approver and its second approver. It is also visible to the job's manager and alternate manager, and to holders of the report claim. Expense owners get no access unless they are also one of these people.
+
+## Closed or Cancelled PO also visible to job managers
+
+Lines 290-301
+
+Asked as: job manager can't see PO; manager closed PO access; alternate manager cancelled PO; manager can't view cancelled job PO
+
+For a job-linked PO, the job's manager (manager) and alternate manager (alternate_manager) can see it once it is Closed or Cancelled. Unrelated POs are not shown to them.
 
 ## Who sees an Unapproved purchase order directly
 
-Lines 313-344
+Lines 308-339
 
-Asked as: who sees my draft PO; rejected PO still visible; approver can't see unapproved PO; who views unapproved orders; creator sees pending order
+Asked as: can't see my unapproved PO; rejected PO still showing; who sees PO awaiting approval; unapproved PO visibility
 
-The creator always sees their own Unapproved purchase order, including a rejected one. The rejector sees a rejected one they rejected. While it is not rejected and not yet first-approved, the assigned approver sees it. After first approval and before second approval, the first approver and the priority second approver see it.
+The creator always sees their own Unapproved PO, including a rejected one, so they can read the rejection and resubmit. The rejector sees a rejected PO they acted on. For a PO that is not rejected, the assigned first approver sees it before first approval. After first approval and before second approval, the first approver and the priority second approver see it.
 
-## Eligible second approvers can see awaiting-second-approval purchase orders
+## Rejected PO visible to its creator and rejector
 
-Lines 346-379
+Lines 316-339
 
-Asked as: second approval PO not visible; who can give second approval; awaiting second approval list; second approver can't see PO; PO waiting for second sign off
+Asked as: I rejected PO and can't find it; rejected PO disappeared; can't see PO I rejected; creator loses rejected PO
 
-An Unapproved purchase order that is not rejected, has its first approval and lacks a second approval is visible to a PO approver (the po_approver claim) who could give the second approval. This requires all of these: the PO's division is in the approver's divisions (an empty list means any division), the approver has a limit for the PO's kind, and the kind's second-approval threshold is above 0. The approval amount (home currency if set) must be above the threshold, the approver's limit must be above the threshold, and the limit must cover the full amount. The timeout does not apply to this visibility.
+The creator of an Unapproved PO always sees it, including after rejection. The rejector (rejector) also sees a rejected PO they rejected.
 
-## Revision visibility flag
+## Direct unapproved visibility depends on approval stage
 
-Lines 381-388
+Lines 322-335
 
-Asked as: revision looks deleted; rejected revision disappeared; PO vanished after resubmit; revised PO missing from list; resubmitted order hidden
+Asked as: only approver sees PO; who sees PO after first approval; PO visibility by approval stage; why others can't see unapproved PO
 
-A revision stays visible while it waits for approval again, so it does not look deleted. This does not change who can act on it.
+While a PO is not rejected and not yet first-approved, only its assigned approver sees it directly. After first approval and before second approval, the first approver (approver) and the priority second approver (priority_second_approver) see it directly.
 
-## Legacy manual purchase orders need the legacy claim
+## Eligible second approvers see Unapproved POs awaiting second approval
 
-Lines 390-396
+Lines 341-374
 
-Asked as: legacy PO not showing; manually entered old PO; imported legacy order access; old manual order hidden; legacy claim needed
+Asked as: second approver can't see PO; PO waiting second sign-off; why I can't see PO to approve; can't find PO needing second approval
 
-A purchase order entered manually from legacy data (legacy_manual_entry = 1) is visible to holders of the legacy_po_create_update claim.
+A holder of the PO approver claim sees an Unapproved, non-rejected PO that has its first approval and no second approval when all of the following hold. Their divisions list is empty or contains the PO's division. They have a limit for the PO's kind. The kind's second-approval threshold is above 0. The PO's approval total (home currency when set) is above the threshold. Their limit is above the threshold and at least the approval total. This check has no timeout.
 
-## Group purchase orders are visible to super_po and admin holders
+## Second-stage eligibility needs division, threshold and limit
 
-Lines 398-405
+Lines 351-371
 
-Asked as: PO group orders hidden; see all group purchase orders; group PO not visible; admin can't see group orders; group order access
+Asked as: not eligible for second approval; division blocks my approval; my limit too low for second approval; second approval eligibility
 
-Holders of the super_po or admin claim can see every purchase order that belongs to a PO group (po_group), in any status.
+An approver is eligible for second approval only if their divisions list is empty or includes the PO's division. The PO's approval total (home currency when set) must exceed the kind's second approval threshold, which must be above 0. The approver's limit for the kind must be above the threshold and at least the approval total.
 
-## Pending queue is narrower than visibility
+## Revisions are visible to everyone signed in
 
-Lines 407-416
+Lines 376-383
 
-Asked as: I can see but not approve; not in my approval queue; visible but not pending; why PO not in my list; can view not action
+Asked as: revised PO looks deleted; resubmitted PO missing; PO disappeared after edit; PO gone while awaiting approval
 
-A purchase order appears in a person's pending queue only if it is Unapproved and not rejected, and one of the stage 1, owner self-approval, stage 2 priority or stage 2 fallback paths applies. Being able to see a purchase order does not make it pending for that person.
+A revised PO is an Unapproved PO that has a po_number. Any signed-in user can see it, so it does not look deleted while it waits for approval again. This does not make it actionable.
 
-## Pending queue shows only unapproved, not-rejected purchase orders
+## Legacy manual POs are visible to the legacy claim
 
-Lines 415-419
+Lines 385-391
 
-Asked as: rejected PO still in queue; approved PO in pending list; PO left my queue; pending list shows old order; actionable orders only
+Asked as: legacy PO not showing; manual entry PO hidden; old manual PO access; legacy claim PO visibility
 
-A purchase order is actionable now only if its status is Unapproved and it is not rejected. Once rejected, it leaves every approver's pending queue.
+A PO entered manually in the legacy way (legacy_manual_entry = 1) is visible to holders of the legacy_po_create_update claim.
 
-## Stage 1 pending: the assigned approver
+## Super PO and admin see group POs in every status
 
-Lines 416-463
+Lines 393-400
 
-Asked as: PO waiting for my approval; first approval pending for me; why my approval list is empty; assigned approver pending; stage one approval queue
+Asked as: group PO not visible; admin can't see group PO; super PO sees all group POs; unapproved group PO access
 
-A first-stage purchase order is pending for its assigned approver if its division is in their divisions (an empty list means any division) and they have a limit for its kind. If the amount is within the second-approval threshold (or there is no threshold), it is pending for them regardless of their limit. If the amount is above a positive threshold, it is pending only when their limit is above 0 and below the amount. If the creator is the assigned approver, a limit above 0 is enough, even if it covers the amount.
+Holders of the super_po or admin claim see every purchase order that belongs to a PO group, in any status. This lets group creators follow the unapproved and closed ones, which belong to the staff member they were created for.
 
-## Single-stage approval needs division match and a limit
+## Stage 1 pending queue for the assigned approver
 
-Lines 421-463
+Lines 410-459
 
-Asked as: approval not showing division; approver division missing; no limit so no approval; single stage approval queue; division match for approval
+Asked as: PO not in my approval queue; approval queue empty; where to find POs to approve; PO missing from to-approve list
 
-A first-stage approver sees a PO in pending only if their approver division list is empty or includes the PO's division, and a limit exists for the PO's kind. In single-stage cases (no threshold, or amount not above it) no further limit comparison is made.
+An Unapproved, non-rejected PO with no first approval appears in its assigned approver's pending queue when the approver's limit applies. The approver's divisions must be empty or include the PO's division, and the approver must have a limit for the PO's kind. A PO below the second-approval threshold needs no further check. A PO above the threshold appears only if the approver's limit is above 0 and below the approval total. The PO's own requester, if also the approver, still sees it with any limit above 0.
 
-## Dual-stage first approver needs a positive limit below the amount
+## Rejected POs are never pending
 
-Lines 438-454
+Lines 411-413
 
-Asked as: amount too big for my limit; first approval over my limit; can't approve large PO; limit below amount; dual stage approval amount
+Asked as: rejected PO still in queue; rejected PO in pending list; why rejected PO to approve; rejected PO shows as pending
 
-When the amount is above the second approval threshold, the assigned first approver acts only with a limit above 0 that is below the full amount. The creator who is the assigned approver also qualifies with any limit above 0.
+A PO appears in the pending queue only if it is Unapproved and not rejected.
 
-## Owner approves their own small Capital or Project PO
+## Stage 1 approver needs division and a covering limit
 
-Lines 465-490
+Lines 414-459
 
-Asked as: approve my own PO without claim; self approve small order; I created it can I approve; own capital PO approval; owner approval without approver claim
+Asked as: first approval PO not listed; division stops PO in queue; approver limit too low to see PO; PO missing from my first approval
 
-A creator who is also the assigned approver can act on their own first-stage PO without the PO approver claim. They need the time claim and an active admin profile. The PO must be a Capital PO with no job, or a Project PO with a job (a capital kind with a job counts as project). Its amount must be below the no-PO expense limit, which must be in force, and above no positive second-approval threshold. Computer and other kinds are excluded.
+The assigned first approver sees the PO in their pending queue only if their divisions list is empty or includes the PO's division and they have a limit for the kind. Single-stage POs (amount not above the threshold) qualify. A dual-stage PO qualifies when the approver's limit is above 0 but below the amount. The requester also qualifies on a dual-stage PO when their own limit is above 0.
 
-## Owner self-approval requires amount under the no-PO limit
+## Owner self-approval of a small Capital or Project PO
 
-Lines 475-490
+Lines 460-485
 
-Asked as: self approve over limit; no-PO limit self approval; own PO amount too high; owner approval amount limit; self approval cap
+Asked as: approve my own small PO; self approve capital PO; my own project PO in queue; owner approval small PO
 
-The owner of a PO who is also its assigned approver sees it in the pending queue only when the approval total (home currency when set) is strictly below the no-PO expense limit, and that limit is above 0. When the limit is 0 (not in force), the path never applies.
+A creator who is also the assigned approver sees their own PO in the pending queue without holding the PO approver claim. They need the time claim. The PO must be Capital with no job, or Project or Capital with a job. Its approval total must be strictly below the no-PO expense limit, and that limit must be above 0. It must not need a second approval, which means the total is not above the kind's threshold. Computer and other kinds are excluded.
 
-## Owner self-approval kinds: Capital without job, Project or Capital with job
+## Owner self-approval conditions
 
-Lines 479-482
+Lines 470-484
 
-Asked as: self approve computer PO; which PO types I approve myself; self approval kind excluded; owner approval project types; can't self approve computer order
+Asked as: why can't approve my own PO; owner approval Computer PO; self approval below no PO limit; own PO needs second approval
 
-Owner self-approval applies to a Capital PO with no job, or a PO with a job whose kind is Project or Capital. Computer and all other kinds are excluded, with or without a job.
+An owner who is the assigned approver can approve their own PO only with the time claim. The PO must be a Capital PO with no job, or a Project or Capital kind PO with a job. Its amount must be below the no-PO limit (which must be above 0), and it must not need a second approval. Other kinds, such as Computer, are excluded.
 
-## Owner self-approval excluded when a second approval is needed
+## Stage 2 priority second approver pending queue
 
-Lines 485-489
+Lines 486-491
 
-Asked as: self approve needs second approval; owner approval threshold exceeded; still needs second approver; self approval over second threshold; owner approval blocked by threshold
+Asked as: PO waiting for my sign off; second approver queue; PO after first approval queue; priority second approver list
 
-Owner self-approval does not apply when the kind's second approval threshold is above 0 and the approval total exceeds it. Equal to the threshold still qualifies.
+After first approval and before second approval, a non-rejected Unapproved PO appears in the pending queue of its priority second approver.
 
-## Stage 2 priority second approver acts first
+## Stage 2 fallback queue after timeout
 
-Lines 491-496
+Lines 492-516
 
-Asked as: who approves second; priority second approver; second approval waiting for me; next approver after first approval; second stage approver first
+Asked as: second approval timeout; approval stuck too long; others can approve after timeout; PO waiting too long for second approval
 
-After first approval and before second approval, a non-rejected Unapproved purchase order is pending for its priority second approver.
-
-## Stage 2 fallback after timeout
-
-Lines 497-522
-
-Asked as: priority approver did not act; approval timed out who else; second approval after timeout; others can approve after delay; fallback second approver
-
-Once the timeout hours have passed since first approval (timeoutHours), other eligible second approvers can also act on the purchase order. They must meet the same division, threshold and limit conditions as for second-stage visibility.
+Once the first approval is older than the timeout in hours, any eligible second approver sees the PO in their pending queue. The approver must be eligible by division, kind limit and threshold. The PO total must be above the threshold. Their limit must be above the threshold and at least the total. Before the timeout only the priority second approver sees it.

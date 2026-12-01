@@ -1,68 +1,76 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/helpcorpus/collections/job_attachments.md","sha256":"d96c35f93fbb52cdde59d2a3376e85d0796befa16d5b1025162731bc9d2ac499","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/helpcorpus/collections/job_attachments.md","sha256":"2db309d747f262687fa3e6324b1a14087899599e4ba89c7b6b97dfbda095f520","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/helpcorpus/collections/job_attachments.md
 
 ## Who can list or view job attachments
 
-Lines 10-16
+Lines 9-17
 
-Asked as: who can see attachments; view job attachments permission; attachment access rules; why can't I see the attachment
+Asked as: who can see attachment; can't open attached file; view job attachment permission; attachment not showing for me; access to project request pdf
 
-A person must be signed in and have an active admin profile (admin_profiles_via_uid.active). For an attachment on a project request, the request's creator passes. The request's approver passes only with the project authorization claim. Anyone with the job claim passes. For an attachment on a job, anyone with the job claim or the admin claim passes. The attachment's assigned approver (assigned_approver) passes only with the project authorization claim. The view rule is the same filter as the list rule.
+A signed-in person can list or view an attachment only if it passes one of two tests, depending on whether the attachment belongs to a project request or to a job. For an attachment on a project request (request), the request's creator passes. The request's approver passes only with the project authorization claim. Anyone with the job claim (procurement) also passes. For an attachment on a job (job), procurement (the job claim) passes, and so does anyone with the admin claim. The attachment's assigned approver (assigned_approver) passes only with the project authorization claim. Anyone else cannot list or view it.
 
-## Nobody can create, update or delete attachments through the API
+## Nobody creates, updates or deletes job attachments through the API
 
-Lines 21-29
+Lines 19-29
 
-Asked as: cannot edit attachment; delete attachment via API; api update attachment forbidden; modify attachments not allowed
+Asked as: upload attachment via api; api can't edit attachment; delete attachment through api; api write access attachments; change attachment with script
 
-The job_attachments collection has no create, update or delete rule. Nobody can do these actions through the API, except a PocketBase superuser. Turbo's own server code can still do them.
+No rule allows creating, updating or deleting a job attachment through the API. Only a PocketBase superuser can do these actions through the API. Turbo's own server code can still do them.
 
 ## Attachment document must be a PDF up to 20 MB
 
 Lines 40-40
 
-Asked as: upload pdf size limit; attachment file too large; only pdf files allowed; 20 MB upload limit
+Asked as: attach a word document; file too big to attach; upload size limit pdf; attach scanned image; only pdf accepted
 
-The document field is required and holds one file. The file must be a PDF (application/pdf) and at most 20971520 bytes (20 MB).
+Each attachment holds exactly one document (document), which is required. It must be a PDF (application/pdf) and at most 20971520 bytes (20 MB).
 
-## Document hash format and uniqueness
+## Document hash is required and must be unique
 
 Lines 41-41
 
-Asked as: duplicate document upload; document already attached; same file uploaded twice; invalid document hash
+Asked as: duplicate pdf upload; same file attached twice; file already uploaded; attachment hash conflict; re-upload same document
 
-The document_hash field is required and must be 64 lowercase hexadecimal characters. A unique index means two attachments cannot have the same document hash, so Turbo refuses a document that is already attached.
+Each attachment needs a document hash (document_hash) of 64 lowercase hex characters. Two attachments cannot have the same hash, so the same PDF cannot be attached twice.
+
+## Attachment uploader is required
+
+Lines 42-42
+
+Asked as: who uploaded attachment; missing uploader on attachment; attachment without uploader; record who attached file
+
+Every attachment must record who uploaded it (uploader).
 
 ## Attachment status values
 
 Lines 45-45
 
-Asked as: attachment status options; allowed attachment states; what statuses can attachment have; attachment status missing
+Asked as: attachment status options; invalid attachment state; status pending approved rejected; attachment stuck in status
 
-The status of an attachment is required and is one of Pending, Approved or Rejected.
+An attachment's status (status) is required and is one of Pending, Approved or Rejected.
 
 ## One attachment per project request
 
 Lines 67-67
 
-Asked as: second attachment on request; request already has attachment; only one file per request; attach another file to request
+Asked as: second attachment on request; add another file to request; request already has attachment; replace request attachment
 
-A unique index allows a project request to have only one attachment (idx_attachment_request). The index does not apply to attachments with no request.
+A project request can have only one attachment. Two attachments cannot share the same request (idx_attachment_request).
 
 ## One unapproved attachment per job at a time
 
 Lines 68-68
 
-Asked as: cannot add attachment to job; job already has pending attachment; job attachment blocked; rejected attachment still open on job
+Asked as: job already has pending attachment; two unapproved files on job; can't add attachment to job; rejected attachment blocking upload; multiple approved attachments per job
 
-A job can have only one attachment whose status is not Approved (idx_attachment_pending_job). A job needs its Pending or Rejected attachment to be resolved before another one is added.
+A job can have only one attachment whose status is not Approved, so a Pending and a Rejected attachment cannot both exist on the same job. A job can have many Approved attachments (idx_attachment_pending_job).
 
-## Approval sequence is unique per job for approved attachments
+## Approved attachments on a job have unique sequence numbers
 
 Lines 69-69
 
-Asked as: duplicate approval sequence; approval number already used; same sequence on two approved; approval sequence conflict
+Asked as: duplicate approval number; sequence number clash; same approval sequence on job; approval numbering conflict
 
-Two approved attachments on the same job cannot have the same approval_sequence (idx_attachment_sequence). The index applies only to attachments with a job and status Approved.
+Among Approved attachments on the same job, each approval sequence number (approval_sequence) must be different (idx_attachment_sequence).

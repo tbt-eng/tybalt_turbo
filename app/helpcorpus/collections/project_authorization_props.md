@@ -7,25 +7,25 @@
 ## Who can list the records (list rule): project_authorization_props
 
 ```
-@request.auth.id != '' && @request.auth.admin_profiles_via_uid.active = true && @request.auth.user_claims_via_uid.cid.name ?= 'admin'
+@request.auth.id != '' && @request.auth.user_claims_via_uid.cid.name ?= 'admin'
 ```
 
 ## Who can view one record (view rule): project_authorization_props
 
 ```
-@request.auth.id != '' && @request.auth.admin_profiles_via_uid.active = true && @request.auth.user_claims_via_uid.cid.name ?= 'admin'
+@request.auth.id != '' && @request.auth.user_claims_via_uid.cid.name ?= 'admin'
 ```
 
 ## Who can create a record (create rule): project_authorization_props
 
 ```
-@request.auth.id != '' && @request.auth.admin_profiles_via_uid.active = true && @request.auth.user_claims_via_uid.cid.name ?= 'admin'
+@request.auth.id != '' && @request.auth.user_claims_via_uid.cid.name ?= 'admin'
 ```
 
 ## Who can update a record (update rule): project_authorization_props
 
 ```
-@request.auth.id != '' && @request.auth.admin_profiles_via_uid.active = true && @request.auth.user_claims_via_uid.cid.name ?= 'admin'
+@request.auth.id != '' && @request.auth.user_claims_via_uid.cid.name ?= 'admin'
 ```
 
 ## Who can delete a record (delete rule): project_authorization_props

@@ -7,13 +7,13 @@
 ## Who can list the records (list rule): job_attachments
 
 ```
-@request.auth.id != '' && @request.auth.admin_profiles_via_uid.active = true && ((request != '' && (request.creator = @request.auth.id || request.approver = @request.auth.id && @request.auth.user_claims_via_uid.cid.name ?= 'project_authorization' || @request.auth.user_claims_via_uid.cid.name ?= 'job')) || (job != '' && (@request.auth.user_claims_via_uid.cid.name ?= 'job' || @request.auth.user_claims_via_uid.cid.name ?= 'admin' || assigned_approver = @request.auth.id && @request.auth.user_claims_via_uid.cid.name ?= 'project_authorization')))
+@request.auth.id != '' && ((request != '' && (request.creator = @request.auth.id || request.approver = @request.auth.id && @request.auth.user_claims_via_uid.cid.name ?= 'project_authorization' || @request.auth.user_claims_via_uid.cid.name ?= 'job')) || (job != '' && (@request.auth.user_claims_via_uid.cid.name ?= 'job' || @request.auth.user_claims_via_uid.cid.name ?= 'admin' || assigned_approver = @request.auth.id && @request.auth.user_claims_via_uid.cid.name ?= 'project_authorization')))
 ```
 
 ## Who can view one record (view rule): job_attachments
 
 ```
-@request.auth.id != '' && @request.auth.admin_profiles_via_uid.active = true && ((request != '' && (request.creator = @request.auth.id || request.approver = @request.auth.id && @request.auth.user_claims_via_uid.cid.name ?= 'project_authorization' || @request.auth.user_claims_via_uid.cid.name ?= 'job')) || (job != '' && (@request.auth.user_claims_via_uid.cid.name ?= 'job' || @request.auth.user_claims_via_uid.cid.name ?= 'admin' || assigned_approver = @request.auth.id && @request.auth.user_claims_via_uid.cid.name ?= 'project_authorization')))
+@request.auth.id != '' && ((request != '' && (request.creator = @request.auth.id || request.approver = @request.auth.id && @request.auth.user_claims_via_uid.cid.name ?= 'project_authorization' || @request.auth.user_claims_via_uid.cid.name ?= 'job')) || (job != '' && (@request.auth.user_claims_via_uid.cid.name ?= 'job' || @request.auth.user_claims_via_uid.cid.name ?= 'admin' || assigned_approver = @request.auth.id && @request.auth.user_claims_via_uid.cid.name ?= 'project_authorization')))
 ```
 
 ## Who can create a record (create rule): job_attachments

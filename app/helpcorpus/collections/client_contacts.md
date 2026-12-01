@@ -20,14 +20,14 @@
 
 ```
 @request.auth.id != "" &&
-@request.auth.user_claims_via_uid.cid.name ?= 'job' && @request.auth.admin_profiles_via_uid.active = true
+@request.auth.user_claims_via_uid.cid.name ?= 'job'
 ```
 
 ## Who can update a record (update rule): client_contacts
 
 ```
 @request.auth.id != "" &&
-@request.auth.user_claims_via_uid.cid.name ?= 'job' && @request.auth.admin_profiles_via_uid.active = true
+@request.auth.user_claims_via_uid.cid.name ?= 'job'
 ```
 
 ## Who can delete a record (delete rule): client_contacts
@@ -36,7 +36,7 @@
 (@request.auth.id != "" &&
 @request.auth.user_claims_via_uid.cid.name ?= 'job' &&
 // prevent deletion of contacts if there are referencing jobs
-@collection.jobs.contact != id) && @request.auth.admin_profiles_via_uid.active = true && @collection.job_requests.contact != id && @collection.client_invoicing_information.contact != id
+@collection.jobs.contact != id) && @collection.job_requests.contact != id && @collection.client_invoicing_information.contact != id
 ```
 
 ## Fields: client_contacts

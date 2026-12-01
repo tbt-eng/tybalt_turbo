@@ -7,31 +7,31 @@
 ## Who can list the records (list rule): client_invoicing_information
 
 ```
-@request.auth.id != '' && @request.auth.admin_profiles_via_uid.active = true
+@request.auth.id != ''
 ```
 
 ## Who can view one record (view rule): client_invoicing_information
 
 ```
-@request.auth.id != '' && @request.auth.admin_profiles_via_uid.active = true
+@request.auth.id != ''
 ```
 
 ## Who can create a record (create rule): client_invoicing_information
 
 ```
-@request.auth.id != '' && @request.auth.admin_profiles_via_uid.active = true && (@request.auth.user_claims_via_uid.cid.name ?= 'job' || @request.auth.user_claims_via_uid.cid.name ?= 'time')
+@request.auth.id != '' && (@request.auth.user_claims_via_uid.cid.name ?= 'job' || @request.auth.user_claims_via_uid.cid.name ?= 'time')
 ```
 
 ## Who can update a record (update rule): client_invoicing_information
 
 ```
-@request.auth.id != '' && @request.auth.admin_profiles_via_uid.active = true && @request.auth.user_claims_via_uid.cid.name ?= 'job'
+@request.auth.id != '' && @request.auth.user_claims_via_uid.cid.name ?= 'job'
 ```
 
 ## Who can delete a record (delete rule): client_invoicing_information
 
 ```
-@request.auth.id != '' && @request.auth.admin_profiles_via_uid.active = true && @request.auth.user_claims_via_uid.cid.name ?= 'job' && @collection.jobs.invoicing_information != id && @collection.job_requests.invoicing_information != id
+@request.auth.id != '' && @request.auth.user_claims_via_uid.cid.name ?= 'job' && @collection.jobs.invoicing_information != id && @collection.job_requests.invoicing_information != id
 ```
 
 ## Fields: client_invoicing_information

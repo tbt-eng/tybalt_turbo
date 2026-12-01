@@ -1,68 +1,68 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/helpcorpus/collections/job_requests.md","sha256":"b9aad083b3281a15ca0647eeeb74d5b9ebbf4817286a90d9ecd6ef512c7a419d","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/helpcorpus/collections/job_requests.md","sha256":"10aa759cfd2b72c64c5949211b49580b2b0bb19ed5d2130a52432bdec791d9ef","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/helpcorpus/collections/job_requests.md
 
-## Who can list or view project requests
+## Who can list project requests
 
-Lines 9-17
+Lines 7-11
 
-Asked as: who can see project request; can't view job request; project request access denied; see requests from other creators
+Asked as: list project requests; can't see my project requests; who can see all requests; approver can't see request; requests missing from my list
 
-Only signed-in staff with an active admin profile (admin_profiles_via_uid.active = true) can list or view a project request (job_requests record). They must also pass one of three tests. They created the request (creator), or they hold the procurement claim (the job claim), or they are the request's selected approver (approver) and hold the project_authorization claim.
+A signed-in person can list a project request (job_requests record) if they created it. Procurement (the job claim) can list all project requests. The approver chosen on a request can list it only if that person also holds the project_authorization claim.
+
+## Who can view one project request
+
+Lines 13-17
+
+Asked as: view one project request; can't open a request; request access denied; see details of a request; approver can't open request
+
+A signed-in person can view a project request if they created it. Procurement (the job claim) can view any project request. The request's approver can view it only if that person also holds the project_authorization claim. These are the same conditions as for listing.
 
 ## Nobody can create project requests through the API
 
 Lines 19-21
 
-Asked as: can't create project request; add new job request; no create button for request; create request via API
+Asked as: create project request via API; API can't add request; POST new project request; cannot insert request through API; add a request programmatically
 
-The job_requests collection has no create rule, so nobody can create a project request through the API. Only a PocketBase superuser or Turbo's own server code can create one.
+No access rule allows creating a project request (job_requests record) through the API. Only a PocketBase superuser can. Turbo's own server code can still create one.
 
 ## Nobody can update project requests through the API
 
 Lines 23-25
 
-Asked as: can't edit project request; change request after submitting; update job request fails; edit request details
+Asked as: update project request API; edit request through API; API change to request fails; patch project request; modify request via API
 
-The job_requests collection has no update rule, so nobody can edit a project request through the API. Only a PocketBase superuser or Turbo's own server code can change one.
+No access rule allows updating a project request (job_requests record) through the API. Only a PocketBase superuser can. Turbo's own server code can still update one.
 
 ## Nobody can delete project requests through the API
 
 Lines 27-29
 
-Asked as: delete project request; remove a job request; can't delete request; get rid of request
+Asked as: delete project request API; remove request through API; API request deletion blocked; erase project request; API won't delete request
 
-The job_requests collection has no delete rule, so nobody can delete a project request through the API. Only a PocketBase superuser or Turbo's own server code can delete one.
+No access rule allows deleting a project request (job_requests record) through the API. Only a PocketBase superuser can. Turbo's own server code can still delete one.
 
 ## Project request status values
 
 Lines 39-40
 
-Asked as: request status options; what status can a request have; project request stage values; project active or closed
+Asked as: project request status options; allowed request status values; what statuses can a request have; project status Active or Closed; request status invalid value
 
-A project request's status (status) is required and is one of Draft, Awaiting approval, Awaiting creation, Rejected or Recalled. The optional project_status is Active or Closed.
+A project request's status (status) is required and has one of five values: Draft, Awaiting approval, Awaiting creation, Rejected or Recalled. The project status (project_status), when set, is Active or Closed.
 
 ## Submission token format
 
 Lines 42-42
 
-Asked as: submission token invalid; token too long; submission code format; request token error
+Asked as: submission token wrong length; submission token format; token letters and digits only; invalid submission code; request token rejected
 
-The submission_token of a project request must be 32 characters of lowercase letters and digits (a-z, 0-9) at most.
+The submission token (submission_token) on a project request must be 32 characters made of lowercase letters and digits (a-z, 0-9).
 
-## Project value is a whole number
+## Project request notes and scope limits
 
-Lines 65-68
+Lines 68-70
 
-Asked as: project value decimal error; project amount with cents; fn agreement yes or no; project value not accepted
+Asked as: request notes too short; notes character limit; scope of services too long; scope text max length; fn agreement answer yes no
 
-A project request's project_value must be a whole number (onlyInt). The fn_agreement_answer field accepts only Yes or No.
-
-## Project request notes and scope length limits
-
-Lines 69-70
-
-Asked as: notes too short; scope of services too long; request notes character limit; scope text limit exceeded
-
-Notes (notes) must be 10 to 1000 characters when filled in. Scope of Services (scope_of_services) can have at most 5000 characters.
+The notes (notes) on a project request must be 10 to 1000 characters long when filled in. The Scope of Services (scope_of_services) can have at most 5000 characters. The answer in fn_agreement_answer is either Yes or No.

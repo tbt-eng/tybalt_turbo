@@ -69,7 +69,7 @@ The owner (`uid`) of a purchase order may be its final approver, without the `po
 
 It does not use `po_approver`, `po_approver_props` or divisions, and it makes the owner an approver of their own PO only. It never adds anyone to the pools of another person's PO.
 
-- `utilities.OwnerSelfApprovalApplies` is the rule. `utilities.GetPOApproverPolicyForOwner` builds the policy for a PO's owner and applies it, so `IsValidFirstStageViaBypass(approver, uid)` accepts the owner. Save validation, the approve and reject routes and the approvers endpoint use it. `po_visibility_base.sql` repeats the rule for the pending queue, with the limit bound as `ownerSelfApprovalLimit`.
+- `utilities.OwnerSelfApprovalApplies` is the rule. `utilities.GetPOApproverPolicyForOwner` builds the policy for a PO's owner and applies it, so `IsValidFirstStageViaBypass(approver, uid)` accepts the owner. Save validation, the approve and reject routes and the approvers endpoint use it. `po_visibility_base.sql` repeats the rule for the pending queue, with the limit bound as `ownerSelfApprovalLimit`. There the owner is the signed-in caller, who is always active, so the query does not check the admin profile.
 - `GET /api/purchase_orders/approvers` adds the requester to the list. The editor treats them as it treats a requester in the pool: it hides the Approver field and saves the owner as `approver`.
 - Saving never approves. The owner then runs the normal approve action.
 - The PO group upload does not offer the owner, because the owner differs from row to row.

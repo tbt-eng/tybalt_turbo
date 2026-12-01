@@ -7,13 +7,13 @@
 ## Who can list the records (list rule): job_requests
 
 ```
-@request.auth.id != '' && @request.auth.admin_profiles_via_uid.active = true && (creator = @request.auth.id || @request.auth.user_claims_via_uid.cid.name ?= 'job' || (approver = @request.auth.id && @request.auth.user_claims_via_uid.cid.name ?= 'project_authorization'))
+@request.auth.id != '' && (creator = @request.auth.id || @request.auth.user_claims_via_uid.cid.name ?= 'job' || (approver = @request.auth.id && @request.auth.user_claims_via_uid.cid.name ?= 'project_authorization'))
 ```
 
 ## Who can view one record (view rule): job_requests
 
 ```
-@request.auth.id != '' && @request.auth.admin_profiles_via_uid.active = true && (creator = @request.auth.id || @request.auth.user_claims_via_uid.cid.name ?= 'job' || (approver = @request.auth.id && @request.auth.user_claims_via_uid.cid.name ?= 'project_authorization'))
+@request.auth.id != '' && (creator = @request.auth.id || @request.auth.user_claims_via_uid.cid.name ?= 'job' || (approver = @request.auth.id && @request.auth.user_claims_via_uid.cid.name ?= 'project_authorization'))
 ```
 
 ## Who can create a record (create rule): job_requests

@@ -67,12 +67,6 @@ func TestPurchaseOrdersVisibilityRules(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Generate token for inactive Tier TwoB-like user (active=0 in fixture)
-	inactiveTier2bToken, err := testutils.GenerateRecordToken("users", "inactive2@poapprover.com")
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	// Generate token for Hal (project_max and max_amount both 1000000)
 	halToken, err := testutils.GenerateRecordToken("users", "hal@2005.com")
 	if err != nil {
@@ -969,17 +963,34 @@ func TestPurchaseOrdersVisibilityRules(t *testing.T) {
 			},
 		},
 		{
-			Name:   "inactive admin profile cannot qualify second-stage visibility",
+			// The visibility query does not check that the caller is active: a
+			// signed-in caller always is. Tier TwoB can see this PO while active
+			// (see the scenario above). Deactivating them revokes the token they
+			// hold, so the request is refused before visibility is computed.
+			Name:   "deactivated second-stage approver's held token is refused",
 			Method: http.MethodGet,
 			URL:    "/api/purchase_orders/visible/stg2within24h01",
 			Headers: map[string]string{
-				"Authorization": inactiveTier2bToken,
+				"Authorization": tier2bToken,
 			},
-			ExpectedStatus: http.StatusNotFound,
-			ExpectedContent: []string{
-				`"code":"po_not_found_or_not_visible"`,
+			ExpectedStatus:  http.StatusUnauthorized,
+			ExpectedContent: []string{`"status":401`},
+			TestAppFactory: func(tb testing.TB) *tests.TestApp {
+				app := testutils.SetupTestApp(tb)
+				// Test-time change to fixture data: Tier TwoB's admin profile
+				// (apfxtr000000006) is made inactive. The fixture row lacks fields
+				// that a full save validates, so it is saved without validation;
+				// the hook that revokes tokens runs on every save.
+				profile, err := app.FindRecordById("admin_profiles", "apfxtr000000006")
+				if err != nil {
+					tb.Fatal(err)
+				}
+				profile.Set("active", false)
+				if err := app.SaveNoValidate(profile); err != nil {
+					tb.Fatal(err)
+				}
+				return app
 			},
-			TestAppFactory: testutils.SetupTestApp,
 		},
 		{
 			Name:   "visible purchase order response includes reviewed project authorization and budget coverage flags",
