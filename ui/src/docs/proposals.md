@@ -33,7 +33,7 @@ The plus button beside **Jobs** also has **Find the proposal**. Each row shows t
 
 Procurement opens the proposal and selects **Edit Job**.
 
-The proposal's manager or alternate manager can select **Edit allocations** to change the division hours.
+The proposal's manager or alternate manager can select **Edit divisions** to change the divisions on the job.
 
 Procurement can still change a **No Bid** proposal. Nobody can change a **Cancelled** proposal.
 

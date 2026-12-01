@@ -83,6 +83,8 @@ export interface JobDetails {
   time_and_materials: boolean;
   outstanding_balance: number;
   outstanding_balance_date: string;
+  // Each division on the job. The API still sends its stored hours, which
+  // Turbo no longer shows (issue #219).
   allocations:
     { id: string; division: { id: string; code: string; name: string }; hours: number }[] | null;
   projects: JobRef[] | null;

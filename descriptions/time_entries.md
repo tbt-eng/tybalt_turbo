@@ -95,7 +95,9 @@ This means time entries no longer always derive branch from
 
 - When a job is present, the job must exist and be valid for time tracking.
 - When a job is present, `role` is required.
-- When a job is present, the selected division must be allocated to that job.
+- When a job is present, the selected division must be on that job: the job
+  has a `job_time_allocations` row for it. The row's hours are not read, so a
+  division with 0 hours counts.
 - If a referenced job exists but has no `branch`, the create/update is rejected.
 - Branch claim enforcement (`branches.allowed_claims`, e.g. `corporate_branch`)
   applies only when the branch is not inherited from the job. A branch forced

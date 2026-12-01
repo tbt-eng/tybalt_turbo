@@ -69,7 +69,7 @@ A `flow` block draws cards that show who acts and what happens next. Each line h
 
 ````markdown
 ```flow
-You | Create the request | Enter the details and division hours.
+You | Create the request | Enter the details and divisions.
 Approver | Approve or reject | Check the request.
 Note: Rejected? Edit the request and submit it again.
 ```

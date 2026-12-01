@@ -392,7 +392,7 @@ func validateRequestComplete(app core.App, r *core.Record, checkAuthority bool) 
 	}
 	inputs := []JobAllocationUpdate{}
 	for _, a := range allocs {
-		inputs = append(inputs, JobAllocationUpdate{a.GetString("division"), a.GetFloat("hours")})
+		inputs = append(inputs, JobAllocationUpdate{Division: a.GetString("division")})
 	}
 	if err = validateRequestAllocationInputs(app, inputs, true); err != nil {
 		return nil, err
@@ -419,14 +419,9 @@ func validateRequestAllocationInputs(app core.App, allocs []JobAllocationUpdate,
 	if err := validateAllocationInputs(allocs); err != nil {
 		return err
 	}
+	// Hours are not checked: Turbo no longer takes them (issue #219), and a
+	// save keeps the stored hours of each division that stays.
 	for _, a := range allocs {
-		if math.IsNaN(a.Hours) || math.IsInf(a.Hours, 0) {
-			return workflowError("Invalid allocation hours.")
-		}
-		// Job allocations store whole hours, so a request must use them too.
-		if a.Hours != math.Trunc(a.Hours) {
-			return workflowError("Allocation hours must be whole numbers.")
-		}
 		d, err := app.FindRecordById("divisions", a.Division)
 		if err != nil {
 			return workflowError("Select a valid division.")
@@ -519,11 +514,7 @@ func requestSaveHandler(app core.App) func(*core.RequestEvent) error {
 			if err != nil {
 				return err
 			}
-			existing := []existingJobAllocation{}
-			for _, a := range old {
-				existing = append(existing, existingJobAllocation{a.GetString("division"), a.GetFloat("hours")})
-			}
-			allocationChanged := input.Allocations != nil && allocationsDiffer(existing, input.Allocations)
+			allocationChanged := input.Allocations != nil && allocationsDiffer(rowDivisions(old), input.Allocations)
 			if input.Allocations != nil {
 				if err = validateRequestAllocationInputs(tx, input.Allocations, false); err != nil {
 					return err
@@ -562,23 +553,19 @@ func requestSaveHandler(app core.App) func(*core.RequestEvent) error {
 				return err
 			}
 			if allocationChanged {
-				for _, a := range old {
-					if err = tx.DeleteWithContext(workflowContext(e.Request.Context()), a); err != nil {
-						return err
-					}
-				}
 				c, err := tx.FindCollectionByNameOrId("job_request_allocations")
 				if err != nil {
 					return err
 				}
-				for _, a := range input.Allocations {
+				// A division that stays keeps its row and its hours. A new
+				// division gets 0 hours.
+				newRow := func() *core.Record {
 					row := core.NewRecord(c)
 					row.Set("request", r.Id)
-					row.Set("division", a.Division)
-					row.Set("hours", a.Hours)
-					if err = tx.SaveWithContext(workflowContext(e.Request.Context()), row); err != nil {
-						return err
-					}
+					return row
+				}
+				if err = saveDivisionRows(tx, workflowContext(e.Request.Context()), old, input.Allocations, newRow); err != nil {
+					return err
 				}
 			}
 			id = r.Id

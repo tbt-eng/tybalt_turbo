@@ -112,13 +112,14 @@ await runBrowserHarness(
     const edit = `${origin}/jobs/${job.id}/edit`;
     const description = () => page.getByLabel("Description", { exact: true });
     const invoice = () => page.locator('select[name="invoicing_information"]');
-    const hours = () => page.getByRole("spinbutton", { name: "Hours for division 1" });
+    const removeDivision = () => page.getByRole("button", { name: "Remove", exact: true });
     const manage = () =>
       page.getByRole("button", { name: "Manage client contacts and invoicing", exact: true });
     const assertDraft = async (profileId) => {
       await invoice().waitFor();
       assert.equal(await description().inputValue(), "Unsaved job scope");
-      assert.equal(await hours().inputValue(), "12");
+      // The draft removed the job's only division; a reload would show it again.
+      assert.equal(await removeDivision().count(), 0);
       assert.equal(await invoice().inputValue(), profileId);
       assert.equal(
         await invoice().getAttribute("required"),
@@ -141,10 +142,10 @@ await runBrowserHarness(
       true,
       "value changes to an existing project require approval",
     );
-    await hours().fill("12.5");
-    assert.equal(await hours().evaluate((input) => input.validity.stepMismatch), true);
-    await hours().fill("12");
-    assert.equal(await hours().getAttribute("step"), "1");
+    // Division hours are hidden (issue #219).
+    await removeDivision().waitFor();
+    assert.equal(await page.getByLabel(/hours/i).count(), 0);
+    await removeDivision().click();
     await page.getByRole("button", { name: "Create one", exact: true }).click();
     await page.getByRole("heading", { name: "Add invoicing profile", exact: true }).waitFor();
     await page.getByRole("button", { name: "Same as project contact", exact: true }).click();
@@ -236,6 +237,8 @@ await runBrowserHarness(
       { ids_to_absorb: [fixture.client.contacts[1].id] },
     ]);
     await page.getByLabel("Project Completion Date", { exact: false }).fill("2027-01-01");
+    await page.getByLabel("Add division", { exact: true }).fill("Engineering");
+    await page.getByText("ENG - Engineering", { exact: true }).click();
     await page
       .locator('form[enctype="multipart/form-data"]')
       .evaluate((form) => form.requestSubmit());
@@ -243,7 +246,7 @@ await runBrowserHarness(
     assert.equal(Object.hasOwn(jobWrites[0].job, "project_value"), false);
     assert.equal(jobWrites[0].job.client, client.id, "job payload retains the client");
     assert.equal(jobWrites[0].job.invoicing_information, fixture.createdProfile.id);
-    assert.equal(jobWrites[0].allocations[0].hours, 12);
+    assert.deepEqual(jobWrites[0].allocations, [{ division: "fy4i9poneukvq9u" }]);
     const clientField = page
       .locator("label")
       .filter({ hasText: /^Client$/ })
@@ -281,21 +284,21 @@ await runBrowserHarness(
     job.project_completion_date = "2027-01-01";
     await page.goto(edit);
     await page
-      .getByRole("heading", { name: `Edit allocations for ${job.number}`, exact: true })
+      .getByRole("heading", { name: `Edit divisions for ${job.number}`, exact: true })
       .waitFor();
-    assert.equal(await description().count(), 0, "managers without job change allocations only");
+    assert.equal(await description().count(), 0, "managers without job change divisions only");
     assert.equal(await page.getByRole("button", { name: "Create one", exact: true }).count(), 0);
     assert.equal(await manage().count(), 0);
-    // Changing only division hours needs no profile and sends only the allocations.
+    // A divisions-only save needs no profile and sends only the divisions.
     const writesBefore = jobWrites.length;
-    await hours().fill("14");
+    await removeDivision().waitFor();
     await page
       .locator('form[enctype="multipart/form-data"]')
       .evaluate((form) => form.requestSubmit());
     await page.getByText("Keep the draft open for inspection.", { exact: true }).waitFor();
     assert.equal(jobWrites.length, writesBefore + 1);
     assert.equal(jobWrites.at(-1).job, undefined, "an allocation-only save sends no job fields");
-    assert.equal(jobWrites.at(-1).allocations[0].hours, 14);
+    assert.deepEqual(jobWrites.at(-1).allocations, [{ division: "fy4i9poneukvq9u" }]);
     // The invoicing profile is optional, so a holder of job saves other
     // changes without one too.
     claims = ["job"];
@@ -317,5 +320,5 @@ await runBrowserHarness(
   { app: true },
 );
 console.log(
-  "Job billing: create/copy/reuse return, draft and whole-hour allocations retained, permissions and load failures checked.",
+  "Job billing: create/copy/reuse return, draft and divisions retained, permissions and load failures checked.",
 );

@@ -522,7 +522,7 @@
     {/if}
     {#if jobHasNoAllocations}
       <span class="flex w-full gap-2 bg-red-200 text-red-600">
-        This job has no division allocations configured. Contact an administrator.
+        This job has no divisions. Contact an administrator.
       </span>
     {/if}
     {#if item.job && item.job !== "" && $rateRoles.index !== null}

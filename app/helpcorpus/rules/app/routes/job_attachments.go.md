@@ -1,5 +1,5 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/job_attachments.go","sha256":"ff076ae5fe76006ef1d732ddd2fac64a755673a337e868f8407e094038c20598","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/job_attachments.go","sha256":"fc269b01094d78badb1b51636c654f8f0f8eb2dab3ef830711bf1f2f9a7d5b65","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/job_attachments.go
 
@@ -7,174 +7,270 @@
 
 Lines 25-57
 
-Asked as: pdf too big; file over 20 MB; upload not a pdf; wrong file type upload; only one pdf allowed
+Asked as: pdf file too big; upload more than one pdf; file must start with %PDF; pdf size limit 20 MB
 
-Turbo accepts one authorization PDF per upload. The file must be at most 20 MB, otherwise it says "The PDF must be at most 20 MB." The file must start with %PDF-, otherwise it says "Upload a valid PDF file." More than one file, or none where one is required, gives "Upload one authorization PDF."
+Turbo accepts one authorization PDF per upload. Uploading none or several gives 'Upload one authorization PDF.' A file over 20 MB gives 'The PDF must be at most 20 MB.' A file that does not start with %PDF- gives 'Upload a valid PDF file.'
 
-## Upload is optional when a correction keeps its PDF
+## Authorization PDF upload failure messages
+
+Lines 25-38
+
+Asked as: cannot read authorization file; upload fails with no file; request body too large; upload pdf error message
+
+Turbo refuses an authorization PDF upload with "Cannot read the authorization PDF." when it cannot read the form file. With a file required, it says "Upload one authorization PDF." unless exactly one file is sent. The request body is capped at 21 MB.
+
+## Optional PDF on value change correction
 
 Lines 28-35
 
-Asked as: no file needed on edit; edit without re-uploading pdf; keep old pdf on change; save correction without file
+Asked as: edit value change without new pdf; keep existing pdf when editing; optional pdf on correction; no file on edit
 
-When the PDF is not required (an edit to a value change) and no file is sent, Turbo accepts the request without a file and keeps the existing PDF. A missing file is not an error then.
+When the PDF is optional (editing an existing value change), a form without a file is accepted and the existing PDF stays. A missing file does not cause an error.
 
-## Same PDF cannot be used on two approvals
+## Duplicate authorization PDF is refused
 
 Lines 58-76
 
-Asked as: same pdf already used; pdf already attached elsewhere; duplicate authorization file; pdf used on another approval
+Asked as: pdf already uploaded elsewhere; same pdf used twice; duplicate pdf upload; pdf belongs to another request
 
-Turbo rejects a PDF whose hash matches another attachment, with "This PDF already belongs to a project request or job approval." If the other attachment belongs to an abandoned project request, the message names that request ID and tells the user to give it to an admin to resolve the duplicate.
+Turbo refuses a PDF whose content (hash) already belongs to another attachment, with 'This PDF already belongs to a project request or job approval.' If the other attachment belongs to an abandoned project request, the message names that request ID and says to give it to an admin to resolve the duplicate.
 
-## Attaching or removing a project request's authorization PDF
+## Removing a project request PDF needs no file
 
-Lines 77-152
+Lines 77-95
 
-Asked as: remove pdf from project request; replace project request pdf; upload pdf to request; pdf not saving on request
+Asked as: remove pdf from project request; delete attached pdf from request; invalid action data error; pdf removal needs no file
 
-A person who can edit the project request can upload or remove its authorization PDF, only while the request is editable and the version they hold is current. Removing when there is no attachment does nothing. Uploading the same PDF again only restores a missing file and changes nothing else. A new PDF clears any earlier approval on the attachment, records the uploader, the upload time and the request's project value, and raises the version by 1. Either action marks the request as edited.
+When a person removes the authorization PDF from a project request, Turbo reads only the request version from the body. Uploading a PDF to a project request instead requires a file (readAuthorizationUpload with required=true). A bad body gives the message "Invalid action data."
 
-## Who can view an authorization PDF
+## Project request PDF upload reads version from the form
 
-Lines 153-206
+Lines 89-95
 
-Asked as: cannot open authorization pdf; can't view pdf attachment; attachment not found; who can see the pdf
+Asked as: request version missing on upload; version field pdf upload; upload pdf wrong version number; version zero on upload
 
-For a PDF on a project request, whoever can view the request can view it. For a PDF on a job's value change, these people can view it: procurement (the job claim), admins, the job's manager, the job's alternate manager, and an approver (the project_authorization claim) who is the assigned approver or the approver of that change. Anyone else gets "You cannot view this PDF." A missing attachment gives "Attachment not found." The PDF is served with no-store caching.
+When a person uploads an authorization PDF to a project request, Turbo takes the request version from the form field "version". A missing or non-numeric version counts as 0. The version is then checked against the request.
+
+## Upload or remove the PDF on a project request
+
+Lines 96-118
+
+Asked as: cannot upload pdf to request; cannot remove request pdf; request not editable pdf; pdf change not allowed
+
+Uploading or removing the authorization PDF on a project request works only when the request is visible to the user, editable by them, and the version sent matches the request. Removing when no PDF exists does nothing.
+
+## Replacing the PDF on a project request
+
+Lines 119-145
+
+Asked as: replace project request pdf; swap authorization document; new pdf clears approval; pdf version went up
+
+Uploading a PDF identical to the current one only checks that the stored file exists. A different PDF creates or updates the request's attachment, clears any approval, records the uploader, upload time and the request's project value, and raises the attachment version by 1. Upload or removal marks the request as edited.
+
+## Project request PDF change marks the request edited
+
+Lines 145-150
+
+Asked as: request marked edited after pdf; pdf change edited flag; request detail after upload
+
+After a PDF is uploaded or removed, Turbo marks the project request as edited and returns the request detail.
+
+## Who can view an authorization PDF attachment
+
+Lines 153-184
+
+Asked as: who can open the pdf; cannot see authorization document; approver view pdf access; manager can see attachment pdf
+
+For an attachment on a project request, whoever can view the request can view it. For a job value-change attachment, holders of the job claim or admin claim can view it. So can the job's manager and alternate manager. A project authorization approver (the project_authorization claim) can view it if assigned to it or if they approved it.
+
+## PDF download access and caching
+
+Lines 185-206
+
+Asked as: cannot open pdf; pdf download forbidden; attachment not found download; pdf not cached
+
+Downloading an attachment's PDF returns 'Attachment not found.' if it does not exist and 'You cannot view this PDF.' if the user may not view it. The response is private and not cached (no-store).
 
 ## Value change list needs a job or the approval queue
 
 Lines 207-227
 
-Asked as: select a job error; value change list empty; approval queue shows nothing; missing rows in queue
+Asked as: value change list empty; select a job message; approval queue list; my pending approvals list
 
-The value change list shows only attachments tied to a job. Without the approval queue, the caller must select a job, otherwise Turbo says "Select a job." The approval queue requires the project authorization claim and shows only Pending changes assigned to the caller. Rows the caller cannot view are left out.
+The value change list asks for a job and says 'Select a job.' if none is given. With queue=approval it lists the user's own pending assigned value changes instead, and requires the project authorization claim.
 
-## Value change list contents and ordering
+## Value change list contents and order
 
 Lines 228-291
 
-Asked as: value change list order; which change is current; current row value change; why rows sorted this way
+Asked as: why list order is wrong; which value change is current; pending row review token; list shows uploader and approver
 
-Turbo orders changes by approval sequence, newest first, then by creation time. Each row carries the job number, description, current project value, related records and the names of the uploader, approver, assigned approver and rejector. A row is marked current when it is Approved and its sequence equals the job's latest approval sequence. A Pending row also carries a review token.
+The list shows only attachments the user can view, newest approval sequence first, then newest created. Each row has the job number, description, current project value and related records. A row is marked current only if it is the approved change that set the job's present value. Pending rows carry a review token. Names of uploader, approver, assigned approver and rejector are added.
 
-## Approved-by-me list covers the last 30 days
+## Approved-by-me list covers 30 days
 
 Lines 293-326
 
-Asked as: my approvals last 30 days; list of approvals I made; approved by me report; my past approvals
+Asked as: approved by me list; my past approvals; approvals last 30 days; approver history list
 
-An approver (the project_authorization claim) can list their own approvals of new jobs and value changes from the last 30 days (APPROVED_BY_ME_DAYS). Without the claim, Turbo refuses.
+The approver's 'approved by me' list needs the project authorization claim. It shows that approver's own approvals from the last 30 days (APPROVED_BY_ME_DAYS). Each row is a new job or a later value change.
 
-## Review token ties a value change to the job data seen
+## Review token ties approval to the job data seen
 
 Lines 340-401
 
-Asked as: job changed since review; stale value change token; reload before approving; review data out of date
+Asked as: review token changed; approval no longer valid after edit; token mismatch after job change; why approval expired
 
-Turbo computes a review token from the job (leaving out created, updated and the import flag), its latest approval sequence, its related records and its time allocations (division and hours). A change in any of these changes the token. Saves record the token, rejection compares it with the token of the page shown, and approval compares it with the saved token.
+A review token is a hash of the job (without created, updated and import flag), its latest approval sequence, related records, and allocations (division and hours). If any of this changes, the token changes and earlier review is no longer valid.
 
-## Approving a value change sets the project authorization to PA
+## Approved value change sets authorizing document to PA
 
-Lines 403-420
+Lines 403-409
 
-Asked as: authorizing document PA; approval sets PA; project authorization becomes PA; old project no authorizing document
+Asked as: authorizing document set to PA; old project no authorizing doc; approved value sets document
 
-An approved value change sets the job's project value to the approved value and sets its authorizing document to "PA", including on older projects with no authorizing document.
+When a value change is approved, Turbo sets the job's project value and sets its authorizing document to 'PA', even on older projects with no authorizing document.
 
-## Only procurement can save a value change
+## Only job holders can save a value change
 
 Lines 422-446
 
-Asked as: who can create value change; can't save project value; whole dollar project value error; approver limit too low
+Asked as: cannot save value change; project value must be whole dollars; approver limit too low; cannot create value change without job claim
 
-Only procurement (the job claim) can create or edit a project value change. The project value must be a positive whole-dollar amount, otherwise Turbo says "Enter a positive whole-dollar project value." The assigned approver's project limit must cover the value, as ProjectAuthorizationLimit checks. A new value change requires a PDF.
+Creating or editing a project value change needs the job claim (procurement). The project value must be a positive whole-dollar amount, or Turbo says 'Enter a positive whole-dollar project value.' The selected approver's project limit must cover the value, checked by ProjectAuthorizationLimit.
 
-## Value change save refusals
+## Approved value changes cannot be edited
 
-Lines 449-496
+Lines 456-469
 
-Asked as: cannot edit approved change; proposal job P number; second pending change error; form out of date save
+Asked as: cannot edit approved change; edit approved value change; reload value change message; changed by someone else
 
-Turbo refuses to edit an Approved change with "Approved evidence cannot be edited." It refuses a stale form with "This value change changed. Reload it." It refuses proposals (job numbers starting with P) with "Proposals do not use project-value approval." It refuses a second open change on a job with "Resolve the current pending value change first." The job's stored details and allocations must be valid, and the job must pass validation with the new value. Fields sent with the value change are ignored.
+Editing an attachment that is already Approved, or one that has no job, gives 'Approved evidence cannot be edited.' An edit sent with an out-of-date version gives 'This value change changed. Reload it.'
+
+## Proposals have no value approval
+
+Lines 474-476
+
+Asked as: proposal value change refused; p job project value; proposal approval not allowed
+
+A value change on a job whose number starts with P (a proposal) is refused with 'Proposals do not use project-value approval.'
+
+## Job must be valid before a value change
+
+Lines 477-489
+
+Asked as: job fields ignored on value change; allocations not saved with value change; where to edit job details; job invalid before value change
+
+A value change checks the job's stored details and allocations (divisions). It checks the job against the approved value too. Job fields or allocations sent with the value change are ignored. Edits to the job go through the job editor.
+
+## One open value change per job
+
+Lines 490-496
+
+Asked as: second value change blocked; already pending value change; resolve pending change first
+
+A job can have only one value change that is not Approved (pending or rejected) at a time. A second one gives 'Resolve the current pending value change first.'
 
 ## Unchanged value change save keeps its state
 
 Lines 501-514
 
-Asked as: saved without changes; resave value change no change; rejected stays rejected on save; save did nothing
+Asked as: save with no changes; resave keeps rejected; nothing changed on save; version not raised on save
 
-If the job data matches the saved review token, and the value, the approver and the PDF are unchanged, a save changes nothing. A rejected change stays rejected. Any real correction, here or in the job editor, needs fresh approval.
+Saving a value change with the same job data, value, approver and PDF as last recorded changes nothing, including the version. A rejected change stays rejected. Any real correction, here or in the job editor, needs fresh approval.
 
 ## Saving a changed value change resubmits it
 
-Lines 515-546
+Lines 515-547
 
-Asked as: edit value change again; resubmit changed value change; notify approver after edit; revision notice to approver
+Asked as: resubmit value change; value change sent again; submitted notice after edit; revision notice to approver
 
-A real change clears any earlier approval or rejection, raises the version by 1 and stores the new value, approver and review token. A new PDF is checked for duplicates and replaces the old one. The assigned approver is notified, and the notice says the change is a revision only if the same person was already the approver.
+A changed save clears earlier approval or rejection data, stores the value and assigned approver, raises the version by 1, and records the review token. A new PDF also records uploader and upload time. A notice 'submitted' is queued, noting a revision only if the same approver was assigned before.
 
-## Only the selected approver can approve or reject
+## Only the selected approver can review
 
-Lines 558-575
+Lines 559-571
 
-Asked as: not my approval to review; cannot approve value change; only assigned approver reviews; reviewed value change changed
+Asked as: cannot approve value change; wrong approver reviewing; who can approve value change; only assigned approver
 
-Approving or rejecting a value change needs the project authorization claim. The change must be Pending, otherwise Turbo says "Only a pending value change can be reviewed." Only the assigned approver can review it, otherwise Turbo says "Only the selected approver can review this value change." The reviewer must hold the current version and PDF hash, otherwise Turbo says "The reviewed value change changed. Reload it."
+Approving or rejecting a value change needs the project authorization claim. The change must be Pending and have a job, or Turbo says 'Only a pending value change can be reviewed.' Anyone but the assigned approver gets 'Only the selected approver can review this value change.'
+
+## Review must match the version and PDF seen
+
+Lines 572-575
+
+Asked as: value change changed while reviewing; approve fails reload; pdf changed under reviewer
+
+If the attachment version or PDF hash differs from what the reviewer saw, approve and reject fail with 'The reviewed value change changed. Reload it.'
 
 ## Rejecting a value change
 
 Lines 577-598
 
-Asked as: reject value change reason; rejection reason required; reject needs reason text; reject job changed reload
+Asked as: reject value change; reason required to reject; job changed before reject; rejection reason blank
 
-A rejection needs a reason, otherwise Turbo says "Enter a rejection reason." The review token of the page shown must match the job's current data, otherwise Turbo says "The job or its related data changed. Reload it before rejecting." A rejection sets the status to Rejected and records the rejector, the time and the trimmed reason. The version rises by 1 and the people concerned are notified.
+Rejecting needs a non-blank reason, or Turbo says 'Enter a rejection reason.' If the job or related data changed since the reviewer's page, it says 'The job or its related data changed. Reload it before rejecting.' A rejection sets the status Rejected and records the rejector, time and trimmed reason.
 
 ## Approving a value change
 
-Lines 599-665
+Lines 599-629
 
-Asked as: approve value change fails; pdf unavailable approval; job changed ask editor; approval limit blocks approve
+Asked as: approve value change failed; authorization pdf unavailable approval; job changed before approval; approval limit exceeded
 
-Approval needs the PDF file to exist, otherwise Turbo says "The authorization PDF is unavailable. Restore or replace it before approval." The approver's project limit must cover the value. If the job changed since the save, Turbo says "The job changed. Ask a job editor to save and review this value change again." Allocations and the job must pass validation. Approval sets the job's new value, records the previous value, the approver, the time, the approver's limit (approval_max_value) and the next approval sequence, and sets the status to Approved. The version rises by 1 and the people concerned are notified.
+Approval requires the stored PDF to exist, or Turbo says 'The authorization PDF is unavailable. Restore or replace it before approval.' The approver's limit must cover the value. If the job changed after the save, it says 'The job changed. Ask a job editor to save and review this value change again.' The job's allocations and details must still be valid.
 
-## Approval or rejection notices go out only after success
+## Approval updates job value and history
 
-Lines 666-671
+Lines 630-649
 
-Asked as: emails sent when approval fails; notification after failed approval; no notice if save fails; alerts on failed rejection
+Asked as: what approval records; previous job value saved; approval sequence number; project value updated on approval
 
-When an approver approves or rejects a value change, Turbo sends the notices only after the whole action has saved. If any check or save fails, the action returns the error and sends no notices.
+On approval, Turbo records the job's previous value, gives the approval the next approval sequence (1 if none), records approver, time and the approver's limit (approval_max_value), and sets status Approved. The job's project value changes to the approved value.
 
-## Deleting a value change needs valid action data
+## Decision raises version and notifies
 
-Lines 674-679
+Lines 651-663
 
-Asked as: delete attachment invalid data; delete returns invalid action data; delete request body error; attachment delete body fails
+Asked as: approve sends notice; old delete confirmation invalid; version up after decision; rejected notice sent
 
-When an admin deletes a value change (job attachment) and the request body cannot be read, Turbo refuses with "Invalid action data." The delete handler reads the body before it checks the admin claim.
+Every approval or rejection raises the attachment version by 1, which invalidates delete confirmations opened earlier. It queues an 'approved' or 'rejected' notice.
 
-## Only admins can delete value change evidence
+## Value change endpoints return after a decision or delete
+
+Lines 664-680
+
+Asked as: what approve returns; delete response empty; save returns attachment; no content after delete
+
+Deleting a value change returns no content on success. Approving, rejecting or saving returns the saved attachment record.
+
+## Only admins can delete a value change
 
 Lines 681-698
 
-Asked as: delete value change attachment; delete attachment on abandoned request; cannot delete initial approval; admin delete pdf attachment
+Asked as: who can delete value change; cannot delete initial approval; delete needs admin; stale delete confirmation
 
-Only an admin can delete a value change attachment. Attachments on abandoned requests need a different deletion: "Use abandoned-request deletion for this attachment." The initial project approval cannot be deleted. The admin must hold the current version and PDF hash, otherwise Turbo says "This value change changed. Reload it and confirm deletion again."
+Deleting a value change needs the admin claim. An attachment with no job gives 'Use abandoned-request deletion for this attachment.' The initial project approval gives 'The initial project approval cannot be deleted.' A stale version or PDF hash gives 'This value change changed. Reload it and confirm deletion again.'
 
 ## Deleting an approved value change restores the old value
 
 Lines 700-746
 
-Asked as: undo approved value change; delete approval restore previous value; project value does not match approval; old project value after delete
+Asked as: undo approved value change; restore previous project value; delete approved change; negative project value restore
 
-An admin can delete an Approved value change only if the job has no pending or rejected change ("Delete the pending or rejected value change first.") and it is the latest approved one ("Only the latest approved value change can be deleted."). The job's current value must equal the approval's value, otherwise Turbo says "The current project value does not match this approval." Deleting restores the previous project value. A negative previous value is restored exactly, after the other fields are validated. Deleting a pending or rejected change only removes it.
+An approved value change can be deleted only when no pending or rejected change exists on the job ('Delete the pending or rejected value change first.') and it is the latest approval ('Only the latest approved value change can be deleted.'). The job's current value must match the approval, or Turbo says 'The current project value does not match this approval.' Turbo then restores the job's previous project value, also if that value is negative.
 
-## Missing PDF file can be recovered by identical upload
+## Pending or rejected value change deletes directly
+
+Lines 746-746
+
+Asked as: delete pending value change; remove rejected change; delete without changing value
+
+A pending or rejected value change is deleted without changing the job's project value.
+
+## Missing PDF file can be recovered from identical upload
 
 Lines 755-775
 
-Asked as: pdf file missing; restore missing pdf; authorization pdf unavailable; reupload same pdf to fix
+Asked as: pdf file missing on server; restore missing pdf; reupload authorization file; pdf file lost from storage
 
-Turbo checks that the stored PDF exists. If it is missing, an editable upload with the same hash restores it. Otherwise Turbo says "The authorization PDF is unavailable. Restore or replace it before approval."
+If the stored PDF file is missing, Turbo re-uploads it only when an identical upload (same hash) is supplied. Otherwise it says 'The authorization PDF is unavailable. Restore or replace it before approval.'

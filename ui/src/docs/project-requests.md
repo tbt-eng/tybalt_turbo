@@ -3,7 +3,7 @@
 Every new project and subjob starts as a request. An approver checks it, then procurement creates the job. A request can [find a sheet by rates](/docs/proposed-rates#find-a-sheet-by-rates) or [propose new rates](/docs/proposed-rates). To change a job's value later, see [Project value](/docs/project-value).
 
 ```flow
-You | Create the request | Start from a proposal if one exists. Enter the details, division hours and approver.
+You | Create the request | Start from a proposal if one exists. Enter the details, divisions and approver.
 You | Upload and submit | Upload one signed PDF that authorizes the project. You can't submit without it.
 Approver | Approve or reject | Confirm the checklist.
 Procurement | Create or reject | Check for duplicates and confirm the checklist.
@@ -16,7 +16,7 @@ This is the preferred start.
 
 1. [Find the proposal](/docs/proposals#find-a-proposal).
 2. Select the yellow briefcase button on its row.
-3. Check the copied details, division hours and project value. Add what is missing.
+3. Check the copied details, divisions and project value. Add what is missing.
 4. Select an approver.
 5. Select **Save request**.
 
@@ -28,7 +28,7 @@ Only when no proposal exists.
 
 1. Select the plus button beside **Jobs**. For a subjob, select **Create Subjob Request** on the parent project.
 2. Select **Request a project without a proposal**.
-3. Enter the details and division hours. Subjobs copy the parent's hours.
+3. Enter the details and divisions. Subjobs copy the parent's divisions.
 4. Select an approver. The list shows approvers whose [limit](/docs/project-approvers) covers the project value.
 5. Select **Save request**.
 

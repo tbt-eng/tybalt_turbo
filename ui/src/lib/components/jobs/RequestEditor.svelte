@@ -11,6 +11,7 @@
   import DSLocationPicker from "$lib/components/DSLocationPicker.svelte";
   import DSActionButton from "$lib/components/DSActionButton.svelte";
   import DsAutoComplete from "$lib/components/DSAutoComplete.svelte";
+  import DSChipPicker from "$lib/components/DSChipPicker.svelte";
   import DSCallout from "$lib/components/DSCallout.svelte";
   import DSHelp from "$lib/components/DSHelp.svelte";
   import DSPicker from "$lib/components/DSPicker.svelte";
@@ -104,7 +105,7 @@
   // The request as saved on the server.
   const loaded: FormState = untrack(() => ({
     item: { project_award_date: "", project_completion_date: "", ...request },
-    allocations: initialAllocations.map((row) => ({ division: row.division, hours: row.hours })),
+    allocations: initialAllocations.map((row) => ({ division: row.division })),
     fee: request.time_and_materials_set ? (request.time_and_materials ? "tm" : "fixed") : "",
     rateMode: related.rate_sheet_proposed ? "propose" : "choose",
     proposal: related.rate_sheet_proposed
@@ -801,43 +802,20 @@
   <fieldset disabled={saving} class="flex flex-col gap-2">
     <legend class="font-semibold">Divisions<DSRequiredMark /></legend>
     {#if $divisions.index !== null}
-      {#each allocations as allocation, index}
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="min-w-[280px] flex-1">
-            <DsAutoComplete
-              bind:value={allocation.division}
-              index={$divisions.index}
-              filter={(division) => activeDivisionIds.has(division.id)}
-              errors={noFieldErrors}
-              fieldName={`allocation_division_${index}`}
-              uiName="Division"
-            >
-              {#snippet resultTemplate(row)}{row.code} - {row.name}{/snippet}
-            </DsAutoComplete>
-          </div>
-          <div class="w-56">
-            <DsTextInput
-              bind:value={allocation.hours}
-              type="number"
-              step={1}
-              errors={noFieldErrors}
-              fieldName={`allocation_hours_${index}`}
-              uiName="Hours"
-            />
-          </div>
-          <DSActionButton action={() => (allocations = allocations.filter((_, i) => i !== index))}
-            >Remove</DSActionButton
-          >
-        </div>
-      {/each}
-    {/if}
-    <div>
-      <DSActionButton
-        action={() => (allocations = [...allocations, { division: "", hours: 0 }])}
-        icon="feather:plus-circle"
-        color="green">Add division</DSActionButton
+      <DSChipPicker
+        ids={allocations.map((row) => row.division)}
+        index={$divisions.index}
+        filter={(division) => activeDivisionIds.has(division.id)}
+        errors={noFieldErrors}
+        fieldName="allocation_division"
+        uiName="Add division"
+        add={(id) =>
+          (allocations = [...allocations.filter((row) => row.division !== ""), { division: id }])}
+        remove={(id) => (allocations = allocations.filter((row) => row.division !== id))}
       >
-    </div>
+        {#snippet label(row)}{row.code} - {row.name}{/snippet}
+      </DSChipPicker>
+    {/if}
   </fieldset>
   <fieldset disabled={saving} class="flex flex-col gap-2">
     {#if $clients.index !== null}
@@ -904,8 +882,8 @@
       </div>{/if}
   </fieldset>
   <p class="text-sm text-neutral-600">
-    Drafts can be incomplete. Submission checks all required data, the PDF, allocations, and
-    approval authority.
+    Drafts can be incomplete. Submission checks all required data, the PDF, divisions, and approval
+    authority.
   </p>
   <span class="flex w-full gap-2">
     <DSActionButton type="submit" disabled={saving}

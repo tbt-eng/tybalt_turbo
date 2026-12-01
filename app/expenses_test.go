@@ -160,7 +160,7 @@ func TestExpensesCreate(t *testing.T) {
 			ExpectedStatus: 400,
 			ExpectedContent: []string{
 				`"division":{"code":"division_not_allowed"`,
-				`Division BM is not allocated to this job`,
+				`Division BM is not on this job`,
 			},
 			ExpectedEvents: map[string]int{
 				"OnRecordCreateRequest": 1,

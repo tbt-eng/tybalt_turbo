@@ -1,124 +1,108 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/hooks/helper.go","sha256":"4676b385bf925f6254769181f6e58d5286923079046ca4e3998b674de2a85aaf","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/hooks/helper.go","sha256":"b14381743606f2b3012cb887c44515da84aa7ca70133a904b527c0df87dabb93","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/hooks/helper.go
 
-## Uploaded file names have # and ? replaced
+## Uploaded file names replace # and ? with underscore
 
 Lines 22-33
 
-Asked as: file name hash symbol; question mark in filename; upload fails with # in name; special characters in file name; rename file before upload
+Asked as: file name with hash; question mark in filename; upload fails on filename; special characters in file name; filename symbols underscore
 
-Turbo replaces each '#' and '?' in an uploaded file name with '_' (NormalizePendingFileNames). The stored file name then has no URL fragment or query characters.
+Turbo changes each # and ? in an uploaded file's name to _ (underscore). This keeps the storage key free of URL fragment and query characters.
 
-## Attachment hash is a SHA256 of the uploaded file
+## Only one file may be uploaded per file field
 
-Lines 38-48
+Lines 38-63
 
-Asked as: sha256 of attachment; file checksum missing; attachment hash empty; hash for uploaded file; file fingerprint value
+Asked as: too many files uploaded; can't attach two files; upload multiple files at once; only one attachment per field; too many attachments
 
-When one file is uploaded to a field, Turbo calculates its SHA256 hash and returns it as a hex string. When no file is uploaded for the field, Turbo calculates no hash and raises no error.
+When a request uploads more than one file to a single file field, Turbo refuses it with the message "too many files uploaded for field <field>" (code too_many_files). A request with no new file for the field is accepted and no hash is calculated.
 
-## Only one file allowed per upload field
+## Turbo hashes an uploaded file with SHA-256
 
-Lines 50-63
+Lines 65-103
 
-Asked as: upload two files at once; attach multiple files; only one attachment allowed; too many files error; add more than one file
+Asked as: file checksum; sha256 of upload; file fingerprint hash; error calculating hash; cannot open uploaded file
 
-Turbo refuses a request that uploads more than one file to a single field. The error for that field is "too many files uploaded for field <field>" (code too_many_files).
+When one file is uploaded to a field, Turbo calculates its SHA-256 hash and returns it as a hex string. If Turbo cannot open the file, it fails with "error opening file for field <field>". If it cannot read the file to hash it, it fails with "error calculating hash".
 
-## File open or hash failure is refused
+## A division must exist and be active
 
-Lines 68-99
+Lines 105-140
 
-Asked as: cannot open attachment; file upload could not be read; error calculating hash; attachment corrupted on upload; upload file read error
+Asked as: division not found; division is inactive; can't pick this division; division no longer available; invalid division selected
 
-If Turbo cannot open the uploaded file, it refuses with "error opening file for field <field>". If it cannot read the file to calculate the hash, it refuses with "error calculating hash".
+When a division is given, Turbo checks it. A missing division is refused with "specified division could not be found" (invalid_division). An inactive division is refused with "specified division is inactive" (not_active). An empty division passes this check.
 
-## Division must exist and be active
+## A division with 0 hours still counts as on the job
 
-Lines 107-140
+Lines 142-164
 
-Asked as: division not found; division is inactive; cannot select division; division no longer available; pick another division
+Asked as: division with zero hours; 0 hours on job division; job division no hours; allocate zero hours to division; division accepted with no time
 
-Turbo refuses a division that cannot be found, with "specified division could not be found". It refuses an inactive division with "specified division is inactive". An empty division id passes without any check.
+Turbo only checks that the job has a division row (job_time_allocations). It does not read the hours, so a division with 0 hours is accepted. The check is skipped when the job or the division is empty.
 
-## Job and division pair must be allocated
+## Division must be one of the job's divisions
 
-Lines 159-162
+Lines 161-198
 
-Asked as: division not valid for job; job division mismatch; division not on job; job budget split missing; wrong division for this job
+Asked as: division not on job; wrong division for job; division doesn't match job; division not allowed on this job; pick a division from the job
 
-Turbo checks that the division is in the job's time allocations (job_time_allocations). If the job or the division is empty or only spaces, Turbo skips the check.
+On a record that has a job and a division, Turbo checks that the job lists the division. If it does not, Turbo shows "Division <code> is not on this job" on the division field. It shows the division's code when it has one, and otherwise the division id.
 
-## Allocation lookup failure gives a job error
+## A job with no divisions refuses time, PO and expense records
 
-Lines 165-172
+Lines 166-181
 
-Asked as: job allocations error; cannot load job allocations; job field error checking; allocation lookup failed; job allocation problem
+Asked as: job has no divisions; can't book time to job; job missing divisions; no divisions on job; error checking job divisions
 
-If Turbo cannot read the job's allocations, it refuses with "Error checking job allocations" on the job field (code job_allocation_error).
+If the job has no divisions at all, Turbo refuses the record with "This job has no divisions" on the job field. If the lookup of the job's divisions fails, Turbo shows "Error checking the divisions on this job".
 
-## Job with no division allocations is refused
+## Division check runs on create and when job or division changes
 
-Lines 174-179
+Lines 200-231
 
-Asked as: job has no divisions; job without divisions; no division set up on job; job allocations empty; job not configured for divisions
+Asked as: cannot edit old timesheet; division check on save; changed job but error; can't update record comment; mismatched job and division edit
 
-If the job has no division allocations, Turbo refuses with "This job has no division allocations configured". The error attaches to the job field.
-
-## Division not allocated to the job is refused
-
-Lines 181-195
-
-Asked as: division not allocated; division not assigned to job; wrong division code; division missing from job; cannot use this division on job
-
-If the division is not among the job's allocated divisions, Turbo refuses with "Division <code> is not allocated to this job". The message uses the division code, or the division id when the code is not available. The error attaches to the division field.
-
-## Allocation check runs on create or job/division change only
-
-Lines 213-228
-
-Asked as: old timesheet wont save; editing old record blocked; save comment on old entry; approval fails on old record; allocation error when editing
-
-Turbo checks the job/division allocation on every new record. On an update, it checks only when the job or the division differs from the saved value, ignoring surrounding spaces. Other edits, such as comments or approvals, skip the check, so old records with bad pairs still save. If the original record cannot be loaded, Turbo checks.
+Turbo always checks job and division on a new record. On an update it checks them only when the job or the division differs from the saved record. Other edits, such as comments or approvals, do not trigger the check, so old records with a mismatched pair can still be updated. If Turbo cannot load the saved record, it runs the check.
 
 ## Awarded proposal needs a referencing project to charge time
 
-Lines 231-249
+Lines 233-251
 
-Asked as: cannot charge time to proposal; proposal awarded no project; awarded proposal not chargeable; no project for awarded proposal; proposal has no project yet
+Asked as: proposal awarded no project; can't charge time proposal; awarded proposal no project yet; proposal has no referencing project; time on awarded proposal blocked
 
-For an Awarded proposal, Turbo looks at jobs that reference it and have a project award date. If there are none, it refuses with "Proposal is Awarded but has no referencing project yet; you cannot charge time to the proposal".
+For an Awarded proposal, Turbo looks at the projects that reference it and have a project award date. If there is none, it refuses time with "Proposal is Awarded but has no referencing project yet; you cannot charge time to the proposal".
 
-## Awarded proposal accepts time for under 30 days
+## Bad award dates on the referencing project are refused
 
-Lines 251-270
+Lines 233-263
 
-Asked as: proposal awarded long ago; 30 day limit proposal; cannot book time awarded proposal; old awarded proposal time; past 30 days proposal
+Asked as: project award date invalid; future award date error; bad project award date; award date in future; error checking award dates
 
-Turbo uses the earliest award date among the referencing projects. Time is allowed while the proposal's age is under 30 days (30*24 hours). At 30 days or more, Turbo refuses with "Proposal was awarded more than 30 days in the past; use the referencing project instead".
+If the earliest project award date cannot be read as a date, Turbo refuses with "Referenced project has an invalid project award date". If the date is in the future, Turbo refuses with "Referenced project has a future project award date". If the lookup fails, Turbo shows "Error checking referencing project award dates".
 
-## Bad or future project award date is refused
+## Awarded proposal accepts time for 30 days after award
 
-Lines 253-261
+Lines 253-272
 
-Asked as: invalid award date; project award date wrong; future award date error; award date problem project; bad project date
+Asked as: proposal awarded over 30 days; 30 day window proposal; awarded proposal too old; time after award expired; use the project instead
 
-If the earliest project award date is not a valid YYYY-MM-DD date, Turbo refuses with "Referenced project has an invalid project award date". If the date is in the future, it refuses with "Referenced project has a future project award date".
+Turbo uses the earliest award date among the referencing projects. If the proposal was awarded less than 30 days ago, time is accepted. At 30 days or more, Turbo refuses with "Proposal was awarded more than 30 days in the past; use the referencing project instead".
 
-## Projects must be Active to charge time
+## Which job statuses allow time tracking
 
-Lines 282-301
+Lines 283-304
 
-Asked as: job not active; cannot charge to closed job; project not active; job status blocks time; invalid job reference
+Asked as: why can't I book time; job status blocks time; project not active time; proposal status wrong for time; can't log time to proposal
 
-For a job that is not a proposal, Turbo refuses time unless the status is Active. The message is "Job status must be Active". A missing job gives "invalid job reference".
+A project must be Active, or Turbo refuses with "Job status must be Active". A proposal (a number that starts with P) accepts time when its status is In Progress, Submitted or Active. An Awarded proposal accepts time only inside its 30-day window. Any other proposal status is refused with "Proposal status must be In Progress, Submitted, or recently Awarded".
 
-## Proposal statuses that allow time tracking
+## A missing job is refused
 
-Lines 286-295
+Lines 283-286
 
-Asked as: proposal status blocks time; cannot book time proposal; proposal not in progress; charge time to proposal; proposal wont accept hours
+Asked as: job not found; invalid job reference; job deleted when booking; missing job on timesheet; job reference broken
 
-For a proposal (found by its number), time can be charged when its status is In Progress, Submitted or Active (legacy). An Awarded proposal follows the 30-day window. Any other status is refused with "Proposal status must be In Progress, Submitted, or recently Awarded".
+If the job record is missing, Turbo refuses with "invalid job reference".

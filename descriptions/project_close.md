@@ -33,7 +33,7 @@ applies one rule to every project.
 ### 1.1 Authorization
 
 The authenticated user must have the `job` claim. Managers and alternate
-managers without `job` can change allocations only (see
+managers without `job` can change the divisions on the job only (see
 `project_authorizations.md`). `hooks.ProcessJobCore` also requires the user to
 be active.
 

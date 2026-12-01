@@ -664,12 +664,10 @@ await runBrowserHarness(
     await page.getByLabel(/^Invoicing profile/).selectOption(client.invoicing_profiles[0].id);
     await value().fill("56789");
     await timeAndMaterials().click();
-    await page.getByRole("button", { name: "Add division", exact: true }).click();
-    await page.getByLabel("Division", { exact: true }).fill("Eng");
+    await page.getByLabel("Add division", { exact: true }).fill("Eng");
     await page.getByText("ENG - Engineering", { exact: true }).click();
-    await page.getByLabel("Hours", { exact: true }).fill("12");
-    // Request hours become job allocations, which store whole hours.
-    assert.equal(await page.getByLabel("Hours", { exact: true }).getAttribute("step"), "1");
+    // Division hours are hidden (issue #219).
+    assert.equal(await page.getByLabel("Hours", { exact: true }).count(), 0);
     await page
       .getByRole("link", { name: "Manage client contacts and invoicing", exact: true })
       .click();
@@ -680,7 +678,7 @@ await runBrowserHarness(
     assert.equal(await scope().inputValue(), "Unsaved scope kept while maintaining client data");
     assert.equal(await value().inputValue(), "56789");
     assert.equal(await timeAndMaterials().isChecked(), true);
-    assert.equal(await page.getByLabel("Hours", { exact: true }).inputValue(), "12");
+    await page.getByText("ENG - Engineering", { exact: true }).waitFor();
     await page
       .getByRole("link", { name: "Manage client contacts and invoicing", exact: true })
       .click();
@@ -696,7 +694,7 @@ await runBrowserHarness(
     await scope().waitFor();
     assert.equal(await scope().inputValue(), "Unsaved scope kept while maintaining client data");
     assert.equal(await value().inputValue(), "56789");
-    assert.equal(await page.getByLabel("Hours", { exact: true }).inputValue(), "12");
+    await page.getByText("ENG - Engineering", { exact: true }).waitFor();
     assert.match(
       await page
         .getByLabel(/^Client Contact/)
@@ -727,7 +725,7 @@ await runBrowserHarness(
     assert.equal(await page.getByLabel(/^Invoicing profile/).inputValue(), "profile-copy");
     assert.equal(await scope().inputValue(), "Unsaved scope kept while maintaining client data");
     assert.equal(await value().inputValue(), "56789");
-    assert.equal(await page.getByLabel("Hours", { exact: true }).inputValue(), "12");
+    await page.getByText("ENG - Engineering", { exact: true }).waitFor();
     assert.equal(client.invoicing_profiles[0].name, "Updated workflow setup");
     assert.deepEqual(
       profileWrites.slice(beforeCopy).map((write) => write.method),

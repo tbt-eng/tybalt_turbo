@@ -1746,26 +1746,26 @@
     "held": [
       "time"
     ],
-    "ideal_answer": "You can change only the division hours (allocations). The project's manager or alternate manager may save allocations without the job claim, but any change to the project's other fields is refused; those need procurement. You must also be an active user. The allocation save checks the job editing switch too, so it is refused while job editing is off. That switch is a setting in app_config, and it is on by default when the setting is missing.",
+    "ideal_answer": "You can change only the divisions on the project. The project's manager or alternate manager may save divisions without the job claim, but any change to the project's other fields is refused; those need procurement. You must also be an active user. The division save checks the job editing switch too, so it is refused while job editing is off. That switch is a setting in app_config, and it is on by default when the setting is missing.",
     "key_points": [
-      "A project's manager or alternate manager without the job claim can save division hour allocations only.",
-      "Allocation saves are refused while job editing is switched off."
+      "A project's manager or alternate manager without the job claim can save the divisions on the project only.",
+      "Division saves are refused while job editing is switched off."
     ],
     "wrong_if": [
       "Says a project's manager can edit project details such as the description or dates.",
-      "Says allocation changes still work while job editing is off."
+      "Says division changes still work while job editing is off."
     ],
     "sources": [
       {
         "path": "app/routes/job_upsert_api.go",
-        "start": 151,
-        "end": 164,
+        "start": 194,
+        "end": 207,
         "why": "who may save: job claim, or manager/alternate manager for allocations only"
       },
       {
         "path": "app/routes/job_upsert_api.go",
-        "start": 166,
-        "end": 194,
+        "start": 209,
+        "end": 237,
         "why": "allocation-only path still requires an active user and the editing switch"
       },
       {
@@ -1775,7 +1775,7 @@
         "why": "job editing flag and its default of true"
       }
     ],
-    "evidence": "if !hasJobClaim && (!isManager || (!allocationOnly && !isProposal)) {\n\thttpResponseStatusCode = http.StatusForbidden\n\treturn &CodeError{Code: \"job_edit_forbidden\", Message: \"only job claim holders may change project fields; assigned managers may save allocations only\"}\n}",
+    "evidence": "if !hasJobClaim && (!isManager || (!allocationOnly && !isProposal)) {\n\thttpResponseStatusCode = http.StatusForbidden\n\treturn &CodeError{Code: \"job_edit_forbidden\", Message: \"only job claim holders may change project fields; assigned managers may save divisions only\"}\n}",
     "confirmed_by_test": "app/manager_allocations_test.go:130",
     "in_user_docs": "partly",
     "why_hard": "It combines a permission exception for managers with the feature flag, and the docs mention allocations only for proposals."
@@ -1919,8 +1919,8 @@
     "sources": [
       {
         "path": "app/routes/job_requests.go",
-        "start": 870,
-        "end": 912,
+        "start": 856,
+        "end": 898,
         "why": "delete: a creator who can edit the request, or an admin when the request is abandoned; removes the PDF and allocations"
       },
       {

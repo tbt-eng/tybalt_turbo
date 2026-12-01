@@ -697,7 +697,7 @@ func TestJobsAPI_RequiresAtLeastOneAllocation(t *testing.T) {
 			ExpectedStatus: 400,
 			ExpectedContent: []string{
 				`"data":{"allocations":{"code":"required"`,
-				`"message":"at least one allocation is required"`,
+				`"message":"at least one division is required"`,
 			},
 			TestAppFactory: setupJobsWithBillingFixtures,
 		},
@@ -715,7 +715,7 @@ func TestJobsAPI_RequiresAtLeastOneAllocation(t *testing.T) {
 			ExpectedStatus: 400,
 			ExpectedContent: []string{
 				`"data":{"allocations":{"code":"required"`,
-				`"message":"at least one allocation is required"`,
+				`"message":"at least one division is required"`,
 			},
 			TestAppFactory: setupJobsWithBillingFixtures,
 		},

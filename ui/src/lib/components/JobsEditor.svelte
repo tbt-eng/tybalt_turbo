@@ -22,6 +22,7 @@
   import { goto, replaceState } from "$app/navigation";
   import type { JobsPageData } from "$lib/svelte-types";
   import DsActionButton from "./DSActionButton.svelte";
+  import DSChipPicker from "./DSChipPicker.svelte";
   import ChangeClientPopover from "./jobs/ChangeClientPopover.svelte";
   import DSLocationPicker from "./DSLocationPicker.svelte";
   import DSHelp from "./DSHelp.svelte";
@@ -71,7 +72,7 @@
   };
 
   const hasJobClaim = $derived($globalStore.claims.includes("job"));
-  // Managers and alternate managers without the job claim can change allocations only.
+  // Managers and alternate managers without the job claim can change divisions only.
   const managerAllocationsOnly = $derived(
     !hasJobClaim &&
       data.editing &&
@@ -88,7 +89,7 @@
       categories: JobsPageData["categories"];
       newCategories: string[];
       categoriesToDelete: string[];
-      allocations: { division: string; hours: number }[];
+      allocations: { division: string }[];
       newCategory: string;
       allocationsLoaded: boolean;
       loadedJob: string;
@@ -194,8 +195,9 @@
   let newCategories = $state(untrack(() => restored?.newCategories || ([] as string[])));
   let categoriesToDelete = $state(untrack(() => restored?.categoriesToDelete || ([] as string[])));
 
-  // Allocations editor state
-  type AllocationRow = { division: string; hours: number };
+  // Divisions editor state. Turbo no longer shows or sends division hours
+  // (issue #219); the server keeps the stored hours of a division that stays.
+  type AllocationRow = { division: string };
   let allocationsLoaded = $state(restored?.allocationsLoaded ?? false);
   let allocations = $state(untrack(() => restored?.allocations || ([] as AllocationRow[])));
 
@@ -392,20 +394,14 @@
     return payload;
   }
 
-  function addAllocationRow() {
-    allocations = [...allocations, { division: "", hours: 0 }];
+  function addDivision(id: string) {
+    if (allocations.some((row) => row.division === id)) return;
+    // A draft from an older page may hold a blank row; drop it.
+    allocations = [...allocations.filter((row) => row.division !== ""), { division: id }];
     clearFieldError("allocations");
   }
-  function removeAllocationRow(index: number) {
-    allocations = allocations.filter((_, i) => i !== index);
-  }
-  function setAllocationDivision(index: number, value: string | number) {
-    const id = value.toString();
-    // prevent duplicate divisions
-    if (allocations.some((a, i) => i !== index && a.division === id)) {
-      return;
-    }
-    allocations = allocations.map((row, i) => (i === index ? { ...row, division: id } : row));
+  function removeDivision(id: string) {
+    allocations = allocations.filter((row) => row.division !== id);
   }
 
   onMount(async () => {
@@ -414,11 +410,10 @@
       if ((data as JobsPageData).editing && (data as JobsPageData).id) {
         const list = await pb
           .collection("job_time_allocations")
-          .getFullList<{ id: string; job: string; division: string; hours: number }>({
+          .getFullList<{ id: string; job: string; division: string }>({
             filter: `job="${(data as JobsPageData).id}"`,
           });
-        if (!restored?.allocationsLoaded)
-          allocations = list.map((r) => ({ division: r.division, hours: r.hours ?? 0 }));
+        if (!restored?.allocationsLoaded) allocations = list.map((r) => ({ division: r.division }));
         allocationsLoaded = true;
 
         // Check for stored validation errors from "Create referencing project" flow
@@ -600,12 +595,8 @@
     event.preventDefault();
 
     errors = {};
-    if (allocations.some((allocation) => !Number.isInteger(allocation.hours))) {
-      setFieldError("allocations", "Allocation hours must be whole numbers.");
-      return;
-    }
     if (managerAllocationsOnly && !allocationsLoaded) {
-      setFieldError("global", "Allocations have not loaded. Reload the page before saving.");
+      setFieldError("global", "Divisions have not loaded. Reload the page before saving.");
       return;
     }
     const allocationsOnly =
@@ -637,7 +628,7 @@
       return;
     }
     if (allocations.length === 0) {
-      setFieldError("allocations", "At least one division allocation is required.");
+      setFieldError("allocations", "At least one division is required.");
       return;
     }
 
@@ -922,7 +913,7 @@
     <div class="flex w-full items-center gap-2">
       <h1 class="min-w-0 flex-1 text-xl font-bold text-neutral-800">
         {#if data.editing && item.number}
-          {managerAllocationsOnly ? "Edit allocations for" : "Editing"} {item.number}
+          {managerAllocationsOnly ? "Edit divisions for" : "Editing"} {item.number}
         {:else}
           {isProposal ? "Create Proposal" : "Create Job"}
         {/if}
@@ -1478,50 +1469,17 @@
         {#if errors.allocations !== undefined}
           <span class="text-sm text-red-600">{errors.allocations.message}</span>
         {/if}
-        <div class="flex flex-col gap-2">
-          {#each allocations as row, idx}
-            <div class="flex items-center gap-2">
-              <div class="min-w-[280px] flex-1">
-                <DsAutoComplete
-                  bind:value={row.division}
-                  index={$divisions.index}
-                  {errors}
-                  fieldName={"allocation_division_" + idx}
-                  uiName="Division"
-                  choose={(id) => setAllocationDivision(idx, id)}
-                >
-                  {#snippet resultTemplate(item)}{item.code} - {item.name}{/snippet}
-                </DsAutoComplete>
-              </div>
-              <input
-                class="w-28 rounded-sm border border-neutral-300 px-2 py-1"
-                type="number"
-                min={0}
-                aria-label={`Hours for division ${idx + 1}`}
-                step={1}
-                bind:value={row.hours}
-                oninput={(e) => {
-                  const v = parseFloat((e.target as HTMLInputElement).value || "0");
-                  allocations = allocations.map((r, i) =>
-                    i === idx ? { ...r, hours: isNaN(v) ? 0 : v } : r,
-                  );
-                }}
-              />
-              <button
-                class="text-neutral-600"
-                onclick={preventDefault(() => removeAllocationRow(idx))}
-                title="Remove"
-              >
-                &times;
-              </button>
-            </div>
-          {/each}
-        </div>
-        <div>
-          <DsActionButton action={addAllocationRow} icon="feather:plus-circle" color="green"
-            >Add division</DsActionButton
-          >
-        </div>
+        <DSChipPicker
+          ids={allocations.map((row) => row.division)}
+          index={$divisions.index}
+          {errors}
+          fieldName="allocation_division"
+          uiName="Add division"
+          add={addDivision}
+          remove={removeDivision}
+        >
+          {#snippet label(item)}{item.code} - {item.name}{/snippet}
+        </DSChipPicker>
       </div>
     {/if}
 

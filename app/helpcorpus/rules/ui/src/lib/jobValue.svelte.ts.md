@@ -1,84 +1,92 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"ui/src/lib/jobValue.svelte.ts","sha256":"fa048f0546a896e645e0f982eb346cca0ee9f4dfb9137c9afb4742d6b1e97d8f","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"ui/src/lib/jobValue.svelte.ts","sha256":"388109a561217cf9e5b082a926ca773527089084e36355d23ae9791533cae553","model":"claude-sonnet-5-5"} -->
 
 # Rules in ui/src/lib/jobValue.svelte.ts
 
-## Dollar values show in whole Canadian dollars
+## Project values display as whole Canadian dollars
 
 Lines 9-14
 
-Asked as: dollar amount without cents; project value in CAD; value shows as zero; currency format of job value; whole dollars only
+Asked as: project value in dollars; show value without cents; CAD currency display; value shows $0
 
-Turbo shows project values as Canadian dollars with no cents. An amount that is not a number shows as zero.
+Turbo shows a project value in Canadian dollars (CAD) with no cents. A value that is not a number shows as $0.
 
-## Approved-by-me list covers the last 30 days
+## Value dates show only the date part
+
+Lines 16-17
+
+Asked as: value date shows wrong; date with time on value; blank date on project value; timestamp shown on value
+
+Turbo shows the date of a project value as the first 10 characters of the stored timestamp, such as 2026-10-14. An empty timestamp shows as blank.
+
+## Approved-by-me list covers last 30 days, newest first
 
 Lines 19-36
 
-Asked as: my approvals last 30 days; approvals I made list; which jobs I approved; approval history older than a month; recent approvals newest first
+Asked as: my approvals last 30 days; approvals I signed off; list of my approved items; approved by me history
 
-The approver's list of their own approvals covers the last 30 days, newest first. Each entry is a request that became a job, or a later value change. The date is the job's creation date for a new job and the approval date for a value change.
+An approver's list of their own approvals holds approvals from the last 30 days, newest first (queue=approved_by_me). Each item is a request that became a job (new_job) or a later value change (value_change). The date is the job's creation date for a new job, and the approval date for a value change.
 
-## Value change history shows approved values newest first
+## Approved project values are listed newest first
 
 Lines 54-59
 
-Asked as: old job values order; previous values of a job; value change history order; list of past project values; approved values sorted newest
+Asked as: order of approved values; approved values sorted; which value came first; approved values list order
 
-On a job, Turbo lists approved project values (status "Approved") with the highest approval sequence first. The approval sequence orders a job's values.
+Turbo lists the approved values of a job (status Approved) from highest to lowest approval sequence. The approval sequence orders a job's values.
 
-## Current project value comes from the approval the server marks
+## Current project value is the one the server marks
 
 Lines 60-62
 
-Asked as: wrong current job value; which value is current; job shows old value; current value missing from history; why total differs from list
+Asked as: current value wrong; which project value is current; latest value missing; value not updating on job
 
-Turbo shows as the current value the approved change that the server marks as current. The history may leave out some approvals when the viewer may see only some of them, so Turbo does not work the current value out from the list.
+Turbo takes the current project value from the approved change that the server marks as current. It does not infer this from the history, because a viewer who may see only some approvals can have the latest one missing.
 
-## A job has at most one pending or rejected value change
+## A job has at most one change in progress
 
 Lines 63-64
 
-Asked as: two value changes on job; cannot add second change; change already in progress; rejected value still blocking; only one pending change
+Asked as: two pending changes on job; job has multiple changes; change already in progress; rejected change still open
 
-Turbo treats any value change that is not Approved (pending or rejected) as the change in progress. It expects a job to have at most one.
+Turbo treats any change that is not Approved (pending or rejected) as the change in progress. A job has at most one such change.
 
-## Approver queue lists value changes waiting for approval
+## Value change list depends on job or approval queue
 
-Lines 66-73
+Lines 66-79
 
-Asked as: approval queue empty; changes waiting for me; my approval inbox; value changes to approve; job page shows no changes
+Asked as: value changes not loading; approval queue empty; changes waiting for my approval; no changes on job page
 
-In the approver's queue view, Turbo loads the changes that wait for the signed-in approver. On a job page, it loads that job's value change history instead.
+On a job page, Turbo loads the value changes of that job. In the approver's queue, it loads the changes that wait for approval (queue=approval).
 
-## Page reloads after a value change action
+## Refresh after a change updates counts and page
 
-Lines 81-122
+Lines 81-85
 
-Asked as: page not updating after approve; value history not refreshing; screen stale after reject; counts did not change; nothing reloads after delete
+Asked as: counts not updating after approve; page stale after approving; numbers not refreshing after delete; history not refreshed after reject
 
-After a successful approve, reject or delete, Turbo reloads the value history, the attention counts and the page data that shows the value. If the action fails, Turbo shows the error and returns failure.
+After an approve, reject or delete, Turbo reloads the history, refreshes the attention counts and reloads the other data on the page that shows the value.
 
-## Approve, reject or delete sends the displayed revision
+## Approve, reject and delete use the displayed revision
 
-Lines 93-113
+Lines 93-122
 
-Asked as: approved wrong version; outdated value change approved; stale version on approve; reject sends old data; changed after I opened it
+Asked as: changed after I approved; action refused stale version; rejection reason not saved; delete failed outdated change
 
-When a person approves, rejects or deletes a value change, Turbo sends the version and PDF hash (document_hash) that are on screen. A rejection also sends the job data shown (review_token) and the rejection reason. A decision can change the version even when the PDF hash stays the same.
+When a person approves, rejects or deletes a value change, Turbo sends the version and PDF hash that the person sees. The server can refuse the action if the change has moved on since. A rejection also sends the job data shown (review token) and the rejection reason.
 
 ## Value change PDF opens in a new tab
 
 Lines 124-145
 
-Asked as: PDF will not open; value change document blank; new tab empty for PDF; cannot view attachment; PDF error on job
+Asked as: PDF not opening; popup blocked on PDF; new tab for value PDF; cannot load this PDF
 
-Turbo opens the PDF of a value change in a new tab. If the PDF cannot load, Turbo closes the tab and shows an error on the job page, such as "Cannot load this PDF."
+Turbo opens the PDF of a value change in a new browser tab. It opens the tab before it loads the PDF so that popup blockers allow it. If the PDF cannot load, the tab closes and the error shows on the page ("Cannot load this PDF.").
 
-## Job details that block a value change
+## Job details required before a value change can be approved
 
 Lines 148-167
 
-Asked as: why can't I add value change; value change form won't open; missing hours blocks change; job needs location to change value; completion date required before change
+Asked as: cannot approve value change; missing job details; why won't the value form open; job missing divisions or location
 
-Before the value change form opens, Turbo lists missing job details: division hours (no allocations), a location, and a branch. It also asks for a project completion date when the job's status is Active. A missing authorizing document or invoicing profile is not listed. The server checks the job in full when the change is saved.
+Before a value change form is filled in, Turbo lists the job details that are missing: divisions, a location and a branch. An Active job also needs a project completion date. A missing authorizing document is not listed, because approval records the project as PA. A missing invoicing profile is not listed, because it is optional. The server checks the job in full when the change is saved.

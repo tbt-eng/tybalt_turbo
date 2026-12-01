@@ -45,7 +45,7 @@ Select the new job, then its division and category. For a project, confirm the b
 
 ## Change the division or category
 
-The division must have hours allocated to the job. The category must belong to the job.
+The division must be on the job. The category must belong to the job.
 
 A child purchase order keeps its parent's description, scope of services and category.
 

@@ -132,7 +132,7 @@
               <div class="flex flex-wrap gap-1">
                 {#each allocations as a, i (a.division?.id ?? i)}
                   <DsLabel color="blue" size="sm" title={a.division?.code}
-                    >{a.division?.name} · {a.hours} h</DsLabel
+                    >{a.division?.name}</DsLabel
                   >
                 {/each}
               </div>

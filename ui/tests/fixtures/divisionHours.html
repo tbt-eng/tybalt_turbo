@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Division hours browser tests</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module">
+      import { mount } from "svelte";
+      import JobsEditor from "../../src/lib/components/JobsEditor.svelte";
+      import RequestEditor from "../../src/lib/components/jobs/RequestEditor.svelte";
+      import JobSummary from "../../src/lib/components/jobs/JobSummary.svelte";
+      import { globalStore } from "$lib/stores/global";
+      import { pb } from "$lib/pocketbase";
+      import item from "./projectCompletionDate.json";
+      import "/src/app.css";
+      // Each view has divisions whose stored hours are not zero, so any hours
+      // text or input on the page would show them.
+      const view = new URLSearchParams(location.search).get("view");
+      const target = document.getElementById("app");
+      if (view === "request") {
+        globalStore.set({ claims: ["time"] });
+        pb.authStore.save("test-token", { id: "requester", collectionName: "users" });
+        const request = {
+          id: "request12345678",
+          version: 2,
+          status: "Draft",
+          creator: "requester",
+          description: "Inspect the bridge.",
+          location: "86VHQPRM+5C",
+          project_value: 120000,
+          time_and_materials: false,
+          time_and_materials_set: true,
+          project_status: "Active",
+          client: "client1",
+          contact: "contact1",
+          approver: "",
+          rate_sheet: "",
+          fn_agreement_answer: "No",
+          project_award_date: "",
+          project_completion_date: "",
+        };
+        mount(RequestEditor, {
+          target,
+          props: {
+            request,
+            allocations: [
+              { id: "a1", division: "div1", hours: 40 },
+              { id: "a2", division: "div2", hours: 8 },
+            ],
+            options: {
+              clients: [{ id: "client1", name: "Example Client" }],
+              contacts: [
+                { id: "contact1", client: "client1", given_name: "Alex", surname: "Client" },
+              ],
+              invoicing_profiles: [],
+              rate_sheets: [],
+              divisions: [
+                { id: "div1", name: "Engineering", code: "ENG", active: true },
+                { id: "div2", name: "Environmental", code: "ENV", active: true },
+              ],
+              users: [],
+              proposals: [],
+              branches: [{ id: "branch1", name: "Thunder Bay", code: "TBY" }],
+            },
+          },
+        });
+      } else if (view === "editor") {
+        globalStore.set({ claims: ["job"] });
+        pb.authStore.save("test-token", { id: "procurement", collectionName: "users" });
+        mount(JobsEditor, {
+          target,
+          props: { data: { item, id: item.id, editing: true, categories: [] } },
+        });
+      } else {
+        mount(JobSummary, {
+          target,
+          props: {
+            jobValue: null,
+            job: {
+              id: "job1",
+              number: "26-001",
+              description: "Bridge inspection",
+              status: "Active",
+              branch_name: "Thunder Bay",
+              branch_code: "TBY",
+              project_award_date: "2026-09-01",
+              project_completion_date: "2027-09-01",
+              client: { id: "client1", name: "Example Client", alias: "" },
+              manager: { id: "m1", given_name: "Pat", surname: "Manager" },
+              allocations: [
+                {
+                  id: "a1",
+                  division: { id: "div1", code: "ENG", name: "Engineering" },
+                  hours: 40,
+                },
+                {
+                  id: "a2",
+                  division: { id: "div2", code: "ENV", name: "Environmental" },
+                  hours: 0,
+                },
+              ],
+              children: [],
+              projects: [],
+              categories: [],
+            },
+          },
+        });
+      }
+    </script>
+  </body>
+</html>

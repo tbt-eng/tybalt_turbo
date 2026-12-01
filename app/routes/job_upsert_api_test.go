@@ -5,46 +5,42 @@ import "testing"
 func TestAllocationsDiffer(t *testing.T) {
 	t.Parallel()
 
-	base := []existingJobAllocation{
-		{Division: "div-a", Hours: 8},
-		{Division: "div-b", Hours: 4.5},
-	}
+	base := []string{"div-a", "div-b"}
 
 	tests := []struct {
 		name     string
+		existing []string
 		incoming []JobAllocationUpdate
 		wantDiff bool
 	}{
 		{
-			name: "same allocations different order",
-			incoming: []JobAllocationUpdate{
-				{Division: "div-b", Hours: 4.5},
-				{Division: "div-a", Hours: 8},
-			},
+			name:     "same divisions different order",
+			existing: base,
+			incoming: []JobAllocationUpdate{{Division: "div-b"}, {Division: "div-a"}},
 			wantDiff: false,
 		},
 		{
-			name: "hours changed",
-			incoming: []JobAllocationUpdate{
-				{Division: "div-a", Hours: 7.5},
-				{Division: "div-b", Hours: 4.5},
-			},
+			name:     "division removed",
+			existing: base,
+			incoming: []JobAllocationUpdate{{Division: "div-a"}},
 			wantDiff: true,
 		},
 		{
-			name: "division removed",
-			incoming: []JobAllocationUpdate{
-				{Division: "div-a", Hours: 8},
-			},
+			name:     "division added",
+			existing: base,
+			incoming: []JobAllocationUpdate{{Division: "div-a"}, {Division: "div-b"}, {Division: "div-c"}},
 			wantDiff: true,
 		},
 		{
-			name: "division added",
-			incoming: []JobAllocationUpdate{
-				{Division: "div-a", Hours: 8},
-				{Division: "div-b", Hours: 4.5},
-				{Division: "div-c", Hours: 2},
-			},
+			name:     "division swapped",
+			existing: base,
+			incoming: []JobAllocationUpdate{{Division: "div-a"}, {Division: "div-c"}},
+			wantDiff: true,
+		},
+		{
+			name:     "duplicate stored rows are normalized",
+			existing: []string{"div-a", "div-a"},
+			incoming: []JobAllocationUpdate{{Division: "div-a"}, {Division: "div-b"}},
 			wantDiff: true,
 		},
 	}
@@ -53,7 +49,7 @@ func TestAllocationsDiffer(t *testing.T) {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got := allocationsDiffer(base, tc.incoming)
+			got := allocationsDiffer(tc.existing, tc.incoming)
 			if got != tc.wantDiff {
 				t.Fatalf("allocationsDiffer() = %v, want %v", got, tc.wantDiff)
 			}

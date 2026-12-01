@@ -217,7 +217,9 @@ test("a missing name is left out, never replaced by a role", () => {
   assert.equal(next("Rejected"), "Rejected. Waiting for a correction.");
 });
 
-test("a request copies the source job's allocations with active divisions only", () => {
+// Division hours are hidden (issue #219): a request copies the divisions of its
+// source job, not their hours, and a zero-hour division is copied like any other.
+test("a request copies the source job's active divisions without hours", () => {
   const divisions = [
     { id: "eng", active: true },
     { id: "env", active: true },
@@ -230,20 +232,14 @@ test("a request copies the source job's allocations with active divisions only",
     { id: "a4", division: { id: "env", code: "ENV", name: "Environmental" }, hours: 0 },
   ];
   assert.deepEqual(copiedAllocations(source, divisions), [
-    { division: "eng", hours: 40 },
-    { division: "env", hours: 0 },
+    { division: "eng" },
+    { division: "env" },
   ]);
   assert.deepEqual(copiedAllocations(undefined, divisions), []);
   assert.deepEqual(copiedAllocations(source, undefined), []);
 });
 test("rows without a division leave the allocations empty", () => {
   assert.equal(hasAllocations([]), false);
-  assert.equal(hasAllocations([{ division: "", hours: 0 }]), false);
-  assert.equal(
-    hasAllocations([
-      { division: "", hours: 0 },
-      { division: "eng", hours: 0 },
-    ]),
-    true,
-  );
+  assert.equal(hasAllocations([{ division: "" }]), false);
+  assert.equal(hasAllocations([{ division: "" }, { division: "eng" }]), true);
 });

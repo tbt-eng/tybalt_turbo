@@ -287,7 +287,7 @@ signed-in user is always active.
 | Edit existing invoicing profiles, or maintain clients and contacts | Holders of `job`. A profile creator without `job` cannot edit it. |
 | Delete an unused invoicing profile, or replace one that is in use | Holders of `job`. A profile creator without `job` cannot delete or replace it. |
 | List the jobs and requests that use a contact or invoicing profile | Any signed-in user. The list leaves out requests the user may not read and says how many. |
-| Add or remove division allocations, or change allocated hours on an existing job | Holders of `job`, or the user assigned to `jobs.manager` or `jobs.alternate_manager` on that job. Managers and alternate managers do not need `job` for these allocation edits. Existing allocation validation applies. |
+| Add or remove divisions on an existing job (division allocations; hours are no longer edited, see **Division hours hidden**) | Holders of `job`, or the user assigned to `jobs.manager` or `jobs.alternate_manager` on that job. Managers and alternate managers do not need `job` for these allocation edits. Existing allocation validation applies. |
 | Edit other job fields, including proposing a new project value and uploading its PDF | Holders of `job`, subject to validation and additional field permissions. Client is immutable except through the controlled merge process or **Change Client**. The server also accepts a proposal's field edits from its manager or alternate manager without `job`; the job editor shows them allocations only. |
 | Change a project's client with **Change Client** | Holders of `job`, with a written reason. |
 | Select or change the approver for a pending project-value change | Holders of `job`. |
@@ -909,7 +909,7 @@ Only a change to project value currently requires a new PDF and approval.
 This includes a decrease. Other valid job edits do not require a new PDF or
 another approval. Holders of `job` can edit the job or upload a new authorization
 attachment. The assigned manager and alternate manager also retain the right
-to add or remove division allocations and change allocated hours without `job`.
+to add or remove division allocations without `job`.
 That exception does not permit changes to other project fields or authorization
 evidence.
 
@@ -959,7 +959,7 @@ limits and checklist versions are retained but not shown there. Holders of `job`
 propose a new value from the same line. The proposal form takes only the value,
 approver, and PDF; project details are changed in the job editor, and such an
 edit after a rejection counts as a correction. When the job lacks a detail that
-approval requires, such as division hours, a completion
+approval requires, such as divisions, a completion
 date for an Active project, a location, or a branch, the form names it and links
 to the job editor instead of saving. A refusal that names other job fields also
 links to the job editor. Many older projects have no authorizing document; their
@@ -1141,8 +1141,8 @@ when present, but let the creator keep, replace, or clear it. A selected proposa
 must have the same client as the parent. Apply the same proposal-status rules.
 Creation must use the selected relations; it must not restore a cleared proposal.
 
-A new request copies the division allocations (division and hours) of its
-source job: the parent for a subjob request, otherwise the proposal. The parent
+A new request copies the divisions of its source job, not their hours (see
+**Division hours hidden**): the parent for a subjob request, otherwise the proposal. The parent
 wins over the parent's proposal. The requester removes the rows they do not
 want. When the requester selects a proposal in the form, new or draft, copy its
 allocations only while no row has a division chosen; blank rows are replaced,
@@ -1465,6 +1465,35 @@ do not clear attachment ownership to permit deletion. Reassignment changes the
 selected user, not the identity recorded for an approval already transferred
 to a job.
 
+### Division hours hidden (issue #219)
+
+Division hours confused people, so Turbo no longer shows or takes them. The
+UI calls allocations the **divisions** on a job or request. The data stays:
+no migration, no schema change, and no stored hours are deleted.
+
+- The request form, the job editor, the job summary, the request page and the
+  value-change blockers show divisions only. A request copies the divisions of
+  its proposal or parent job, not their hours.
+- `JobAllocationUpdate` has no hours. Hours that a client still sends are
+  ignored. `saveDivisionRows` (app/routes/job_upsert_api.go) makes the stored
+  rows match the divisions sent: a row whose division stays is not touched, so
+  it keeps its id and hours; a removed division's row is deleted; a new
+  division gets a row with 0 hours. The job editor's save, job create, and the
+  request save all use it. A save that sends the same divisions is a no-op,
+  so a pending value-change review is not made stale.
+- Job creation from a request still copies each request row's hours to the
+  job. The request review digest and the value-change review token still
+  include the stored hours; since a save can no longer change them, an edit
+  that keeps the same divisions does not change either.
+- Hours are no longer validated (whole, non-negative): they are not input.
+- The checks on time entries, time amendments, POs and expenses
+  (`validateDivisionAllocatedToJob`) and the Division WIP filter test only
+  that a `job_time_allocations` row exists for the job and division. They
+  never read hours, so a division with 0 hours counts as on the job.
+- The legacy writeback still sends each division's stored hours.
+- The checklist question `allocations_complete` keeps its saved text, because
+  a saved checklist version cannot change; changing it needs a new version.
+
 ### New Table: `job_request_allocations`
 
 This table stores proposed hours by division before a job exists. The existing
@@ -1477,6 +1506,9 @@ recorded employee time.
 | `request` | `TEXT`; required relation to `job_requests`; delete with its request. |
 | `division` | `TEXT`; required relation to `divisions`. |
 | `hours` | `NUMERIC`; nonnegative, matching `job_time_allocations.hours`. |
+
+Since issue #219 the hours in this table and in `job_time_allocations` are
+kept but no longer shown or edited; see **Division hours hidden** above.
 
 Add a unique index on `(request, division)`. Validate at least one active
 division at submission, approval, and creation. Apply request access and
@@ -1921,7 +1953,7 @@ Acceptance tests must cover these cases:
    For work with no proposal, select **Request a project without a proposal**
    on the same page. A holder of `time` can also use **Create Subjob Request**
    on an eligible parent project.
-2. Save the project details and division hours. Select a billing profile and
+2. Save the project details and divisions. Select a billing profile and
    an approver whose limit covers the full project value. Active projects also
    require the existing project completion date, including an estimated date.
 3. Use **Print Project Authorization** to obtain signatures. Save edits before
@@ -2040,7 +2072,7 @@ Until PA2, main differed from the complete design in these ways:
 * Contact email is optional and a supplied email must be valid, as in the
   complete design, but there is no **No email address** mark yet.
 * Managers and alternate managers without `job` keep main's job editor. When
-  only division hours change, it saves just the allocations, so a project with
+  only the divisions change, it saves just the allocations, so a project with
   no profile needs none. Other changes to such a project require selecting an
   existing profile; only holders of `job` can create one.
 

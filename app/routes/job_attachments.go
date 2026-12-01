@@ -332,7 +332,7 @@ func storedValueAllocations(app core.App, jobID string) ([]JobAllocationUpdate, 
 	}
 	inputs := make([]JobAllocationUpdate, 0, len(rows))
 	for _, row := range rows {
-		inputs = append(inputs, JobAllocationUpdate{Division: row.GetString("division"), Hours: row.GetFloat("hours")})
+		inputs = append(inputs, JobAllocationUpdate{Division: row.GetString("division")})
 	}
 	return inputs, nil
 }

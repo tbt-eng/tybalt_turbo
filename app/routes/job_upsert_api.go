@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,20 +19,19 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 )
 
-// JobUpsertRequest models the request body for creating/updating a job and its allocations.
+// JobUpsertRequest models the request body for creating/updating a job and its
+// divisions (rows in job_time_allocations).
 type JobUpsertRequest struct {
 	Job         map[string]any        `json:"job"`
 	Allocations []JobAllocationUpdate `json:"allocations"`
 }
 
+// JobAllocationUpdate is one division on a job or a project request. Turbo no
+// longer shows or takes division hours (issue #219), so hours that a client
+// still sends are ignored: a division already on the record keeps its stored
+// hours, and a new division gets 0. See saveDivisionRows.
 type JobAllocationUpdate struct {
-	Division string  `json:"division"`
-	Hours    float64 `json:"hours"`
-}
-
-type existingJobAllocation struct {
-	Division string  `db:"division"`
-	Hours    float64 `db:"hours"`
+	Division string `json:"division"`
 }
 
 func allocationDivisionFieldName(index int) string {
@@ -41,7 +41,7 @@ func allocationDivisionFieldName(index int) string {
 func basicAllocationValidationError(index int, code string, message string) *errs.HookError {
 	return &errs.HookError{
 		Status:  http.StatusBadRequest,
-		Message: "allocation validation failed",
+		Message: "division validation failed",
 		Data: map[string]errs.CodeError{
 			allocationDivisionFieldName(index): {
 				Code:    code,
@@ -55,11 +55,11 @@ func validateAllocationInputs(allocations []JobAllocationUpdate) error {
 	if len(allocations) == 0 {
 		return &errs.HookError{
 			Status:  http.StatusBadRequest,
-			Message: "allocation validation failed",
+			Message: "division validation failed",
 			Data: map[string]errs.CodeError{
 				"allocations": {
 					Code:    "required",
-					Message: "at least one allocation is required",
+					Message: "at least one division is required",
 				},
 			},
 		}
@@ -70,9 +70,6 @@ func validateAllocationInputs(allocations []JobAllocationUpdate) error {
 		if a.Division == "" {
 			return basicAllocationValidationError(idx, "required", "division is required")
 		}
-		if a.Hours < 0 {
-			return basicAllocationValidationError(idx, "invalid_hours", "hours must be >= 0")
-		}
 		if firstIdx, ok := seen[a.Division]; ok {
 			return basicAllocationValidationError(idx, "duplicate_division", fmt.Sprintf("division is already selected on row %d", firstIdx+1))
 		}
@@ -81,26 +78,25 @@ func validateAllocationInputs(allocations []JobAllocationUpdate) error {
 	return nil
 }
 
-func allocationsDiffer(existing []existingJobAllocation, incoming []JobAllocationUpdate) bool {
+// allocationsDiffer reports whether the divisions sent differ from the
+// divisions of the stored rows. Hours are not compared: they are no longer
+// sent, and a save keeps the stored hours of each division that stays.
+func allocationsDiffer(existing []string, incoming []JobAllocationUpdate) bool {
 	if len(existing) != len(incoming) {
 		return true
 	}
 
-	existingByDivision := make(map[string]float64, len(existing))
-	for _, alloc := range existing {
-		if _, alreadySeen := existingByDivision[alloc.Division]; alreadySeen {
+	existingDivisions := make(map[string]bool, len(existing))
+	for _, division := range existing {
+		if existingDivisions[division] {
 			// Treat duplicate existing rows as a mismatch so we normalize on save.
 			return true
 		}
-		existingByDivision[alloc.Division] = alloc.Hours
+		existingDivisions[division] = true
 	}
 
 	for _, alloc := range incoming {
-		existingHours, ok := existingByDivision[alloc.Division]
-		if !ok {
-			return true
-		}
-		if existingHours != alloc.Hours {
+		if !existingDivisions[alloc.Division] {
 			return true
 		}
 	}
@@ -108,7 +104,54 @@ func allocationsDiffer(existing []existingJobAllocation, incoming []JobAllocatio
 	return false
 }
 
-// createUpsertJobHandler returns a handler that updates a job and replaces its allocations in a single transaction.
+// rowDivisions returns the division of each stored row, in order.
+func rowDivisions(rows []*core.Record) []string {
+	divisions := make([]string, 0, len(rows))
+	for _, row := range rows {
+		divisions = append(divisions, row.GetString("division"))
+	}
+	return divisions
+}
+
+// saveDivisionRows makes the stored division rows of a job or a project
+// request match the divisions sent. It does not touch a row whose division
+// stays, so that row keeps its id and its hours. It deletes a row whose
+// division was removed, and any second row for one division. It adds a row
+// with 0 hours for each new division. newRow returns an unsaved row that
+// already refers to the job or the request.
+func saveDivisionRows(app core.App, ctx context.Context, rows []*core.Record, incoming []JobAllocationUpdate, newRow func() *core.Record) error {
+	wanted := make(map[string]bool, len(incoming))
+	for _, a := range incoming {
+		wanted[a.Division] = true
+	}
+	// Deletes come first, because a job or request has one row per division.
+	kept := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		division := row.GetString("division")
+		if wanted[division] && !kept[division] {
+			kept[division] = true
+			continue
+		}
+		if err := app.DeleteWithContext(ctx, row); err != nil {
+			return err
+		}
+	}
+	for _, a := range incoming {
+		if kept[a.Division] {
+			continue
+		}
+		row := newRow()
+		row.Set("division", a.Division)
+		row.Set("hours", 0)
+		if err := app.SaveWithContext(ctx, row); err != nil {
+			return err
+		}
+		kept[a.Division] = true
+	}
+	return nil
+}
+
+// createUpsertJobHandler returns a handler that updates a job and its divisions in a single transaction.
 func createUpsertJobHandler(app core.App) func(e *core.RequestEvent) error {
 	return func(e *core.RequestEvent) error {
 		authRecord := e.Auth
@@ -132,7 +175,7 @@ func createUpsertJobHandler(app core.App) func(e *core.RequestEvent) error {
 			if errors.As(err, &hookErr) {
 				return e.JSON(hookErr.Status, hookErr)
 			}
-			return e.Error(http.StatusBadRequest, "allocation validation failed", err)
+			return e.Error(http.StatusBadRequest, "division validation failed", err)
 		}
 
 		var httpResponseStatusCode = http.StatusOK
@@ -160,7 +203,7 @@ func createUpsertJobHandler(app core.App) func(e *core.RequestEvent) error {
 			allocationOnly := req.Job == nil
 			if !hasJobClaim && (!isManager || (!allocationOnly && !isProposal)) {
 				httpResponseStatusCode = http.StatusForbidden
-				return &CodeError{Code: "job_edit_forbidden", Message: "only job claim holders may change project fields; assigned managers may save allocations only"}
+				return &CodeError{Code: "job_edit_forbidden", Message: "only job claim holders may change project fields; assigned managers may save divisions only"}
 			}
 
 			// The existing editor sends only allocations for managers without the job
@@ -226,7 +269,7 @@ func createUpsertJobHandler(app core.App) func(e *core.RequestEvent) error {
 					httpResponseStatusCode = http.StatusBadRequest
 					return &errs.HookError{
 						Status:  http.StatusBadRequest,
-						Message: "allocation validation failed",
+						Message: "division validation failed",
 						Data: map[string]errs.CodeError{
 							allocationDivisionFieldName(idx): {
 								Code:    "invalid_division",
@@ -239,7 +282,7 @@ func createUpsertJobHandler(app core.App) func(e *core.RequestEvent) error {
 					httpResponseStatusCode = http.StatusBadRequest
 					return &errs.HookError{
 						Status:  http.StatusBadRequest,
-						Message: "allocation validation failed",
+						Message: "division validation failed",
 						Data: map[string]errs.CodeError{
 							allocationDivisionFieldName(idx): {
 								Code:    "division_not_active",
@@ -250,23 +293,19 @@ func createUpsertJobHandler(app core.App) func(e *core.RequestEvent) error {
 				}
 			}
 
-			var existingAllocations []existingJobAllocation
-			if err := txApp.DB().NewQuery(`
-				SELECT division, COALESCE(hours, 0) AS hours
-				FROM job_time_allocations
-				WHERE job = {:job}
-			`).Bind(dbx.Params{"job": jobID}).All(&existingAllocations); err != nil {
+			existingRows, err := txApp.FindRecordsByFilter("job_time_allocations", "job={:job}", "division", 0, 0, dbx.Params{"job": jobID})
+			if err != nil {
 				httpResponseStatusCode = http.StatusInternalServerError
 				return &CodeError{
 					Code:    "error_loading_allocations",
-					Message: fmt.Sprintf("error loading existing allocations: %v", err),
+					Message: fmt.Sprintf("error loading existing divisions: %v", err),
 				}
 			}
 
 			// Allocation edits count as job edits for writeback tracking.
-			allocationsChanged := allocationsDiffer(existingAllocations, req.Allocations)
+			allocationsChanged := allocationsDiffer(rowDivisions(existingRows), req.Allocations)
 
-			// A no-op must not replace allocation IDs or invalidate a pending review.
+			// A no-op must not change the division rows or invalidate a pending review.
 			if allocationOnly && !allocationsChanged {
 				return nil
 			}
@@ -296,28 +335,19 @@ func createUpsertJobHandler(app core.App) func(e *core.RequestEvent) error {
 					}
 				}
 			}
-			if allocationsChanged {
-				if err := utilities.MarkJobNotImported(txApp, jobID); err != nil {
-					httpResponseStatusCode = http.StatusInternalServerError
-					return &CodeError{
-						Code:    "error_marking_job_not_imported",
-						Message: fmt.Sprintf("error marking job as modified: %v", err),
-					}
-				}
+			if !allocationsChanged {
+				return nil
 			}
-
-			// Replace strategy: delete all existing allocations for this job,
-			// then insert the provided set. This avoids driver-specific IN bindings.
-			if _, err := txApp.DB().NewQuery("DELETE FROM job_time_allocations WHERE job = {:job}").
-				Bind(dbx.Params{"job": jobID}).Execute(); err != nil {
+			if err := utilities.MarkJobNotImported(txApp, jobID); err != nil {
 				httpResponseStatusCode = http.StatusInternalServerError
 				return &CodeError{
-					Code:    "error_deleting_allocations",
-					Message: fmt.Sprintf("error deleting allocations: %v", err),
+					Code:    "error_marking_job_not_imported",
+					Message: fmt.Sprintf("error marking job as modified: %v", err),
 				}
 			}
 
-			// Prepare allocations collection
+			// Keep each division that stays as it is, with its hours. Only a
+			// new division gets a new row, with 0 hours.
 			allocCol, err := txApp.FindCollectionByNameOrId("job_time_allocations")
 			if err != nil {
 				httpResponseStatusCode = http.StatusInternalServerError
@@ -326,20 +356,16 @@ func createUpsertJobHandler(app core.App) func(e *core.RequestEvent) error {
 					Message: fmt.Sprintf("error finding job_time_allocations: %v", err),
 				}
 			}
-
-			// Insert provided allocations
-			for _, a := range req.Allocations {
-				// Create new allocation via DAO to trigger rules/hooks if any
+			newRow := func() *core.Record {
 				rec := core.NewRecord(allocCol)
 				rec.Set("job", jobID)
-				rec.Set("division", a.Division)
-				rec.Set("hours", a.Hours)
-				if err := txApp.Save(rec); err != nil {
-					httpResponseStatusCode = http.StatusBadRequest
-					return &CodeError{
-						Code:    "error_creating_allocation",
-						Message: fmt.Sprintf("error creating allocation: %v", err),
-					}
+				return rec
+			}
+			if err := saveDivisionRows(txApp, context.Background(), existingRows, req.Allocations, newRow); err != nil {
+				httpResponseStatusCode = http.StatusBadRequest
+				return &CodeError{
+					Code:    "error_creating_allocation",
+					Message: fmt.Sprintf("error saving divisions: %v", err),
 				}
 			}
 
@@ -366,7 +392,7 @@ func createUpsertJobHandler(app core.App) func(e *core.RequestEvent) error {
 	}
 }
 
-// createCreateJobHandler returns a handler that creates a job and its allocations in a single transaction.
+// createCreateJobHandler returns a handler that creates a job and its divisions in a single transaction.
 func createCreateJobHandler(app core.App) func(e *core.RequestEvent) error {
 	return func(e *core.RequestEvent) error {
 		authRecord := e.Auth
@@ -394,7 +420,7 @@ func createCreateJobHandler(app core.App) func(e *core.RequestEvent) error {
 			if errors.As(err, &hookErr) {
 				return e.JSON(hookErr.Status, hookErr)
 			}
-			return e.Error(http.StatusBadRequest, "allocation validation failed", err)
+			return e.Error(http.StatusBadRequest, "division validation failed", err)
 		}
 
 		var newJobID string
@@ -466,7 +492,7 @@ func createCreateJobHandler(app core.App) func(e *core.RequestEvent) error {
 					httpResponseStatusCode = http.StatusBadRequest
 					return &errs.HookError{
 						Status:  http.StatusBadRequest,
-						Message: "allocation validation failed",
+						Message: "division validation failed",
 						Data: map[string]errs.CodeError{
 							allocationDivisionFieldName(idx): {
 								Code:    "invalid_division",
@@ -479,7 +505,7 @@ func createCreateJobHandler(app core.App) func(e *core.RequestEvent) error {
 					httpResponseStatusCode = http.StatusBadRequest
 					return &errs.HookError{
 						Status:  http.StatusBadRequest,
-						Message: "allocation validation failed",
+						Message: "division validation failed",
 						Data: map[string]errs.CodeError{
 							allocationDivisionFieldName(idx): {
 								Code:    "division_not_active",
@@ -500,18 +526,17 @@ func createCreateJobHandler(app core.App) func(e *core.RequestEvent) error {
 				}
 			}
 
-			// Create allocations
-			for _, a := range req.Allocations {
+			// Create the divisions. Each new division gets 0 hours.
+			newRow := func() *core.Record {
 				rec := core.NewRecord(allocCol)
 				rec.Set("job", newJobID)
-				rec.Set("division", a.Division)
-				rec.Set("hours", a.Hours)
-				if err := txApp.Save(rec); err != nil {
-					httpResponseStatusCode = http.StatusBadRequest
-					return &CodeError{
-						Code:    "error_creating_allocation",
-						Message: fmt.Sprintf("error creating allocation: %v", err),
-					}
+				return rec
+			}
+			if err := saveDivisionRows(txApp, context.Background(), nil, req.Allocations, newRow); err != nil {
+				httpResponseStatusCode = http.StatusBadRequest
+				return &CodeError{
+					Code:    "error_creating_allocation",
+					Message: fmt.Sprintf("error saving divisions: %v", err),
 				}
 			}
 			return nil

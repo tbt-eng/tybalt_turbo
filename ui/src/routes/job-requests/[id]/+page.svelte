@@ -570,19 +570,18 @@
         {/if}
       </DSFieldList>
     </DSCard>
-    <DSCard title="Division hours">
-      <DSFieldList>
-        {#each detail.allocations as allocation (allocation.id)}
-          <DSField
-            label={[allocation.expand?.division?.code, allocation.expand?.division?.name]
-              .filter(Boolean)
-              .join(" — ") || "Unknown division"}
-            value={`${allocation.hours} h`}
-          />
-        {:else}
-          <DSField label="Divisions" value={missing} />
-        {/each}
-      </DSFieldList>
+    <DSCard title="Divisions">
+      {#if detail.allocations.length > 0}
+        <div class="flex flex-wrap gap-1">
+          {#each detail.allocations as allocation (allocation.id)}
+            <DsLabel color="blue" size="sm" title={allocation.expand?.division?.code}
+              >{allocation.expand?.division?.name || "Unknown division"}</DsLabel
+            >
+          {/each}
+        </div>
+      {:else}
+        <p>{missing}</p>
+      {/if}
     </DSCard>
     {#if request.location}
       <DSCard title="Location">

@@ -158,7 +158,7 @@ export function valueBlockers(job: {
   allocations?: unknown[] | null;
 }): string[] {
   const missing: string[] = [];
-  if (!job.allocations?.length) missing.push("division hours");
+  if (!job.allocations?.length) missing.push("divisions");
   if (job.status === "Active" && !job.project_completion_date)
     missing.push("a project completion date");
   if (!job.location) missing.push("a location");

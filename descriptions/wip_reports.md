@@ -21,7 +21,8 @@ remain separate. The report date is today in UTC, as on Job Details.
   ranking in each group. A branch selection uses `jobs.branch`.
 - Division WIP starts with the caller's default division. If none is set, it asks
   for a selection. The existing text autocomplete searches division code and name.
-  A job must reference the division in `job_time_allocations`. By default, it must
+  A job must reference the division in `job_time_allocations`, with any hours,
+  including 0. By default, it must
   also have a time entry for that division with positive work hours through today.
   Committed and uncommitted time qualify; meal-only entries and amendments do not.
   The checkbox can include allocated jobs with no recorded work hours.

@@ -1,324 +1,268 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/job_upsert_api.go","sha256":"d5eab159cbe5b6ead90411a9ddff32756169bd47cf6037f1f31fc2742ac89d8f","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/job_upsert_api.go","sha256":"2d181c841e5052bb74612291b19fb3408161f5996ce5affdbbd90d6ccdd5d486","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/job_upsert_api.go
 
-## Allocation errors point to the row that failed
+## Division errors name the row with a zero-based field
 
 Lines 37-52
 
-Asked as: allocation error on wrong row; which row failed allocation; allocation validation failed; error on division field; allocation row error location
+Asked as: wrong row number in division error; division error row off by one; which row has the duplicate division; division_N error field
 
-When an allocation row fails validation, Turbo reports the error on that row's division field (allocation_division_N, where N is the row's position starting at 0). The message is "allocation validation failed". The error carries a code and a text for the row, such as required, invalid_hours or duplicate_division.
+A division error is tied to a field named allocation_division_N, and N counts rows from 0. The message 'division is already selected on row X' counts rows from 1, so the first row is row 1. The general error message is 'division validation failed'.
 
-## Job allocations need at least one row
+## Division list must have at least one division
 
 Lines 54-66
 
-Asked as: job without allocations; no allocation rows; save job with no allocations; at least one allocation; job needs an allocation
+Asked as: job won't save with no divisions; cannot save job without divisions; divisions list is empty error; job needs a division
 
-When a job is created or saved, Turbo refuses a request with no allocations. The message is "at least one allocation is required" (field allocations, code required).
+When a job is created or saved, the request must list at least one division. If the list is empty, Turbo refuses with 'at least one division is required'.
 
-## Each allocation needs a division and non-negative hours
+## Each division row needs a division and no repeats
 
-Lines 69-75
+Lines 68-78
 
-Asked as: division is required; allocation missing division; negative hours error; hours must be zero or more; minus hours not accepted
+Asked as: blank division row error; same division added twice; division already chosen message; empty division line on job
 
-Turbo refuses an allocation row with no division, with the message "division is required". It refuses negative hours with "hours must be >= 0". Zero hours are allowed.
+Every division row on a job save must name a division, or Turbo refuses with 'division is required'. A division selected twice is refused with 'division is already selected on row N', where N is the row of the first selection.
 
-## A division can appear only once per job
+## Division changes compare divisions only, not hours
 
-Lines 76-79
+Lines 84-105
 
-Asked as: same division twice; duplicate division on job; division already selected; can't add division twice; repeated division allocation
+Asked as: changing hours not counted as change; hours change doesn't register; divisions not seen as changed; why job not flagged after division edit
 
-Turbo refuses a second allocation row with the same division. The message is "division is already selected on row N", where N is the first row that used it.
+Turbo treats the divisions as changed when the count differs, when a sent division is not already stored, or when the stored rows hold the same division twice. Hours are not compared.
 
-## Changed allocations mark the job as not imported
+## Division hours are ignored; new divisions start at 0
 
-Lines 84-109
+Lines 116-152
 
-Asked as: job marked not imported; job shows modified after allocation change; writeback flag allocations changed; job flagged as modified; allocation change not imported
+Asked as: division hours not saving; entered hours for division but gone; new division hours zero; hours I typed are ignored
 
-When the allocations differ from the existing ones, Turbo marks the job as modified (not imported) for writeback tracking. Different row counts, a different division, different hours, or duplicate existing rows count as different.
+Turbo ignores any division hours a client sends. A division that stays on the job keeps its stored hours. A new division gets 0 hours.
 
-## Saving a job needs a signed-in user
+## Saving divisions keeps existing rows and removes the rest
 
-Lines 114-117
+Lines 122-152
 
-Asked as: not signed in saving job; unauthorized job save; job save no user; can't save job logged out; save fails user missing
+Asked as: removed division still showing; duplicate division row not removed; divisions deleted on save; old division stays after saving
 
-Saving a job's fields and allocations fails with 'unauthorized' when the request has no signed-in user. Creating a job and checking a proposal fail the same way.
+On a save, Turbo leaves unchanged divisions as they are. It deletes divisions that were removed and any second row for the same division. It adds a row for each new division.
 
-## Job save needs a job id
+## Editing a job requires sign-in and a job id
 
-Lines 119-122
+Lines 157-165
 
-Asked as: missing job id save; job id not sent; save job without id; no job id error
+Asked as: job edit unauthorized; missing job id error; can't edit job when logged out; edit job without signing in
 
-Saving a job's fields and allocations fails with 'missing job id' when the request has no job id.
+Turbo refuses a job edit from someone who is not signed in ('unauthorized'). It also refuses a request with no job id ('missing job id').
 
-## Job save rejects an unreadable request body
+## Job edit checks the division list before permissions
 
-Lines 124-127
+Lines 172-179
 
-Asked as: invalid JSON body; bad request body job; malformed job request; job save body not parsed; broken json saving job
+Asked as: division error instead of permission error; no permission but division error shown; permission message hidden by division error; blank divisions and no access
 
-When a job save request body is not valid JSON, Turbo refuses it with "invalid JSON body". It changes nothing.
-
-## Allocation rows are checked before the job is touched
-
-Lines 129-136
-
-Asked as: bad allocation before save; job unchanged after allocation error; invalid allocations check first; allocation checked before saving; allocation error job untouched
-
-On a job save, Turbo checks the allocation rows (at least one, a division on each row, hours of 0 or more, no repeated division) before it opens the save. If a row is invalid, it returns the allocation error and does not change the job or its allocations.
+When a job is saved, Turbo checks the division list first. It does this before it looks up the job or checks who is saving. A person without permission who sends no divisions, a blank division or a repeated division sees the division error, not the permission refusal. The error message is 'division validation failed'.
 
 ## Job save is all or nothing
 
-Lines 140-347
+Lines 183-373
 
-Asked as: partial job save; job half saved; rollback job save failure; save failed job changes lost; inactive division blocks save
+Asked as: partial job save; some job changes lost after error; job only half saved; changes rolled back after failure
 
-Turbo saves the job and replaces its allocations in one transaction. If any step fails, such as job validation, an inactive division or an allocation that cannot be saved, nothing is saved. The job and its old allocations stay as they were.
+Turbo saves the job and its divisions in one transaction. If any step fails, nothing is saved.
 
-## Saving an unknown job fails
+## Editing a job that does not exist
 
-Lines 142-149
+Lines 185-192
 
-Asked as: job not found saving; save nonexistent job; unknown job id error; job_not_found code; job does not exist save
+Asked as: job does not exist on edit; edit unknown job; job not found when editing; job_not_found error
 
-When the job does not exist, Turbo refuses the save with the code job_not_found.
+If the job is not found, Turbo refuses the edit with code job_not_found.
 
-## Who may save a job or its allocations
+## Who may edit a job or only its divisions
 
-Lines 152-164
+Lines 195-207
 
-Asked as: manager cannot edit job fields; who can edit job; can't change project fields; alternate manager edit permission; only procurement edits job
+Asked as: manager can't change job fields; only procurement can edit project; assigned manager cannot edit job; manager edit rights on job
 
-A procurement user (the job claim) may save all job fields and allocations. An assigned manager or alternate manager without the claim may save only allocations, or a full job edit on a proposal (number starting with P). Anyone else gets 'only job claim holders may change project fields; assigned managers may save allocations only'.
+Procurement (the job claim) may change any job field. An assigned manager or alternate manager without the claim may save divisions only. A manager may also save full proposal fields when the job number starts with P. Anyone else is refused with 'only job claim holders may change project fields; assigned managers may save divisions only'.
 
-## Allocation-only save respects the jobs editing switch
+## Division-only save skips job validation and respects editing switch
 
-Lines 166-180
+Lines 203-228
 
-Asked as: allocations only save disabled; editing switched off allocations; jobs editing disabled error; can't save allocations editing off; ErrJobsEditingDisabled
+Asked as: save only divisions without job; divisions saved but job fields not; jobs editing disabled message; editing switch turned off
 
-A save with no job object (allocations only) skips full job validation and does not save the job record. It still fails when job editing is switched off, with the error ErrJobsEditingDisabled.
+When a save sends no job object, Turbo does not validate or save the job record, so approved fields stay unchanged. It first checks that job editing is enabled, otherwise it refuses with the jobs-editing-disabled error (ErrJobsEditingDisabled). An empty job object still counts as a full job save with full validation.
 
-## Cancelled proposals cannot have allocations changed
+## Cancelled proposal divisions cannot be changed
 
-Lines 181-184
+Lines 224-227
 
-Asked as: cancelled proposal allocations; change allocations on cancelled; cancelled proposal locked; can't modify cancelled proposal; cancelled proposal edit blocked
+Asked as: cancelled proposal divisions locked; change divisions on cancelled proposal; cancelled proposal edit blocked; can't edit cancelled proposal divisions
 
-An allocations-only save on a proposal whose status is Cancelled fails with 'cancelled proposals cannot be modified'.
+On a division-only save, a proposal with status Cancelled is refused with 'cancelled proposals cannot be modified'.
 
-## Job number cannot change on save
+## Job number cannot change in a save
 
-Lines 187-192
+Lines 230-235
 
-Asked as: change job number; renumber job on save; job number won't change; edit job number error; change number action
+Asked as: change job number in edit; renumber job not saving; job number reverts on save; Change Number button needed
 
-A save that sends a number different from the job's current number fails with 'use Change Number to renumber a job'. Only the Change Number action renumbers a job.
+If a save sends a number different from the job's current number, Turbo refuses with 'use Change Number to renumber a job'. Only the Change Number action renumbers a job.
 
-## Save ignores unknown and system job fields
+## Save ignores system fields and unknown fields
 
-Lines 194-206
+Lines 237-249
 
-Asked as: unknown field job save; system fields ignored; collectionId error saving; extra fields in job data; created updated fields rejected
+Asked as: job fields ignored on update; created and updated not saved; unknown field in job data; why some job fields don't save
 
-When saving a job, Turbo ignores id, collectionId, collectionName, created, updated and divisions. It also ignores any field the jobs collection does not have.
+On a job update, Turbo ignores id, collectionId, collectionName, created, updated and divisions in the job data. It also ignores fields the jobs collection does not have.
 
-## Full job save runs job validation; allocation-only does not
+## Full job save runs job validation
 
-Lines 208-220
+Lines 251-337
 
-Asked as: job validation skipped allocations; full save validation; allocations only skips validation; save stopped by validation; business rules on job save
+Asked as: job save validation failed; field errors on job save; job business rules error; job save rejected with field messages
 
-A full job save (a job object is sent, even an empty one) runs the job validation and business rules (ProcessJobCore) and then saves the job. If validation fails, the save stops with that error. An allocations-only save skips both.
+A full job save runs the job business rules (ProcessJobCore) before saving. Field validation failures come back with field-level messages under 'validation failed'.
 
-## Allocation divisions must exist and be active
+## Divisions must exist and be active
 
-Lines 222-251
+Lines 265-294
 
-Asked as: division not found allocation; inactive division allocation; can't use inactive division; division does not exist; selected division not active
+Asked as: inactive division on job; division not found when saving; can't pick this division; division no longer available
 
-Turbo refuses an allocation whose division is not found, with the message "selected division was not found". It refuses an inactive division with "selected division is inactive". This applies when a job is created and when it is saved.
+Each division on a job save or create must exist, or Turbo refuses with 'selected division was not found'. An inactive division is refused with 'selected division is inactive'.
 
-## Unchanged allocations are a no-op
+## Unchanged division-only save does nothing
 
-Lines 253-272
+Lines 305-311
 
-Asked as: same allocations no change; save unchanged allocations; allocations identical nothing saved; review kept after save; resave same allocations
+Asked as: save same divisions review pending; no change divisions save; resaving divisions clears review; unchanged divisions save effect
 
-An allocations-only save whose allocations match the existing ones (same divisions and hours) changes nothing. It keeps the allocation records and any pending review.
+If a division-only save sends the same divisions already stored, Turbo changes nothing and does not invalidate a pending review.
 
-## Job save validation errors are reported per field
+## Division change marks job as not imported
 
-Lines 273-297
+Lines 305-347
 
-Asked as: validation failed field messages; error saving job generic; which field is invalid saving; job save field errors; save error message per field
+Asked as: job marked not imported; writeback after division change; job reverted to not imported; division edit affects import status
 
-If saving the job fails on field validation, Turbo returns 'validation failed' with each field's message. Other save failures return 'error saving job'.
-
-## Saving allocations replaces the old set
-
-Lines 309-346
-
-Asked as: replace allocations; old allocations deleted; allocations overwritten on save; new allocation rows replace old; allocation save removes existing
-
-Saving deletes all of the job's existing allocations and inserts the submitted rows, all in one transaction. A failure undoes the whole save.
-
-## Successful job save returns the job id
-
-Lines 365-365
-
-Asked as: what does save return; job save response id; save succeeded no id; allocations unchanged success response; returned job id after save
-
-When a job save succeeds, Turbo answers with the id of the job that it saved. A save that changes nothing, because only allocations were sent and they are unchanged, also succeeds and returns the id.
-
-## Job creation needs sign-in
-
-Lines 372-375
-
-Asked as: create job not signed in; new job unauthorized; create job logged out; can't create job no user; sign in to create job
-
-Creating a job fails with 'unauthorized' when the request has no signed-in user.
+When the divisions change, Turbo marks the job as not imported (MarkJobNotImported), so the change counts as a job edit for writeback tracking.
 
 ## Only procurement can create jobs
 
-Lines 382-389
+Lines 398-415
 
-Asked as: who can create jobs; not authorized to create jobs; can't create job as manager; procurement create job only; create job permission denied
+Asked as: can't create job; not authorized to create jobs; who is allowed to make a job; create job permission denied
 
-Creating a job requires the job claim (procurement). Anyone else gets 'you are not authorized to create jobs'.
+Only holders of the job claim (procurement) can create a job. Others get 'you are not authorized to create jobs'. Turbo also refuses a user who is not signed in.
 
-## Job creation validates, numbers and saves the job with its allocations
+## Creating a job checks permission before the division list
 
-Lines 403-518
+Lines 408-424
 
-Asked as: new job numbering; job number generated on create; create job with allocations; job creation validation; new job saved with allocations
+Asked as: create job empty divisions error; no permission to create job message; create job error before divisions; new job refused without claim
 
-Creating a job runs the job validation (ProcessJobCore), which generates the job number, and then saves the job. Turbo then checks each allocation division exists and is active, and creates the allocations. All of it happens in one transaction.
+When someone creates a job, Turbo checks the job claim first. A person without it gets "you are not authorized to create jobs", even if the division list is empty or has errors. Turbo checks the division list only after that.
 
-## Job creation is all or nothing and returns the new id
+## Creating a job runs validation and generates the number
 
-Lines 403-536
+Lines 429-542
 
-Asked as: job not created partial; create job rollback; new job id returned; failed create leaves nothing; create job transaction failed
+Asked as: job number generated on create; new job has no number; create job validation errors; job number missing after create
 
-Turbo creates the job and its allocations in one transaction. If validation, the job save or any allocation fails, no job is created. When it succeeds, Turbo answers with the id of the new job.
+Creating a job runs the job business rules (ProcessJobCore), which generate the job number, then saves the job. Turbo ignores id, collectionId, collectionName, created, updated and divisions in the job data. A new job needs at least one active, existing division; each new division gets 0 hours.
 
-## Create ignores system job fields
+## A failed job creation leaves no job behind
 
-Lines 412-422
+Lines 429-561
 
-Asked as: create job extra fields; system fields on new job; divisions field create error; ignored fields new job; id sent when creating job
+Asked as: job creation failed nothing saved; job not created after error; partial job created; no job id returned on create
 
-When creating a job, Turbo ignores id, collectionId, collectionName, created, updated and divisions in the job data.
+Turbo creates a job and its divisions in one transaction. If the job fails validation, a division is missing or inactive, or a division row cannot be saved, Turbo rolls everything back and creates no job. On success Turbo returns the id of the new job.
 
-## Job creation reports field validation errors
+## Proposal check requires sign-in, id and a proposal number
 
-Lines 436-459
+Lines 570-606
 
-Asked as: error creating job; new job field errors; create job validation message; why job creation failed fields; create job error text
+Asked as: proposal not found; job is not a proposal; proposal check needs login; proposal readiness missing id
 
-If saving the new job fails on field validation, Turbo returns 'validation failed' with each field's message. Other failures return 'error creating job'.
+The proposal readiness check refuses a user who is not signed in. It refuses a missing id. It reports 'proposal not found' for an unknown job. It reports 'the specified job is not a proposal' when the number does not start with P.
 
-## Proposal check needs sign-in and an id
+## Proposal readiness check changes nothing
 
-Lines 545-553
+Lines 608-622
 
-Asked as: proposal check not signed in; check proposal missing id; proposal readiness unauthorized; missing proposal id; check proposal no user
+Asked as: does proposal check change data; is proposal check safe; validate proposal without edits; proposal check modifies anything
 
-Checking a proposal for project readiness fails with 'unauthorized' without a signed-in user and 'missing proposal id' without an id.
-
-## Proposal check only accepts proposals
-
-Lines 556-581
-
-Asked as: proposal not found check; job is not a proposal; number not starting with P; check on non proposal job; proposal check invalid job
-
-The check returns valid false with 'proposal not found' when the job does not exist. It returns 'the specified job is not a proposal' when the number does not start with P.
-
-## Proposal check result
-
-Lines 583-597
-
-Asked as: proposal check result; does proposal check change anything; proposal check errors list; is proposal ready result; proposal valid false list
-
-The proposal check changes nothing. It returns valid true, or valid false with a list of field errors.
+The check returns valid true or false with a list of field errors, and does not modify the proposal.
 
 ## Proposal needs a valid location Plus Code
 
-Lines 606-613
+Lines 631-638
 
-Asked as: location required proposal; plus code missing; proposal location invalid; plus code format proposal; proposal can't create project location
+Asked as: location plus code invalid; proposal location required; plus code error on proposal; bad location code proposal
 
-A proposal is not ready for project creation without a location that matches the Plus Code pattern. The message is 'location (Plus Code) is required'.
+A proposal is not ready for project creation without a location. A location that is not a valid Plus Code fails with 'location (Plus Code) is required'.
 
 ## Proposal needs a branch and a client
 
-Lines 615-629
+Lines 640-654
 
-Asked as: proposal missing branch; proposal missing client; branch required proposal; client required proposal; proposal not ready no client
+Asked as: proposal branch missing; no client on proposal; proposal needs branch and client; branch or client blank
 
-A proposal is not ready without a branch ('branch is required') and a client ('client is required').
+The readiness check fails with 'branch is required' and 'client is required' when these are empty.
 
 ## Proposal contact must exist and belong to the client
 
-Lines 631-655
+Lines 656-680
 
-Asked as: proposal contact missing; contact not belong to client; contact not found proposal; proposal contact error; wrong contact for client
+Asked as: contact not found proposal; contact from another client; proposal contact required; contact does not match client
 
-A proposal needs a contact ('contact is required'). The contact must exist ('specified contact not found') and belong to the proposal's client ('contact must belong to the selected client'). The ownership check runs only when a client is set.
+The readiness check requires a contact ('contact is required'). The contact must exist ('specified contact not found'). It must belong to the proposal's client ('contact must belong to the selected client'). The ownership check runs only when a client is set.
 
-## Proposal manager must be active
+## Proposal manager must be set and active
 
-Lines 657-678
+Lines 682-703
 
-Asked as: proposal manager missing; manager inactive proposal; manager not active user; proposal manager check failed; proposal owner inactive
+Asked as: proposal manager not set; manager inactive on proposal; failed to verify manager; manager status check error
 
-A proposal needs a manager ('manager is required'), and the manager must be an active user ('manager must be an active user'). If the status lookup fails, the message is 'failed to verify manager active status'.
+The readiness check requires a manager ('manager is required'). The manager must be an active user ('manager must be an active user'), judged from admin profiles. If the check cannot run, it reports 'failed to verify manager active status'.
 
-## Proposal alternate manager must be active if set
+## Alternate manager must be active if set
 
-Lines 680-695
+Lines 705-720
 
-Asked as: alternate manager inactive; second manager not active; proposal backup manager error; alternate manager check failed; secondary manager inactive
+Asked as: alternate manager inactive; second manager error proposal; alt manager check failed; alternate manager not active
 
-An alternate manager is optional on a proposal. If set, the person must be active ('alternate manager must be an active user'). If the lookup fails, the message is 'failed to verify alternate manager active status'.
+An alternate manager is optional. When set, they must be an active user ('alternate manager must be an active user'). If the check cannot run, it reports 'failed to verify alternate manager active status'.
 
-## Proposal needs opening and submission due dates
+## Proposal dates are required and ordered
 
-Lines 697-713
+Lines 722-748
 
-Asked as: proposal dates missing; opening date required; submission due date missing; proposal no due date; proposal no opening date
+Asked as: opening date missing proposal; due date before opening date; submission date error; proposal dates wrong order
 
-A proposal needs an opening date ('proposal_opening_date is required') and a submission due date ('proposal_submission_due_date is required').
-
-## Proposal due date cannot precede opening date
-
-Lines 715-723
-
-Asked as: due date before opening; submission date earlier than opening; proposal dates wrong order; due date same as opening; proposal date order error
-
-When both dates are set, a due date before the opening date fails with 'proposal submission due date must be on or after opening date'. The same date is allowed.
+The readiness check requires an opening date and a submission due date ('proposal_opening_date is required', 'proposal_submission_due_date is required'). When both are set, a due date before the opening date fails with 'proposal submission due date must be on or after opening date'. The same date is allowed.
 
 ## Proposal needs a value or time and materials
 
-Lines 725-735
+Lines 750-760
 
-Asked as: proposal no value; proposal value zero not ready; time and materials proposal; proposal can't create project value; proposal needs value or T&M
+Asked as: proposal value zero not ready; time and materials proposal check; referencing project value error; proposal not ready to award
 
-For project creation readiness, a proposal needs a proposal value above 0 or time and materials turned on. Otherwise the message is 'proposal must have a proposal value or be marked as time and materials to create a referencing project'. Turbo checks this whatever the proposal's status.
+The readiness check fails unless the proposal value is above 0 or the proposal is marked time and materials. A value of 0 fails. This check runs whatever the proposal's status, so the proposal is ready to be awarded. The message is 'proposal must have a proposal value or be marked as time and materials to create a referencing project'.
 
 ## Proposal description needs 3 characters
 
-Lines 737-744
+Lines 762-769
 
-Asked as: proposal description too short; description characters minimum; proposal description error; short description proposal; description not ready project
+Asked as: proposal description too short; description minimum characters; proposal description error; description needs more characters
 
-A proposal is not ready when its description is shorter than 3 characters. The message is 'description must be at least 3 characters'.
+The readiness check fails with 'description must be at least 3 characters' when the description is shorter than 3 characters.

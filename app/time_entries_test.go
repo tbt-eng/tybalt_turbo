@@ -410,7 +410,7 @@ func TestTimeEntriesCreate_DivisionNotAllocatedToJob(t *testing.T) {
 			ExpectedStatus: 400,
 			ExpectedContent: []string{
 				`"division":`,
-				`Division BM is not allocated to this job`,
+				`Division BM is not on this job`,
 			},
 			ExpectedEvents: map[string]int{
 				"OnRecordCreateRequest": 1,
@@ -466,7 +466,7 @@ func TestTimeEntriesCreate_DivisionNotAllocatedToJob(t *testing.T) {
 			ExpectedStatus: 400,
 			ExpectedContent: []string{
 				`"job":`,
-				`This job has no division allocations configured`,
+				`This job has no divisions`,
 			},
 			ExpectedEvents: map[string]int{
 				"OnRecordCreateRequest": 1,

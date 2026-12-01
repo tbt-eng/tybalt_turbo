@@ -575,16 +575,17 @@ await runBrowserHarness(
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: "/tmp/project-request-form-mobile.png", fullPage: true });
     await page.setViewportSize({ width: 1000, height: 900 });
-    // A chosen proposal fills the divisions while none is chosen: a blank row
-    // is replaced and the inactive division is left out. With a division
+    // A chosen proposal fills the divisions while none is chosen, and the
+    // inactive division is left out. With a division
     // chosen, a new choice of proposal changes nothing.
     await page.goto(`${origin}/tests/fixtures/projectRequests.html?editor&profiles&proposal`);
     await page.getByRole("button", { name: "Save request", exact: true }).waitFor();
-    await page.getByRole("button", { name: "Add division", exact: true }).click();
     await page.getByLabel("Proposal", { exact: true }).fill("P26");
     await page.getByText("P26-0001 - Bridge proposal", { exact: true }).click();
     await page.getByText("ENG - Engineering", { exact: true }).waitFor();
-    assert.equal(await page.getByLabel("Hours", { exact: true }).inputValue(), "40");
+    // Division hours are hidden (issue #219): no hours input, and the copy
+    // takes the division only.
+    assert.equal(await page.getByLabel("Hours", { exact: true }).count(), 0);
     assert.equal(await page.getByText("OLD - Retired", { exact: true }).count(), 0);
     const proposalRow = page
       .locator("span")
@@ -599,7 +600,7 @@ await runBrowserHarness(
       () => document.querySelector("button[type=submit]")?.textContent.trim() === "Save request",
     );
     assert.equal(saves.at(-1).request.proposal, "prop1");
-    assert.deepEqual(saves.at(-1).allocations, [{ division: "div1", hours: 40 }]);
+    assert.deepEqual(saves.at(-1).allocations, [{ division: "div1" }]);
     // Help shares a row, at its far right: the tabs, or the search bar with no tabs.
     await page.setViewportSize({ width: 1000, height: 900 });
     const sameRow = async (first, second) => {

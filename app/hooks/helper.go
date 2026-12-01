@@ -139,8 +139,10 @@ func EnsureActiveDivision(app core.App, divisionID string, fieldName string) err
 	return nil
 }
 
-// validateDivisionAllocatedToJob enforces the "job/division pair must be
-// allocated" rule used by records that reference a job.
+// validateDivisionAllocatedToJob enforces the "division must be on the job"
+// rule used by records that reference a job. A division is on the job when
+// the job has a job_time_allocations row for it. The row's hours are not
+// read, so a division with 0 hours counts (issue #219).
 //
 // Behavior:
 //   - Empty job or division is treated as "not applicable" and returns no error.
@@ -167,14 +169,14 @@ func validateDivisionAllocatedToJob(app core.App, jobID string, divisionID strin
 	`).Bind(dbx.Params{"job": jobID}).Column(&allocatedDivisions); err != nil {
 		return "job", validation.NewError(
 			"job_allocation_error",
-			"Error checking job allocations",
+			"Error checking the divisions on this job",
 		)
 	}
 
 	if len(allocatedDivisions) == 0 {
 		return "job", validation.NewError(
 			"job_no_allocations",
-			"This job has no division allocations configured",
+			"This job has no divisions",
 		)
 	}
 
@@ -191,7 +193,7 @@ func validateDivisionAllocatedToJob(app core.App, jobID string, divisionID strin
 
 	return "division", validation.NewError(
 		"division_not_allowed",
-		fmt.Sprintf("Division %s is not allocated to this job", divCode),
+		fmt.Sprintf("Division %s is not on this job", divCode),
 	)
 }
 

@@ -315,7 +315,7 @@
       <DSActionButton
         action={`/jobs/${job.id}/edit`}
         icon="mdi:pencil"
-        title={claims.includes("job") ? "Edit Job" : "Edit allocations"}
+        title={claims.includes("job") ? "Edit Job" : "Edit divisions"}
         color="blue"
       />
     {/if}

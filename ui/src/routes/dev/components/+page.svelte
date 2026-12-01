@@ -14,6 +14,7 @@
   import DSHelp from "$lib/components/DSHelp.svelte";
   import DSNotifyDot from "$lib/components/DSNotifyDot.svelte";
   import DSCallout from "$lib/components/DSCallout.svelte";
+  import DSChipPicker from "$lib/components/DSChipPicker.svelte";
   import DSCard from "$lib/components/DSCard.svelte";
   import DSCardGrid from "$lib/components/DSCardGrid.svelte";
   import DSCollapsible from "$lib/components/DSCollapsible.svelte";
@@ -106,6 +107,7 @@
   let toggle = $state("week");
   let rateChoice = $state("choose");
   let tokens = $state(["civil", "survey"]);
+  let pickedIds = $state(["1"]);
   let amount = $state<number | string>(1250);
   let currency = $state("");
 
@@ -799,6 +801,19 @@
         </DSCard>
         <DSCard title="DSTokenInput">
           <DSTokenInput bind:value={tokens} {errors} fieldName="sample" uiName="Tags" />
+        </DSCard>
+        <DSCard title="DSChipPicker">
+          <DSChipPicker
+            ids={pickedIds}
+            index={longPickerIndex}
+            {errors}
+            fieldName="sample_pick"
+            uiName="Add division"
+            add={(id) => (pickedIds = [...pickedIds, id])}
+            remove={(id) => (pickedIds = pickedIds.filter((picked) => picked !== id))}
+          >
+            {#snippet label(item)}{item.name}{/snippet}
+          </DSChipPicker>
         </DSCard>
         <DSCard title="DSCurrencyInput" span={2}>
           <DSCurrencyInput bind:amount bind:currency {errors} />

@@ -3,7 +3,7 @@
     "src/lib/components/AbsorbList.svelte": 1,
     "src/lib/components/BranchResourceFlowDialog.svelte": 10,
     "src/lib/components/ExpensesList.svelte": 2,
-    "src/lib/components/JobsEditor.svelte": 6,
+    "src/lib/components/JobsEditor.svelte": 5,
     "src/lib/components/NavFlyout.svelte": 1,
     "src/lib/components/ObjectTable.svelte": 2,
     "src/lib/components/POApprovalLimits.svelte": 1,

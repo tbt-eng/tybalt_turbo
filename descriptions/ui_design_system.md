@@ -375,6 +375,10 @@ page's main action for the group, once for each press.
 }
 ```
 
+#### `DSChipPicker`
+
+Picks several records from a search index. Each chosen record is a `DsLabel` chip with a remove button, and one `DSAutoComplete` under the chips adds more; a chosen record leaves the search results. The caller owns the list: it gives `ids`, `add` and `remove`, and a `label` snippet for the chip and the result text. `filter` limits what the search offers. The job editor and the project request form use it for the divisions on a job. Use it for a set of records, not rows of single pickers with a remove button each, which put a Clear and a Remove side by side.
+
 #### `DSCodeBlock`
 
 Preformatted text, such as JSON, in a bordered box that scrolls past 24rem, with a `DSCopyButton` at the top right. It renders the text as text, never as HTML, so it is safe for data that came from outside Turbo, such as a rejected radiator report.

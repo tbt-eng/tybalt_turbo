@@ -72,12 +72,12 @@ export function proposalAcceptsRequest(status?: string): boolean {
 }
 export interface RequestAllocation {
   division: string;
-  hours: number;
 }
 // A request started from a proposal or a parent job copies that job's
-// allocations (from /api/jobs/{id}/details). A save refuses an inactive
-// division, so those rows are left out. `divisions` is the request options'
-// list, the same one the division picker offers.
+// divisions (from /api/jobs/{id}/details), not their hours: Turbo no longer
+// takes division hours, and a new division on the request saves 0. A save
+// refuses an inactive division, so those rows are left out. `divisions` is the
+// request options' list, the same one the division picker offers.
 export function copiedAllocations(
   source: WorkflowRecord[] | undefined,
   divisions: WorkflowRecord[] | undefined,
@@ -86,10 +86,7 @@ export function copiedAllocations(
     (divisions || []).filter((record) => record.active).map((record) => record.id),
   );
   return (source || [])
-    .map((row) => ({
-      division: row.division?.id || "",
-      hours: Number(row.hours) || 0,
-    }))
+    .map((row) => ({ division: row.division?.id || "" }))
     .filter((row) => active.has(row.division));
 }
 // Rows with no division chosen yet don't count, so a proposal chosen later

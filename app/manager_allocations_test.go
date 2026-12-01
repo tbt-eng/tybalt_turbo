@@ -63,15 +63,17 @@ func TestManagerAllocationSave(t *testing.T) {
 				clearLegacyJobBilling(t, app)
 				before := workflowRecord(t, app, "jobs", legacyWorkflowJob).PublicExport()
 				path := "/api/jobs/" + legacyWorkflowJob
-				clientSetupJSON(t, app, http.MethodPut, path, email, allocationBody(allocationRow("fy4i9poneukvq9u", 12), allocationRow("vccd5fo56ctbigh", 0)), http.StatusOK)
+				// Hours sent are ignored: MD keeps its stored 10 hours and the
+				// new CI division gets 0.
+				clientSetupJSON(t, app, http.MethodPut, path, email, allocationBody(allocationRow("fy4i9poneukvq9u", 12), allocationRow("vccd5fo56ctbigh", 3)), http.StatusOK)
 				rows := allocationSnapshot(t, app, legacyWorkflowJob)
-				if len(rows) != 2 || rows[0]["hours"] != float64(12) || rows[1]["hours"] != float64(0) {
-					t.Fatalf("add/change failed: %#v", rows)
+				if len(rows) != 2 || rows[0]["division"] != "fy4i9poneukvq9u" || rows[0]["hours"] != float64(10) || rows[1]["hours"] != float64(0) {
+					t.Fatalf("add failed: %#v", rows)
 				}
 				clientSetupJSON(t, app, http.MethodPut, path, email, allocationBody(allocationRow("vccd5fo56ctbigh", 7)), http.StatusOK)
 				rows = allocationSnapshot(t, app, legacyWorkflowJob)
-				if len(rows) != 1 || rows[0]["division"] != "vccd5fo56ctbigh" || rows[0]["hours"] != float64(7) {
-					t.Fatalf("remove/change failed: %#v", rows)
+				if len(rows) != 1 || rows[0]["division"] != "vccd5fo56ctbigh" || rows[0]["hours"] != float64(0) {
+					t.Fatalf("remove failed: %#v", rows)
 				}
 				after := workflowRecord(t, app, "jobs", legacyWorkflowJob).PublicExport()
 				if after["_imported"] != false || before["updated"] == after["updated"] {
@@ -97,8 +99,6 @@ func TestManagerAllocationRejectedSaveIsAtomic(t *testing.T) {
 	}{
 		{"empty", allocationBody(), http.StatusBadRequest},
 		{"empty_job_object", map[string]any{"job": map[string]any{}, "allocations": []map[string]any{allocationRow("fy4i9poneukvq9u", 15)}}, http.StatusForbidden},
-		{"fractional", allocationBody(allocationRow("fy4i9poneukvq9u", 1.5)), http.StatusBadRequest},
-		{"negative", allocationBody(allocationRow("fy4i9poneukvq9u", -1)), http.StatusBadRequest},
 		{"duplicate", allocationBody(allocationRow("fy4i9poneukvq9u", 1), allocationRow("fy4i9poneukvq9u", 2)), http.StatusBadRequest},
 		{"inactive_division", allocationBody(allocationRow("2rrfy6m2c8hazjy", 1)), http.StatusBadRequest},
 		{"missing_division", allocationBody(allocationRow("missing", 1)), http.StatusBadRequest},
@@ -191,12 +191,15 @@ func TestManagerAllocationNoOpAndPendingApproval(t *testing.T) {
 	id := createValueChange(t, app, legacyWorkflowJob, 10000, "Allocation review")
 	before := workflowRecord(t, app, "jobs", legacyWorkflowJob).PublicExport()
 	allocations := allocationSnapshot(t, app, legacyWorkflowJob)
-	clientSetupJSON(t, app, http.MethodPut, "/api/jobs/"+legacyWorkflowJob, allocationManagerEmail, allocationBody(allocationRow("fy4i9poneukvq9u", 10)), http.StatusOK)
-	if !reflect.DeepEqual(before, workflowRecord(t, app, "jobs", legacyWorkflowJob).PublicExport()) || !reflect.DeepEqual(allocations, allocationSnapshot(t, app, legacyWorkflowJob)) {
-		t.Fatal("no-op save changed stored data")
+	// The same division with other hours is a no-op: hours are ignored.
+	for _, hours := range []float64{10, 15} {
+		clientSetupJSON(t, app, http.MethodPut, "/api/jobs/"+legacyWorkflowJob, allocationManagerEmail, allocationBody(allocationRow("fy4i9poneukvq9u", hours)), http.StatusOK)
+		if !reflect.DeepEqual(before, workflowRecord(t, app, "jobs", legacyWorkflowJob).PublicExport()) || !reflect.DeepEqual(allocations, allocationSnapshot(t, app, legacyWorkflowJob)) {
+			t.Fatal("no-op save changed stored data")
+		}
 	}
 	attachment := workflowRecord(t, app, "job_attachments", id).PublicExport()
-	clientSetupJSON(t, app, http.MethodPut, "/api/jobs/"+legacyWorkflowJob, allocationManagerEmail, allocationBody(allocationRow("fy4i9poneukvq9u", 15)), http.StatusOK)
+	clientSetupJSON(t, app, http.MethodPut, "/api/jobs/"+legacyWorkflowJob, allocationManagerEmail, allocationBody(allocationRow("fy4i9poneukvq9u", 10), allocationRow("vccd5fo56ctbigh", 0)), http.StatusOK)
 	clientSetupJSON(t, app, http.MethodPost, "/api/job_attachments/"+id+"/approve", workflowApprover, attachmentActionData(t, app, id), http.StatusConflict)
 	if !reflect.DeepEqual(attachment, workflowRecord(t, app, "job_attachments", id).PublicExport()) || workflowRecord(t, app, "jobs", legacyWorkflowJob).GetFloat("project_value") != 0 {
 		t.Fatal("allocation change or stale approval changed value evidence")
