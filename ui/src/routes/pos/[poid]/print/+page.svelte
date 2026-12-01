@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { authorizedAmountText } from "$lib/poPrint";
   import { printWhenReady } from "$lib/printWhenReady";
+  import "$lib/print.css";
   import type { PageData } from "./$types";
   import { shortDate, trimmedOrEmpty } from "$lib/utilities";
 
@@ -43,7 +44,7 @@
   <meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="screen-only mx-auto max-w-5xl px-4 pt-4 pb-0">
+<div class="mx-auto max-w-5xl px-4 pt-4 pb-0" data-print-hide>
   <div
     class="rounded-sm border border-neutral-300 bg-neutral-100 px-4 py-2 text-sm text-neutral-700"
   >
@@ -258,23 +259,17 @@
 </article>
 
 <style>
-  @page {
+  /* This document's paper (see $lib/print.css). */
+  @page purchase-order {
     margin: 1.25cm;
     size: auto;
   }
-
   .print-page {
-    box-shadow: none;
+    page: purchase-order;
   }
 
   @media print {
-    .screen-only {
-      display: none !important;
-    }
-
     .print-page {
-      margin: 0 !important;
-      max-width: 100% !important;
       padding: 0.5cm !important;
       background: white !important;
     }

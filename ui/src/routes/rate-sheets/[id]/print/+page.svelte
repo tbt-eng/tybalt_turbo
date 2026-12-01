@@ -2,6 +2,7 @@
   import { shortDate } from "$lib/utilities";
   import { onMount } from "svelte";
   import { printWhenReady } from "$lib/printWhenReady";
+  import "$lib/print.css";
   import { untrack } from "svelte";
   import type { PageData } from "./$types";
 
@@ -26,13 +27,15 @@
 <!-- A saved PDF takes its file name from the title. -->
 <svelte:head><title>Rate Sheet {rateSheet.code} rev. {rateSheet.revision}</title></svelte:head>
 
-<div class="print-page mx-auto max-w-4xl p-8">
+<div class="print-page print-black mx-auto max-w-4xl p-8">
   <!-- A table, so that its thead repeats the reference line at the top of each printed page. -->
-  <table class="document">
+  <table class="print-document">
     <thead>
       <tr>
         <td>
-          <div class="reference">Rate sheet: {rateSheet.code} · Rev. {rateSheet.revision}</div>
+          <div class="print-reference">
+            Rate sheet: {rateSheet.code} · Rev. {rateSheet.revision}
+          </div>
         </td>
       </tr>
     </thead>
@@ -87,38 +90,11 @@
 </div>
 
 <style>
-  @page {
+  /* This document's paper (see $lib/print.css). */
+  @page rate-sheet {
     margin: 2cm;
   }
-
-  .document {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  .document > thead {
-    display: table-header-group;
-  }
-  .reference {
-    border-bottom: 1px solid black;
-    padding-bottom: 0.08in;
-    margin-bottom: 0.14in;
-    font-size: 9pt;
-    color: black;
-  }
-
-  @media print {
-    .print-page {
-      max-width: 100% !important;
-      padding: 0 !important;
-      margin: 0 !important;
-    }
-
-    /* Force B&W - remove any color */
-    * {
-      color: black !important;
-      background: transparent !important;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
+  .print-page {
+    page: rate-sheet;
   }
 </style>

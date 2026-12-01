@@ -130,7 +130,7 @@ await runBrowserHarness(async (page, origin) => {
     assert.equal(await child.evaluate(() => window.printCalls), 2);
     assert.equal(normalize(await document.innerText()), content);
     await child.emulateMedia({ media: "print" });
-    assert.equal(await child.locator(".screen-only").isVisible(), false);
+    assert.equal(await child.locator("[data-print-hide]").isVisible(), false);
     await child.screenshot({ path: "/private/tmp/po-print-document.png", fullPage: true });
     await child.close();
   }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { printWhenReady } from "$lib/printWhenReady";
+  import "$lib/print.css";
   import {
     contactEmail,
     fullName,
@@ -48,19 +49,19 @@
     content="noindex"
   /></svelte:head
 >
-<div class="screen-only mx-auto max-w-4xl space-y-2 p-4">
+<div class="mx-auto max-w-4xl space-y-2 p-4" data-print-hide>
   <a class="text-blue-700 underline" href={`/job-requests/${r.id}`}>Back to request</a>
   <p class="rounded border bg-neutral-100 p-3">
     The print dialog should open automatically. Use your browser's print command to print or Save as
     PDF.
   </p>
 </div>
-<article class="print-page">
-  <table class="document">
+<article class="print-page print-black">
+  <table class="print-document">
     <thead
       ><tr
         ><td
-          ><div class="reference">
+          ><div class="print-reference">
             Request reference: {r.id} · Version {r.version} · Generated: {data.generated}
           </div></td
         ></tr
@@ -76,14 +77,14 @@
             </div>
           </header>
           <p>Project number: To be assigned</p>
-          {#if missing.length}<section class="draft keep">
+          {#if missing.length}<section class="draft print-keep">
               <h2>DRAFT - NOT FOR SIGNATURE</h2>
               <p>Complete or correct these items before signature:</p>
               <ul>
                 {#each missing as value}<li>{value}</li>{/each}
               </ul>
             </section>{/if}
-          <section class="keep">
+          <section class="print-keep">
             <h2>Client</h2>
             <p><strong>{shown(d.client && clientLabel(d.client))}</strong></p>
             {#if address(d.client)}<p>
@@ -102,7 +103,7 @@
             <p><strong>Location (Plus Code):</strong> {shown(r.location)}</p>
           </section>
           {#if d.proposal || d.parent || r.client_po || r.client_reference_number}<section
-              class="keep"
+              class="print-keep"
             >
               <h2>References</h2>
               {#if d.proposal}<p>
@@ -115,7 +116,7 @@
                   Client reference number: {r.client_reference_number}
                 </p>{/if}
             </section>{/if}
-          <section class="keep">
+          <section class="print-keep">
             <h2>Project contacts</h2>
             <div class="columns">
               <div>
@@ -134,7 +135,7 @@
               </div>
             </div>
           </section>
-          <section class="keep">
+          <section class="print-keep">
             <h2>Fees</h2>
             <p class="value">
               <strong>Project value (CAD, before tax): {wholeCAD(r.project_value)}</strong>
@@ -151,7 +152,7 @@
               Rate sheet: {shown(d.rate_sheet?.code)} · Revision: {shown(d.rate_sheet?.revision)}
             </p>
           </section>
-          <section class="keep">
+          <section class="print-keep">
             <h2>Invoicing</h2>
             <div class="columns">
               <div>
@@ -175,7 +176,7 @@
               </div>
             </div>
           </section>
-          <section class="keep">
+          <section class="print-keep">
             <h2>Payment methods</h2>
             <ul>
               {#each paymentMethods.methods as [method, detail] (method)}<li>
@@ -184,23 +185,23 @@
             </ul>
             <p>{paymentMethods.notAccepted}</p>
           </section>
-          {#if !missing.length}<section class="keep">
+          {#if !missing.length}<section class="print-keep">
               <h2>Agreement and signatures</h2>
               <p>{agreement}</p>
               <div class="columns signatures">
                 {#each [`For the client: ${d.client.name}`, "For TBT Engineering Limited"] as title}<div
-                    class="signature"
+                    class="print-keep"
                   >
                     <h3>{title}</h3>
                     {#each ["Printed name", "Title", "Signature", "Date"] as label}<div
-                        class="signature-line"
+                        class="print-signature-line"
                       >
                         <span>{label}</span>
                       </div>{/each}
                   </div>{/each}
               </div>
             </section>{/if}
-          {#if r.time_and_materials}<section class="appendix">
+          {#if r.time_and_materials}<section class="print-break-before">
               <h2>Client billing rate sheet — CAD</h2>
               <h3>{shown(d.rate_sheet?.code)} — Revision {shown(d.rate_sheet?.revision)}</h3>
               <table class="rates">
@@ -240,19 +241,6 @@
       11pt/1.25 Arial,
       sans-serif;
   }
-  .document {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  .document > thead {
-    display: table-header-group;
-  }
-  .reference {
-    border-bottom: 1px solid black;
-    padding-bottom: 0.08in;
-    margin-bottom: 0.14in;
-    font-size: 9pt;
-  }
   header {
     display: flex;
     align-items: center;
@@ -279,18 +267,6 @@
   }
   section {
     margin-top: 0.1in;
-  }
-  /* Page breaks: a heading stays with what follows it, and a short section
-     (and the agreement with its signatures) moves to the next page whole.
-     The scope of work may break across pages. */
-  h2,
-  h3 {
-    break-after: avoid;
-    page-break-after: avoid;
-  }
-  .keep {
-    break-inside: avoid;
-    page-break-inside: avoid;
   }
   p {
     margin: 0.035in 0;
@@ -323,27 +299,8 @@
     margin: 0.05in 0;
     padding-left: 0.2in;
   }
-  .signature {
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
   .signatures {
     margin-top: 0.1in;
-  }
-  .signature-line {
-    border-bottom: 1px solid black;
-    height: 0.32in;
-    position: relative;
-    margin-bottom: 0.12in;
-  }
-  .signature-line span {
-    position: absolute;
-    bottom: -0.15in;
-    font-size: 9pt;
-  }
-  .appendix {
-    break-before: page;
-    page-break-before: always;
   }
   .rates {
     width: 100%;
@@ -363,26 +320,18 @@
   .rates tr {
     break-inside: avoid;
   }
-  @page {
+  /* This document's paper (see $lib/print.css). The scope of work may break
+     across pages; short sections and each signature block are .print-keep. */
+  @page project-authorization {
     size: letter portrait;
     margin: 0.5in;
   }
+  .print-page {
+    page: project-authorization;
+  }
   @media print {
-    .screen-only {
-      display: none !important;
-    }
     header img {
       filter: grayscale(1);
-    }
-    .print-page {
-      margin: 0;
-      padding: 0;
-      max-width: none;
-    }
-    /* Transparent, so a label does not cover the start of its signature line. */
-    * {
-      color: black !important;
-      background: transparent !important;
     }
   }
 </style>

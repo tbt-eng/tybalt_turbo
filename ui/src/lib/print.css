@@ -1,0 +1,80 @@
+/*
+  Shared print styles for the print pages (/print routes: purchase order, rate
+  sheet, project authorization). Import this file in a print page and use these
+  classes; the page's own <style> keeps only what is its own. Hide what must
+  not print with data-print-hide (app.css).
+
+  Paper: @page is global and Svelte cannot scope it, so each page names its own
+  paper, with its size and margins, and puts it on its root:
+    @page rate-sheet { margin: 2cm; }
+    .print-page { page: rate-sheet; }
+  A named page applies only to the document that uses it.
+
+  Every class starts with print-, because this file stays loaded after the app
+  leaves a print page.
+*/
+
+/* The document's root. In print it fills the paper inside the @page margins. */
+@media print {
+  .print-page {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+
+  /* Black ink on no background. Transparent also keeps a signature label
+     from covering the start of its line. */
+  .print-black,
+  .print-black * {
+    color: black !important;
+    background: transparent !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+/* A header that repeats at the top of each printed page: the document is one
+   table, and its thead holds the reference line. */
+.print-document {
+  width: 100%;
+  border-collapse: collapse;
+}
+.print-document > thead {
+  display: table-header-group;
+}
+.print-reference {
+  border-bottom: 1px solid black;
+  padding-bottom: 0.08in;
+  margin-bottom: 0.14in;
+  font-size: 9pt;
+  color: black;
+}
+
+/* Page breaks. A heading stays with what follows it; a .print-keep block
+   moves to the next page whole; .print-break-before starts a new page. Any
+   other block may break across pages. */
+.print-page :is(h1, h2, h3) {
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.print-keep {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.print-break-before {
+  break-before: page;
+  page-break-before: always;
+}
+
+/* A line to sign or write on, with its label below it. */
+.print-signature-line {
+  border-bottom: 1px solid black;
+  height: 0.32in;
+  position: relative;
+  margin-bottom: 0.12in;
+}
+.print-signature-line > span {
+  position: absolute;
+  bottom: -0.15in;
+  font-size: 9pt;
+}

@@ -77,6 +77,14 @@ source in src/routes/dev/components/+page.svelte).
 - Write `<span class="font-semibold">Label:</span> value` rows; use DSField.
 - Hand-tint a notice box (`bg-amber-50` and friends); use DSCallout.
 
+## Print pages
+
+A `/print` route imports `$lib/print.css` and uses its `print-` classes:
+the page root, black ink, the repeated reference header, page breaks and
+signature lines. Its own `<style>` keeps only its own look and its named
+`@page` (size and margins). Hide screen-only parts with `data-print-hide`.
+Never write a page's own copy of a shared print rule; add it to print.css.
+
 ## The check
 
 `npm run check:ui` (also the first step of `npm run lint`) runs

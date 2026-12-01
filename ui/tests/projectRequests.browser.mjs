@@ -285,13 +285,13 @@ await runBrowserHarness(
     });
     await page.goto(`${origin}/tests/fixtures/projectRequests.html`);
     await page.getByText("For the client: Example Client", { exact: true }).waitFor();
-    assert.equal(await page.locator(".signature-line").count(), 8);
+    assert.equal(await page.locator(".print-signature-line").count(), 8);
     assert.equal(await page.getByText("DRAFT - NOT FOR SIGNATURE", { exact: true }).count(), 0);
     assert.match(
       await page.locator("article").innerText(),
       /Project value \(CAD, before tax\): \$120,000/,
     );
-    assert.equal(await page.locator(".appendix").count(), 0);
+    assert.equal(await page.getByText("Client billing rate sheet — CAD").count(), 0);
     assert.match(await page.title(), /Project Authorization - request12345678/);
     assert.equal(await page.evaluate(() => window.printCalled), true);
     const text = await page.locator("article").innerText();
@@ -370,7 +370,7 @@ await runBrowserHarness(
     await page.pdf({ path: "/tmp/project-request-tm.pdf", preferCSSPageSize: true });
     await page.goto(`${origin}/tests/fixtures/projectRequests.html?draft`);
     await page.getByText("DRAFT - NOT FOR SIGNATURE", { exact: true }).waitFor();
-    assert.equal(await page.locator(".signature-line").count(), 0);
+    assert.equal(await page.locator(".print-signature-line").count(), 0);
     assert.equal(
       await page.locator(".value").innerText(),
       "Project value (CAD, before tax): Not provided",
@@ -386,7 +386,7 @@ await runBrowserHarness(
         .evaluate((p) => getComputedStyle(p).breakInside),
       "auto",
     );
-    assert.equal(await page.locator(".signature-line").count(), 8);
+    assert.equal(await page.locator(".print-signature-line").count(), 8);
     await assertPaymentMethods();
     await page.pdf({ path: "/tmp/project-request-long.pdf", preferCSSPageSize: true });
     await page.emulateMedia({ media: "screen" });
