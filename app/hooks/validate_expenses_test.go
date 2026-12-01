@@ -1223,12 +1223,14 @@ func TestValidateExpense_POExcessLimitByCurrency(t *testing.T) {
 	}
 }
 
-// A Capital PO that its owner approved under the no-PO limit allows no excess:
-// an expense may be at most the PO total. The POs are fixtures
+// A Capital or Project PO that its owner approved under the no-PO limit allows
+// no excess: an expense may be at most the PO total. The POs are fixtures
 // (app/test_seed_data/data/purchase_orders.csv): selfapprpo00005 is One-Time
 // with a total of 80; selfapprpo00006 is Recurring, 20 x 4 = 80; and
 // selfapprpo00007 is Recurring, 30 x 4 = 120, which is over the $100 limit in
-// total, so the usual excess applies.
+// total, so the usual excess applies. selfapprpo00011 (One-Time, 80) and
+// selfapprpo00012 (Recurring, 20 x 4 = 80) are Project POs on job
+// cjf0kt0defhq480; the expense takes the job and division of its PO.
 func TestValidateExpense_OwnerSelfApprovedPOAllowsNoExcess(t *testing.T) {
 	app := testseed.NewSeededTestApp(t)
 	defer app.Cleanup()
@@ -1247,6 +1249,10 @@ func TestValidateExpense_OwnerSelfApprovedPOAllowsNoExcess(t *testing.T) {
 		"recurring_cent_over":          {poID: "selfapprpo00006", expenseTotal: 20.01, wantCode: "exceeds_self_approved_po_total"},
 		"recurring_over_limit_excess":  {poID: "selfapprpo00007", expenseTotal: 31.50, wantCode: ""},
 		"recurring_over_limit_too_far": {poID: "selfapprpo00007", expenseTotal: 31.51, wantCode: "validation_max_less_equal_required"},
+		"job_one_time_exact_total":     {poID: "selfapprpo00011", expenseTotal: 80, wantCode: ""},
+		"job_one_time_cent_over":       {poID: "selfapprpo00011", expenseTotal: 80.01, wantCode: "exceeds_self_approved_po_total"},
+		"job_recurring_exact_total":    {poID: "selfapprpo00012", expenseTotal: 20, wantCode: ""},
+		"job_recurring_cent_over":      {poID: "selfapprpo00012", expenseTotal: 20.01, wantCode: "exceeds_self_approved_po_total"},
 	}
 
 	for name, tt := range tests {
@@ -1263,6 +1269,8 @@ func TestValidateExpense_OwnerSelfApprovedPOAllowsNoExcess(t *testing.T) {
 				"allowance_types": []string{},
 				"date":            date,
 				"description":     "Owner self-approved PO excess test",
+				"division":        po.GetString("division"),
+				"job":             po.GetString("job"),
 				"kind":            po.GetString("kind"),
 				"payment_type":    "OnAccount",
 				"purchase_order":  tt.poID,

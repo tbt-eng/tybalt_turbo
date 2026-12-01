@@ -89,8 +89,8 @@ func validateExpense(app core.App, expenseRecord *core.Record, poRecord *core.Re
 		totalLimitCents = limitResult.TotalLimitCents
 		excessErrorText = limitResult.ExcessText
 		poTotalText = limitResult.POTotalText
-		// A Capital PO that its owner approved under the no-PO limit allows
-		// no excess: the expense may be at most the PO total.
+		// A Capital or Project PO that its owner approved under the no-PO
+		// limit allows no excess: the expense may be at most the PO total.
 		noExcessAllowed = utilities.IsOwnerSelfApprovedUnderNoPOLimit(app, poRecord)
 		if noExcessAllowed {
 			totalLimitCents = utilities.CurrencyAmountToCents(poTotal)

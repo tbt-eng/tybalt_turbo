@@ -60,7 +60,7 @@ This design also reduces approval noise. Approval noise means too many unnecessa
 Turbo has two requester exceptions:
 
 - For a purchase order that requires second approval, Turbo also includes the requester when the requester can give final approval. This exception lets the requester assign the purchase order to themselves.
-- Owner self-approval. For a Capital purchase order with no job whose amount is below the no-PO limit, and that does not require second approval, Turbo also includes the requester when the requester holds the `time` claim and has an active admin profile. The requester does not need the `po_approver` claim. Turbo marks this entry with `self_approval: true`, and the user interface offers it instead of assigning it. See Owner Self-Approval in `purchase_orders.md`.
+- Owner self-approval. For a Capital purchase order with no job or a Project purchase order with a job, whose amount is below the no-PO limit, and that does not require second approval, Turbo also includes the requester when the requester holds the `time` claim and has an active admin profile. The requester does not need the `po_approver` claim. Other kinds, such as Computer, never qualify, with or without a job. Turbo marks this entry with `self_approval: true`, and the user interface offers it instead of assigning it. See Owner Self-Approval in `purchase_orders.md`.
 
 ## Populate the Second Approver list
 

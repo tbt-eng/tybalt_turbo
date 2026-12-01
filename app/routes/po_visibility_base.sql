@@ -32,7 +32,7 @@
       rejection_reason is blank for anyone but the creator, approver and rejector.
   - Actionability (pending queue) is intentionally narrower than visibility:
     - Stage 1 assigned-primary-approver path, including the requester exception.
-    - Stage 1 owner self-approval path for a small Capital PO.
+    - Stage 1 owner self-approval path for a small Capital or Project PO.
     - Stage 2 priority owner path.
     - Stage 2 fallback after timeout path.
 
@@ -96,9 +96,9 @@ WITH caller_context AS (
       ) THEN 1
       ELSE 0
     END AS has_po_group_claim,
-    -- The caller may approve their own small Capital PO when they hold the
-    -- time claim and have an active admin profile. utilities.OwnerSelfApprovalApplies
-    -- is the same rule in Go.
+    -- The caller may approve their own small Capital or Project PO when they
+    -- hold the time claim and have an active admin profile.
+    -- utilities.OwnerSelfApprovalApplies is the same rule in Go.
     CASE
       WHEN EXISTS (
         SELECT 1
@@ -409,7 +409,7 @@ SELECT
   -- This encodes queue ownership paths used by /pending:
   --  1) Stage 1 assigned approver path (including the first-stage pool rule,
   --     the final-qualified requester exception for dual-stage records, and
-  --     owner self-approval of a small Capital PO).
+  --     owner self-approval of a small Capital or Project PO).
   --  2) Stage 2 priority-second-approver exclusive path.
   --  3) Stage 2 fallback path after timeout.
   CASE
@@ -465,15 +465,21 @@ SELECT
         OR (
           -- Stage 1 owner self-approval, the same rule as
           -- utilities.OwnerSelfApprovalApplies: the owner is the assigned
-          -- approver of a Capital PO with no job, its amount is under the
-          -- no-PO limit, and it needs no second approval. It does not use the
-          -- po_approver claim, so it does not use caller_po_limits.
+          -- approver of a Capital PO with no job or a Project PO with a job,
+          -- its amount is under the no-PO limit, and it needs no second
+          -- approval. It does not use the po_approver claim, so it does not
+          -- use caller_po_limits. The kind test matches
+          -- utilities.isOwnerSelfApprovalKind, which reads a capital kind with
+          -- a job as project (NormalizeExpenditureKindID). Computer and every
+          -- other kind are excluded with or without a job.
           po.approved = ''
           AND po.approver = {:userId}
           AND po.uid = {:userId}
           AND caller_context.may_self_approve = 1
-          AND po.job = ''
-          AND COALESCE(ek_display.name, ek_display_fallback.name, '') = 'capital'
+          AND (
+            (po.job = '' AND COALESCE(ek_display.name, ek_display_fallback.name, '') = 'capital')
+            OR (po.job != '' AND COALESCE(ek_display.name, ek_display_fallback.name, '') IN ('project', 'capital'))
+          )
           AND {:ownerSelfApprovalLimit} > 0
           AND COALESCE(NULLIF(po.approval_total_home, 0), po.approval_total) < {:ownerSelfApprovalLimit}
           AND NOT (

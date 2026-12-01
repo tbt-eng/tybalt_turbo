@@ -16,10 +16,11 @@ import (
 	"github.com/pocketbase/pocketbase/tests"
 )
 
-// Owner self-approval: the owner of a Capital PO (no job) whose amount is
-// under the no-PO limit ($100 in the fixtures) may approve it without the
-// po_approver claim, when they hold the time claim and have an active admin
-// profile.
+// Owner self-approval: the owner of a Capital PO with no job, or of a Project
+// PO with a job, whose amount is under the no-PO limit ($100 in the fixtures)
+// may approve it without the po_approver claim, when they hold the time claim
+// and have an active admin profile. A Computer PO is excluded with or without
+// a job.
 //
 // Fixtures (app/test_seed_data/data):
 //   - self.approve@example.com (selfapprove0001) holds only the time claim.
@@ -28,6 +29,11 @@ import (
 //   - selfapprpo00002: the same at 100, the no-PO limit.
 //   - selfapprpo00003: Capital PO of 50 owned by time@test.com, approver selfapprove0001.
 //   - selfapprpo00004: Capital PO of 50, owner and approver selfapprnotime1.
+//   - selfapprpo00008: Unapproved Project PO of 50 on job cjf0kt0defhq480,
+//     owner and approver selfapprove0001.
+//   - selfapprpo00009: the same at 100, the no-PO limit.
+//   - selfapprpo00010: Computer PO of 50 on the same job, owner and approver
+//     selfapprove0001.
 func TestPurchaseOrdersOwnerSelfApproval(t *testing.T) {
 	const (
 		selfUser   = "selfapprove0001"
@@ -67,6 +73,7 @@ func TestPurchaseOrdersOwnerSelfApproval(t *testing.T) {
 	capitalKindID := kindID("capital")
 	projectKindID := kindID("project")
 	sponsorshipKindID := kindID("sponsorship")
+	computerKindID := kindID("computer")
 
 	approversURL := func(amount string, kind string, hasJob bool, extra url.Values) string {
 		params := url.Values{}
@@ -167,9 +174,47 @@ func TestPurchaseOrdersOwnerSelfApproval(t *testing.T) {
 			TestAppFactory:     testutils.SetupTestApp,
 		},
 		{
-			Name:               "approvers do not offer the owner for a PO with a job",
+			Name:           "approvers offer a qualifying owner themself for a small Project PO on a job",
+			Method:         http.MethodGet,
+			URL:            approversURL("50", projectKindID, true, nil),
+			Headers:        map[string]string{"Authorization": selfToken},
+			ExpectedStatus: http.StatusOK,
+			ExpectedContent: []string{
+				`"id":"selfapprove0001","given_name":"Selma","surname":"Selfapprove","self_approval":true`,
+			},
+			TestAppFactory: testutils.SetupTestApp,
+		},
+		{
+			Name:               "approvers do not offer the owner for a Project PO on a job at the no-PO limit",
 			Method:             http.MethodGet,
-			URL:                approversURL("50", projectKindID, true, nil),
+			URL:                approversURL("100", projectKindID, true, nil),
+			Headers:            map[string]string{"Authorization": selfToken},
+			ExpectedStatus:     http.StatusOK,
+			NotExpectedContent: []string{selfUser, `"self_approval"`},
+			TestAppFactory:     testutils.SetupTestApp,
+		},
+		{
+			Name:               "approvers do not offer the owner for a Computer PO with a job",
+			Method:             http.MethodGet,
+			URL:                approversURL("50", computerKindID, true, nil),
+			Headers:            map[string]string{"Authorization": selfToken},
+			ExpectedStatus:     http.StatusOK,
+			NotExpectedContent: []string{selfUser, `"self_approval"`},
+			TestAppFactory:     testutils.SetupTestApp,
+		},
+		{
+			Name:            "approvers offer the owner for a recurring Project PO on a job whose total value is under the limit",
+			Method:          http.MethodGet,
+			URL:             approversURL("20", projectKindID, true, recurring), // 20 x 4 = 80
+			Headers:         map[string]string{"Authorization": selfToken},
+			ExpectedStatus:  http.StatusOK,
+			ExpectedContent: []string{`"id":"selfapprove0001"`},
+			TestAppFactory:  testutils.SetupTestApp,
+		},
+		{
+			Name:               "approvers do not offer the owner for a recurring Project PO on a job whose total value is over the limit",
+			Method:             http.MethodGet,
+			URL:                approversURL("30", projectKindID, true, recurring), // 30 x 4 = 120
 			Headers:            map[string]string{"Authorization": selfToken},
 			ExpectedStatus:     http.StatusOK,
 			NotExpectedContent: []string{selfUser},
@@ -229,8 +274,21 @@ func TestPurchaseOrdersOwnerSelfApproval(t *testing.T) {
 			selfToken, map[string]any{"total": 100}, http.StatusBadRequest, invalidApprover),
 		createScenario("owner cannot be the approver of a non-capital kind",
 			selfToken, map[string]any{"kind": sponsorshipKindID}, http.StatusBadRequest, invalidApprover),
-		createScenario("owner cannot be the approver of a PO with a job",
-			selfToken, map[string]any{"kind": projectKindID, "job": projectJob}, http.StatusBadRequest, invalidApprover),
+		createScenario("owner without po_approver saves a small Project PO on a job with self as approver",
+			selfToken, map[string]any{"kind": projectKindID, "job": projectJob}, http.StatusOK,
+			[]string{`"approver":"selfapprove0001"`, `"job":"cjf0kt0defhq480"`, `"status":"Unapproved"`, `"approved":""`}),
+		createScenario("owner cannot be the approver of a Project PO on a job at the no-PO limit",
+			selfToken, map[string]any{"kind": projectKindID, "job": projectJob, "total": 100}, http.StatusBadRequest, invalidApprover),
+		createScenario("owner cannot be the approver of a Computer PO with a job",
+			selfToken, map[string]any{"kind": computerKindID, "job": projectJob}, http.StatusBadRequest, invalidApprover),
+		createScenario("owner cannot be the approver of a Computer PO without a job",
+			selfToken, map[string]any{"kind": computerKindID}, http.StatusBadRequest, invalidApprover),
+		createScenario("owner saves a recurring Project PO on a job whose total value is under the limit",
+			selfToken, map[string]any{"kind": projectKindID, "job": projectJob, "type": "Recurring", "total": 20, "end_date": "2026-04-30", "frequency": "Monthly"},
+			http.StatusOK, []string{`"approver":"selfapprove0001"`, `"approval_total":80`}),
+		createScenario("owner cannot be the approver of a recurring Project PO on a job whose total value is over the limit",
+			selfToken, map[string]any{"kind": projectKindID, "job": projectJob, "type": "Recurring", "total": 30, "end_date": "2026-04-30", "frequency": "Monthly"},
+			http.StatusBadRequest, invalidApprover),
 		createScenario("owner saves a recurring Capital PO whose total value is under the limit",
 			selfToken, map[string]any{"type": "Recurring", "total": 20, "end_date": "2026-04-30", "frequency": "Monthly"},
 			http.StatusOK, []string{`"approver":"selfapprove0001"`, `"approval_total":80`}),
@@ -252,6 +310,25 @@ func TestPurchaseOrdersOwnerSelfApproval(t *testing.T) {
 			ExpectedContent:    []string{`"id":"selfapprpo00001"`},
 			NotExpectedContent: []string{`"id":"selfapprpo00002"`, `"id":"selfapprpo00003"`},
 			TestAppFactory:     testutils.SetupTestApp,
+		},
+		{
+			Name:               "the owner sees their small Project PO on a job pending their approval",
+			Method:             http.MethodGet,
+			URL:                "/api/purchase_orders/pending",
+			Headers:            map[string]string{"Authorization": selfToken},
+			ExpectedStatus:     http.StatusOK,
+			ExpectedContent:    []string{`"id":"selfapprpo00008"`},
+			NotExpectedContent: []string{`"id":"selfapprpo00009"`, `"id":"selfapprpo00010"`},
+			TestAppFactory:     testutils.SetupTestApp,
+		},
+		{
+			Name:            "the pending endpoint returns the owner's Project PO on a job by id",
+			Method:          http.MethodGet,
+			URL:             "/api/purchase_orders/pending/selfapprpo00008",
+			Headers:         map[string]string{"Authorization": selfToken},
+			ExpectedStatus:  http.StatusOK,
+			ExpectedContent: []string{`"id":"selfapprpo00008"`},
+			TestAppFactory:  testutils.SetupTestApp,
 		},
 		{
 			Name:            "the pending endpoint returns the owner's PO by id",
@@ -287,6 +364,42 @@ func TestPurchaseOrdersOwnerSelfApproval(t *testing.T) {
 				`"second_approval":""`,
 			},
 			TestAppFactory: testutils.SetupTestApp,
+		},
+		{
+			Name:           "owner without po_approver approves their small Project PO on a job",
+			Method:         http.MethodPost,
+			URL:            "/api/purchase_orders/selfapprpo00008/approve",
+			Body:           strings.NewReader(`{}`),
+			Headers:        map[string]string{"Authorization": selfToken},
+			ExpectedStatus: http.StatusOK,
+			ExpectedContent: []string{
+				`"status":"Active"`,
+				`"approver":"selfapprove0001"`,
+				`"job":"cjf0kt0defhq480"`,
+				fmt.Sprintf(`"approved":"%s`, currentDate),
+				`"second_approval":""`,
+			},
+			TestAppFactory: testutils.SetupTestApp,
+		},
+		{
+			Name:            "owner cannot approve their Project PO on a job at the no-PO limit",
+			Method:          http.MethodPost,
+			URL:             "/api/purchase_orders/selfapprpo00009/approve",
+			Body:            strings.NewReader(`{}`),
+			Headers:         map[string]string{"Authorization": selfToken},
+			ExpectedStatus:  http.StatusBadRequest,
+			ExpectedContent: []string{`"code":"invalid_approver_for_stage"`},
+			TestAppFactory:  testutils.SetupTestApp,
+		},
+		{
+			Name:            "owner cannot approve their small Computer PO on a job",
+			Method:          http.MethodPost,
+			URL:             "/api/purchase_orders/selfapprpo00010/approve",
+			Body:            strings.NewReader(`{}`),
+			Headers:         map[string]string{"Authorization": selfToken},
+			ExpectedStatus:  http.StatusBadRequest,
+			ExpectedContent: []string{`"code":"invalid_approver_for_stage"`},
+			TestAppFactory:  testutils.SetupTestApp,
 		},
 		{
 			Name:            "owner cannot approve their Capital PO at the no-PO limit",
@@ -334,6 +447,16 @@ func TestPurchaseOrdersOwnerSelfApproval(t *testing.T) {
 			Name:            "the owner can reject their small Capital PO",
 			Method:          http.MethodPost,
 			URL:             "/api/purchase_orders/selfapprpo00001/reject",
+			Body:            strings.NewReader(`{"rejection_reason":"not needed after all"}`),
+			Headers:         map[string]string{"Authorization": selfToken, "Content-Type": "application/json"},
+			ExpectedStatus:  http.StatusOK,
+			ExpectedContent: []string{`"rejector":"selfapprove0001"`},
+			TestAppFactory:  testutils.SetupTestApp,
+		},
+		{
+			Name:            "the owner can reject their small Project PO on a job",
+			Method:          http.MethodPost,
+			URL:             "/api/purchase_orders/selfapprpo00008/reject",
 			Body:            strings.NewReader(`{"rejection_reason":"not needed after all"}`),
 			Headers:         map[string]string{"Authorization": selfToken, "Content-Type": "application/json"},
 			ExpectedStatus:  http.StatusOK,

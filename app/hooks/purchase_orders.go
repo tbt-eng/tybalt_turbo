@@ -579,7 +579,7 @@ func ValidatePurchaseOrder(app core.App, purchaseOrderRecord *core.Record, legac
 
 	if !legacyMode {
 		// The owner self-approval rule lets the owner approve a small Capital
-		// PO, so the policy is built for the owner (the uid).
+		// or Project PO, so the policy is built for the owner (the uid).
 		policy, err := utilities.GetPOApproverPolicyForOwner(
 			app,
 			purchaseOrderRecord.GetString("division"),

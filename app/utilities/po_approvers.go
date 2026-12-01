@@ -288,27 +288,45 @@ func EffectiveNoPOExpenseLimit(app core.App) float64 {
 	return limit
 }
 
-// IsUnderNoPOExpenseLimit reports whether a Capital purchase order of this
+// IsUnderNoPOExpenseLimit reports whether a purchase order of a kind that
+// allows owner self-approval (see isOwnerSelfApprovalKind) and of this
 // home-currency amount (approval_total_home, which is total x occurrences for
 // a Recurring PO) is under the no-PO expense limit. The test is strict, the
 // same as the no-PO rule for expenses. It is false when no limit is in force.
 func IsUnderNoPOExpenseLimit(app core.App, kindID string, hasJob bool, amount float64) bool {
-	if hasJob {
-		return false
-	}
-	if kindIDToName[NormalizeExpenditureKindID(strings.TrimSpace(kindID), hasJob)] != ExpenditureKindNameCapital {
+	if !isOwnerSelfApprovalKind(kindID, hasJob) {
 		return false
 	}
 	limit := EffectiveNoPOExpenseLimit(app)
 	return limit > 0 && amount < limit
 }
 
+// isOwnerSelfApprovalKind reports whether the kind and job of a purchase
+// order allow owner self-approval: capital with no job, or project with a
+// job. The rule keys on the kind, not on the job: computer also allows a job,
+// and it is excluded with or without one, as is every other kind. The kind is
+// normalized first, so a blank kind is capital or project by the job, and a
+// capital kind with a job (which save refuses) is read as project.
+// po_visibility_base.sql repeats this test.
+func isOwnerSelfApprovalKind(kindID string, hasJob bool) bool {
+	switch kindIDToName[NormalizeExpenditureKindID(strings.TrimSpace(kindID), hasJob)] {
+	case ExpenditureKindNameCapital:
+		return !hasJob
+	case ExpenditureKindNameProject:
+		return hasJob
+	default:
+		return false
+	}
+}
+
 // OwnerSelfApprovalApplies reports whether the owner of a purchase order may
-// be its final approver. Company policy needs no PO for a Capital purchase
-// under the no-PO limit, but some vendors ask for a PO number, so the owner may
-// approve such a PO without the po_approver claim. All must be true:
+// be its final approver. Company policy lets staff approve their own purchase
+// under the no-PO limit: a Capital purchase that needs no PO but whose vendor
+// asks for a PO number, or a Project purchase on a job, which always needs a
+// PO. The owner may approve such a PO without the po_approver claim. All must
+// be true:
 //
-//   - The kind is capital and there is no job.
+//   - The kind is capital with no job, or project with a job.
 //   - The amount (approval_total_home) is under the no-PO limit.
 //   - Second approval is not required.
 //   - The owner holds the time claim and has an active admin profile.
@@ -375,9 +393,9 @@ func findTimeClaimActiveUser(app core.App, userID string) (*Approver, error) {
 }
 
 // IsOwnerSelfApprovedUnderNoPOLimit reports whether a purchase order is a
-// Capital PO that its owner approved and whose approval_total_home is under
-// the current no-PO limit. An expense may not exceed the total of such a PO:
-// the allowed excess does not apply. It is worked out from the record each
+// Capital PO with no job or a Project PO with a job, that its owner approved,
+// and whose approval_total_home is under the current no-PO limit. An expense
+// may not exceed the total of such a PO: the allowed excess does not apply. It is worked out from the record each
 // time, so no field stores it.
 func IsOwnerSelfApprovedUnderNoPOLimit(app core.App, po *core.Record) bool {
 	if po == nil {

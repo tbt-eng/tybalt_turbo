@@ -988,7 +988,7 @@ func TestThePromptHasTheUsersOwnLimitsAndSettings(t *testing.T) {
 		"- Personal Reimbursement expenses: not allowed for this user\n",
 		"- PO approval limit for each kind of PO: Project $2,500; Capital $2,500; Staff and Social $0; Sponsorship $0; "+
 			"Media/Advertising $0; Computers/Software $0. A limit is the largest PO amount for which this user's approval is final. "+
-			"With a limit of $0, this user cannot approve a PO of that kind, except their own Capital PO under the no-PO limit. "+
+			"With a limit of $0, this user cannot approve a PO of that kind, except their own Capital or Project PO under the no-PO limit. "+
 			"For a larger PO that needs a second approval, this user can give the first approval and not the final one.\n",
 		"- Divisions of the POs that this user can approve (2): MD, MF\n",
 	)
@@ -1006,7 +1006,7 @@ func TestThePromptHasTheUsersOwnLimitsAndSettings(t *testing.T) {
 		"- A new project needs an approved project request (jobs.require_job_request_approval): no\n",
 		"- An expense of this amount or more needs a PO (no_po_expense_limit): $100\n",
 		"- The expenses of a PO can go over its total by the lesser of 5% and $100 CAD (po_expense_allowed_excess)\n",
-		"- Staff with the time claim can approve their own Capital PO (no job) under the no-PO limit without the po_approver claim. "+
+		"- Staff with the time claim can approve their own Capital PO (no job) or Project PO (with a job) under the no-PO limit without the po_approver claim. "+
 			"Its expenses cannot go over its total.\n",
 		"(second_stage_timeout_hours): 24\n",
 		"- A PO needs a second approval when its amount is above (second_approval_threshold): Project $500; Capital $500; "+

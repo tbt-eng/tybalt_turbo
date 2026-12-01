@@ -115,7 +115,7 @@ func TestPurchaseOrdersVisibilityRules(t *testing.T) {
 			},
 			ExpectedStatus: http.StatusOK,
 			ExpectedContent: []string{
-				`"totalItems":53`, // Includes ten manual-closure, sixteen active WIP, five print PO, two scope of services, one users view rule, and three owner self-approval fixtures.
+				`"totalItems":55`, // Includes ten manual-closure, sixteen active WIP, five print PO, two scope of services, one users view rule, and five owner self-approval fixtures (three Capital, two Project on a job).
 			},
 			TestAppFactory: testutils.SetupTestApp,
 		},

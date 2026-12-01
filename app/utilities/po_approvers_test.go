@@ -26,6 +26,7 @@ func TestOwnerSelfApprovalApplies(t *testing.T) {
 	capitalID := kindNameToID[capitalKindName]
 	projectID := kindNameToID[ExpenditureKindNameProject]
 	sponsorshipID := kindNameToID[ExpenditureKindNameSponsorship]
+	computerID := kindNameToID[ExpenditureKindNameComputer]
 
 	cases := []struct {
 		name           string
@@ -40,8 +41,16 @@ func TestOwnerSelfApprovalApplies(t *testing.T) {
 		{"blank kind without a job is capital", selfApproveUser, "", false, 50, false, true},
 		{"at the limit", selfApproveUser, capitalID, false, defaultNoPOLimit, false, false},
 		{"over the limit", selfApproveUser, capitalID, false, 150, false, false},
-		{"capital with a job is project", selfApproveUser, capitalID, true, 50, false, false},
-		{"project kind", selfApproveUser, projectID, true, 50, false, false},
+		{"project with a job under the limit", selfApproveUser, projectID, true, 99.99, false, true},
+		{"blank kind with a job is project", selfApproveUser, "", true, 50, false, true},
+		{"capital with a job is project", selfApproveUser, capitalID, true, 50, false, true},
+		{"project with a job at the limit", selfApproveUser, projectID, true, defaultNoPOLimit, false, false},
+		{"project with a job over the limit", selfApproveUser, projectID, true, 150, false, false},
+		{"project without a job", selfApproveUser, projectID, false, 50, false, false},
+		{"computer with a job", selfApproveUser, computerID, true, 50, false, false},
+		{"computer without a job", selfApproveUser, computerID, false, 50, false, false},
+		{"project with a job and second approval required", selfApproveUser, projectID, true, 50, true, false},
+		{"project with a job, owner without the time claim", noTimeClaimUser, projectID, true, 50, false, false},
 		{"sponsorship kind", selfApproveUser, sponsorshipID, false, 50, false, false},
 		{"second approval required", selfApproveUser, capitalID, false, 50, true, false},
 		{"owner without the time claim", noTimeClaimUser, capitalID, false, 50, false, false},
@@ -106,6 +115,19 @@ func TestGetPOApproverPolicyForOwner(t *testing.T) {
 	}
 	if owner, ok := policy.OwnerSelfApprover(); !ok || owner.ID != selfApproveUser {
 		t.Fatalf("OwnerSelfApprover = %+v, %v", owner, ok)
+	}
+
+	// A small Project PO on a job: the owner is a valid approver, outside the
+	// pool.
+	projectPolicy, err := GetPOApproverPolicyForOwner(app, fixtureDivision, 50, kindNameToID[ExpenditureKindNameProject], true, selfApproveUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !projectPolicy.IsValidFirstStageViaBypass(selfApproveUser, selfApproveUser) {
+		t.Fatal("the owner should be a valid approver of their own small Project PO on a job")
+	}
+	if projectPolicy.IsFirstStageApprover(selfApproveUser) {
+		t.Fatal("owner self-approval must not add the owner to the first-stage pool of a Project PO")
 	}
 
 	// The same purchase order owned by someone else does not make the user an

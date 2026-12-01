@@ -1554,8 +1554,8 @@ func createGetApproversHandler(app core.App, forSecondApproval bool) func(e *cor
 			}
 		}
 		// Owner self-approval: a requester outside the pool may choose
-		// themself for a small Capital purchase order. self_approval tells the
-		// UI to offer them rather than assign them.
+		// themself for a small Capital or Project purchase order. self_approval
+		// tells the UI to offer them rather than assign them.
 		if auth != nil && !policy.IsFirstStageApprover(auth.Id) {
 			if owner, ok := policy.OwnerSelfApprover(); ok && owner.ID == auth.Id {
 				owner.SelfApproval = true
