@@ -5,15 +5,33 @@
   import DsSelector from "$lib/components/DSSelector.svelte";
   import DsActionButton from "./DSActionButton.svelte";
   import { goto } from "$app/navigation";
+  import { resolve } from "$app/paths";
   import type { VendorsPageData } from "$lib/svelte-types";
   import { untrack } from "svelte";
   import { expensesEditingEnabled } from "$lib/stores/appConfig";
   import DsEditingDisabledBanner from "./DsEditingDisabledBanner.svelte";
+  import { currencies } from "$lib/stores/currencies";
+  import { shortDate } from "$lib/utilities";
+  import type { CurrenciesResponse } from "$lib/pocketbase-types";
+
+  currencies.init();
 
   let { data }: { data: VendorsPageData } = $props();
 
-  let errors = $state({} as any);
+  let errors = $state({} as Record<string, { message: string; code?: string }>);
   let item = $state(untrack(() => data.item));
+
+  // Who last changed the default currency and when. The server records them
+  // on every change, from this editor or from the pin in the PO and expense
+  // editors, and ignores what this form sends back for them. A backfilled
+  // default has neither, so the line is hidden.
+  const defaultCurrencyChange = $derived.by(() => {
+    const changed = (data.item.default_currency_set ?? "").trim();
+    if (!data.editing || changed === "") return "";
+    const name = (data.default_currency_set_by_name ?? "").trim();
+    const date = shortDate(changed, true);
+    return name === "" ? `Last changed on ${date}.` : `Last changed by ${name} on ${date}.`;
+  });
 
   async function save(event: Event) {
     event.preventDefault();
@@ -25,9 +43,11 @@
         await pb.collection("vendors").create(item);
       }
       errors = {};
-      goto("/vendors/list");
-    } catch (error: any) {
-      errors = error.data.data;
+      goto(resolve("/vendors/list"));
+    } catch (error: unknown) {
+      errors =
+        (error as { data?: { data?: Record<string, { message: string; code?: string }> } }).data
+          ?.data ?? {};
     }
   }
 </script>
@@ -75,6 +95,20 @@
   >
     {#snippet optionTemplate(item)}
       {item.name}
+    {/snippet}
+  </DsSelector>
+
+  <DsSelector
+    bind:value={item.default_currency as string}
+    items={$currencies.items}
+    {errors}
+    fieldName="default_currency"
+    uiName="Default Currency"
+    clear={true}
+    helperText={defaultCurrencyChange}
+  >
+    {#snippet optionTemplate(currency: CurrenciesResponse)}
+      {currency.code}
     {/snippet}
   </DsSelector>
 

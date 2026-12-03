@@ -3483,6 +3483,21 @@
             "x-sqlite-type": "TEXT"
           },
           {
+            "name": "default_currency",
+            "type": "string",
+            "x-sqlite-type": "TEXT"
+          },
+          {
+            "name": "default_currency_set",
+            "type": "string",
+            "x-sqlite-type": "TEXT"
+          },
+          {
+            "name": "default_currency_set_by",
+            "type": "string",
+            "x-sqlite-type": "TEXT"
+          },
+          {
             "name": "id",
             "type": "string",
             "x-sqlite-type": "TEXT"

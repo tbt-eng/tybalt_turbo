@@ -46,6 +46,7 @@
   } from "$lib/poApprovers";
   import { firstApproverChoice } from "$lib/poFirstApprover";
   import DsActionButton from "./DSActionButton.svelte";
+  import DSDefaultPin from "./DSDefaultPin.svelte";
   import DsLabel from "./DsLabel.svelte";
   import DSCallout from "./DSCallout.svelte";
   import DSHelp from "./DSHelp.svelte";
@@ -58,6 +59,13 @@
   import { onDestroy, untrack, type Snippet } from "svelte";
   import { expensesEditingEnabled, legacyPOCreateUpdateEnabled } from "$lib/stores/appConfig";
   import { globalStore } from "$lib/stores/global";
+  import { pinVendorDefaultCurrency, vendors } from "$lib/stores/vendors";
+  import {
+    VendorCurrencyPrefill,
+    differsFromVendorDefault,
+    vendorCurrencyPinTitles,
+    vendorDefaultCurrencyWarning,
+  } from "$lib/vendorDefaultCurrency";
   import DsEditingDisabledBanner from "./DsEditingDisabledBanner.svelte";
 
   // initialize the stores, noop if already initialized
@@ -65,6 +73,7 @@
   divisions.init();
   branchesStore.init();
   currencies.init();
+  vendors.init();
   expenditureKindsStore.init();
 
   let {
@@ -361,6 +370,62 @@
       ((data.item.status ?? "") === "Closed" || (data.item.status ?? "") === "Cancelled"),
   );
   const isLegacyLoadErrorState = $derived.by(() => legacyMode && Boolean(data.loadError));
+
+  // The vendor's default currency: it prefills a new PO, a note warns when
+  // the PO's currency differs, and the pin makes the PO's currency the
+  // default. All three apply only where the currency selector is free, so
+  // not to a child PO or a legacy PO.
+  const vendorDefaultCurrency = $derived.by(
+    () =>
+      ($vendors.items as { id: string; default_currency?: string }[]).find(
+        (vendor) => vendor.id === (item.vendor ?? ""),
+      )?.default_currency ?? "",
+  );
+  const vendorCurrencyApplies = $derived((item.vendor ?? "") !== "" && !currencySelectionDisabled);
+  const currencyWarning = $derived.by(() => {
+    if (!vendorCurrencyApplies || !differsFromVendorDefault(item.currency, vendorDefaultCurrency)) {
+      return "";
+    }
+    const code = $currencies.items.find((row) => row.id === vendorDefaultCurrency)?.code ?? "";
+    return code === "" ? "" : vendorDefaultCurrencyWarning(code);
+  });
+  const showVendorCurrencyPin = $derived(
+    vendorCurrencyApplies &&
+      item.currency !== "" &&
+      $expensesEditingEnabled &&
+      !isEditingAnotherUsersPO,
+  );
+  const currencyPrefill = new VendorCurrencyPrefill(untrack(() => item.vendor ?? ""));
+  $effect(() => {
+    const next = currencyPrefill.next({
+      enabled: !data.editing,
+      free: !currencySelectionDisabled,
+      vendor: item.vendor ?? "",
+      vendorDefault: vendorDefaultCurrency,
+      current: item.currency,
+    });
+    if (next !== null) item.currency = next;
+  });
+
+  async function pinVendorCurrency() {
+    if ((item.vendor ?? "") === "" || item.currency === "") return;
+    try {
+      await pinVendorDefaultCurrency(item.vendor as string, item.currency);
+      if (errors.global?.code === "vendor_currency_save_failed") {
+        const remainingErrors = { ...errors };
+        delete remainingErrors.global;
+        errors = remainingErrors;
+      }
+    } catch {
+      errors = {
+        ...errors,
+        global: {
+          code: "vendor_currency_save_failed",
+          message: "Could not save the vendor's default currency.",
+        },
+      };
+    }
+  }
 
   function normalizeLegacyClientFields(): void {
     item.status = "Active" as PurchaseOrdersStatusOptions;
@@ -1630,7 +1695,20 @@ breaks typed here. A child PO copies its parent's. -->
         : null}
       rate={selectedCurrency?.rate}
       rateDate={selectedCurrency?.rate_date}
-    />
+      warning={currencyWarning}
+      oncurrencychange={() => currencyPrefill.markTouched()}
+    >
+      {#snippet trailing()}
+        {#if showVendorCurrencyPin}
+          <DSDefaultPin
+            pinned={item.currency === vendorDefaultCurrency}
+            pinnedTitle={vendorCurrencyPinTitles.pinned}
+            unpinnedTitle={vendorCurrencyPinTitles.unpinned}
+            action={pinVendorCurrency}
+          />
+        {/if}
+      {/snippet}
+    </DSCurrencyInput>
 
     {#if !isRevision}
       <VendorSelector bind:value={item.vendor as string} {errors} disabled={isChildPO} required />

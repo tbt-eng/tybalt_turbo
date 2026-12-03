@@ -20,6 +20,7 @@
   import DSCollapsible from "$lib/components/DSCollapsible.svelte";
   import DSCurrencyInput from "$lib/components/DSCurrencyInput.svelte";
   import DSDateInput from "$lib/components/DSDateInput.svelte";
+  import DSDefaultPin from "$lib/components/DSDefaultPin.svelte";
   import DSField from "$lib/components/DSField.svelte";
   import DSFieldList from "$lib/components/DSFieldList.svelte";
   import DSFlyout from "$lib/components/DSFlyout.svelte";
@@ -110,6 +111,7 @@
   let pickedIds = $state(["1"]);
   let amount = $state<number | string>(1250);
   let currency = $state("");
+  let pinned = $state(false);
 
   const listItems = [
     { id: "1", name: "First record", detail: "Byline for the first record" },
@@ -817,6 +819,38 @@
         </DSCard>
         <DSCard title="DSCurrencyInput" span={2}>
           <DSCurrencyInput bind:amount bind:currency {errors} />
+          <DSCurrencyInput
+            bind:amount
+            bind:currency
+            {errors}
+            uiName="With warning and trailing pin"
+            warning="This vendor's default currency is USD. Check the currency on the quote or invoice."
+          >
+            {#snippet trailing()}
+              <DSDefaultPin
+                {pinned}
+                pinnedTitle="This is the default"
+                unpinnedTitle="Make this the default"
+                action={() => (pinned = !pinned)}
+              />
+            {/snippet}
+          </DSCurrencyInput>
+        </DSCard>
+        <DSCard title="DSDefaultPin (pinned, not pinned)">
+          <div class="flex gap-2">
+            <DSDefaultPin
+              pinned={true}
+              pinnedTitle="This is the default"
+              unpinnedTitle="Make this the default"
+              action={() => {}}
+            />
+            <DSDefaultPin
+              pinned={false}
+              pinnedTitle="This is the default"
+              unpinnedTitle="Make this the default"
+              action={() => {}}
+            />
+          </div>
         </DSCard>
         <DSCard title="DsFileLink">
           <div class="flex gap-2">

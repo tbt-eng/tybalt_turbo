@@ -393,6 +393,16 @@ The cue for a field that a save needs. `DSRequiredMark` is a red asterisk after 
 
 Mark a field only when the server refuses a save without it in the form's current state, so a rule that depends on the form passes an expression (`required={kind === "project"}`). Leave out a control that always has a value, such as a toggle. Most editors use it; a short popover form shows the mark without the legend. A form that saves an incomplete draft marks what a later step needs and says so with the legend's `label`, as the project request form does (`label="Required to submit"`).
 
+#### `DSDefaultPin`
+
+The pin beside a field that makes the field's value a default: a filled green `mdi:pin` when the value already is the default, an outlined yellow `mdi:pin-outline` when it is not. Selecting it saves the value as the default. It goes in the field's `trailing` snippet (`DSSelector`, `DSCurrencyInput`). The expense editor uses it for the person's default payment type, and the PO and expense editors use it for the vendor's default currency. Use it for any other "make this the default" control rather than a link or a new button.
+
+```ts
+{ pinned: boolean; pinnedTitle: string; unpinnedTitle: string; action: () => void }
+```
+
+`DSCurrencyInput` also takes `warning` (an amber note under the field that never blocks a save), `trailing` (controls after the field on its row) and `oncurrencychange` (called only when the user picks a currency by hand).
+
 ### Component gallery
 
 A `/dev/components` route, visible only to the admin claim, renders every `DS` component in each variant with sample data. People can see what exists. Models can be pointed at it, or at its source, as the reference.

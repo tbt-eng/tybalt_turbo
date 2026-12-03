@@ -533,7 +533,7 @@ func AddHooks(app core.App) {
 		return err
 	})
 	// Gate-only hook: blocks the request when expenses editing is disabled.
-	// Used for delete hooks on expenses/purchase_orders and all CUD hooks on vendors.
+	// Used for delete hooks on expenses, purchase_orders and vendors.
 	expensesGateHook := func(e *core.RecordRequestEvent) error {
 		if err := checkExpensesEditing(app); err != nil {
 			return AnnotateHookError(app, e, err)
@@ -542,8 +542,18 @@ func AddHooks(app core.App) {
 	}
 	app.OnRecordDeleteRequest("expenses").BindFunc(expensesGateHook)
 	app.OnRecordDeleteRequest("purchase_orders").BindFunc(expensesGateHook)
-	app.OnRecordCreateRequest("vendors").BindFunc(expensesGateHook)
-	app.OnRecordUpdateRequest("vendors").BindFunc(expensesGateHook)
+	// Vendor create and update also record who changed the default currency.
+	vendorWriteHook := func(e *core.RecordRequestEvent) error {
+		if err := checkExpensesEditing(app); err != nil {
+			return AnnotateHookError(app, e, err)
+		}
+		if err := ProcessVendorDefaultCurrency(e.App, e); err != nil {
+			return AnnotateHookError(e.App, e, err)
+		}
+		return e.Next()
+	}
+	app.OnRecordCreateRequest("vendors").BindFunc(vendorWriteHook)
+	app.OnRecordUpdateRequest("vendors").BindFunc(vendorWriteHook)
 	app.OnRecordDeleteRequest("vendors").BindFunc(expensesGateHook)
 	// hooks for rate_sheets model
 	app.OnRecordCreateRequest("rate_sheets").BindFunc(func(e *core.RecordRequestEvent) error {

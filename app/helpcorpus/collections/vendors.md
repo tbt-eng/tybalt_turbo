@@ -56,6 +56,9 @@
 | `created` | autodate | onCreate |
 | `updated` | autodate | onCreate; onUpdate |
 | `_imported` | bool |  |
+| `default_currency` | relation | maxSelect 1; to `currencies` |
+| `default_currency_set_by` | relation | maxSelect 1; to `users` |
+| `default_currency_set` | date |  |
 
 ## Indexes: vendors
 

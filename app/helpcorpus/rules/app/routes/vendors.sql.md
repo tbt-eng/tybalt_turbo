@@ -1,44 +1,52 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/vendors.sql","sha256":"b70acc120170020d395e975b3689146e6215915eaff085765da13b5ad5c3e88b","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/vendors.sql","sha256":"44ce028e7bf5fc2e2b67d532c15f00dc35629b22fb0b9ae535b834927792ace5","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/vendors.sql
 
-## Vendor referenced flag counts any expense or purchase order
+## Vendor default currency is blank when unknown
 
-Lines 1-29
+Lines 12-15
 
-Asked as: vendor marked referenced; vendor shows referenced but counts zero; can't delete vendor; vendor has uncommitted expenses; vendor flag referenced
+Asked as: default currency blank; vendor currency missing; no currency on vendor; unknown vendor currency
 
-A vendor is marked referenced when any expense or any purchase order uses it, whatever its status or commit state. The flag does not depend on the counts, so a vendor with only uncommitted expenses or non-Active purchase orders is still referenced while both counts show 0. This is the check that the vendor delete rule uses, so the UI can tell when a delete will be refused.
+The vendors list shows a vendor's default currency (default_currency) as blank when Turbo does not know it. It also shows who last set it (default_currency_set_by), their name and when (default_currency_set). Each of these is blank when not set.
 
-## Vendor expense count includes only committed expenses
+## Name of person who set default currency
 
-Lines 10-21
+Lines 14-20
 
-Asked as: vendor expense count wrong; uncommitted expenses in vendor count; vendor shows 0 expenses; expenses_count not right; vendor expenses not counted
+Asked as: who set vendor currency; name of currency setter; who changed default currency; currency set by whom
 
-The vendor list counts a vendor's expenses (expenses_count) only when the expense is committed (committed is not empty). Uncommitted expenses add nothing to the count. A vendor with no expenses shows 0.
+The name of the person who last set a vendor's default currency is their given name and surname from their profile, trimmed. It is blank when nobody has set it or no profile matches.
 
-## Vendor purchase order count includes only Active purchase orders
+## Vendor referenced flag counts any expense or PO
 
-Lines 11-29
+Lines 18-18
 
-Asked as: vendor purchase order count; vendor PO count zero; draft POs not counted vendor; purchase_orders_count wrong; vendor orders not showing
+Asked as: cannot delete vendor; vendor delete refused; vendor shows zero but locked; vendor in use flag
 
-The vendor list counts a vendor's purchase orders (purchase_orders_count) only when the status is Active. Purchase orders in any other status add nothing to the count. A vendor with no purchase orders shows 0.
+A vendor is marked referenced when any expense or any purchase order uses it, whatever the status or commit state. This differs from the counts, which cover only committed expenses and Active POs. The flag matches the vendors deleteRule, so the UI can show when a delete will be refused. A vendor can show 0 in both counts and still be referenced.
 
-## Records with no vendor are ignored in vendor counts
+## Vendor list counts only committed expenses
 
-Lines 19-27
+Lines 24-28
 
-Asked as: expense with no vendor; PO without vendor counted; blank vendor in counts; missing vendor on expense; empty vendor totals
+Asked as: expenses count wrong; vendor expense count low; uncommitted expenses not counted; why expense count is zero
 
-Expenses and purchase orders with an empty vendor are left out of the vendor counts and the referenced flag.
+The vendors list counts a vendor's expenses (expenses_count) only when the expense is committed (committed is not blank). Uncommitted expenses are not in the count.
 
-## Vendor list can be filtered to one vendor
+## Vendor list counts only Active purchase orders
 
-Lines 30-31
+Lines 32-36
 
-Asked as: filter vendor list; show one vendor; vendor list by id; list vendors sorted by name; find a vendor
+Asked as: PO count wrong; vendor purchase order count; closed POs not counted; purchase orders count zero
 
-The vendor list returns one vendor when an id is given. When the id is missing or empty, it returns all vendors. Results are sorted by vendor name.
+The vendors list counts a vendor's purchase orders (purchase_orders_count) only when their status is Active. POs in other statuses are not in the count.
+
+## Vendors list can show one vendor and is sorted by name
+
+Lines 37-38
+
+Asked as: vendor list shows all; filter vendor by id; vendors sorted alphabetically; show single vendor
+
+The vendors list returns every vendor when no id is given or the id is blank. With an id it returns only that vendor. Results are sorted by vendor name.

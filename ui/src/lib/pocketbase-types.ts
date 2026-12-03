@@ -1141,6 +1141,9 @@ export type VendorsRecord = {
   _imported: boolean;
   alias: string;
   created: IsoDateString;
+  default_currency: RecordIdString;
+  default_currency_set: IsoDateString;
+  default_currency_set_by: RecordIdString;
   id: string;
   name: string;
   status: VendorsStatusOptions;

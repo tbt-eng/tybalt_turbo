@@ -52,6 +52,8 @@ You can't change the job, currency or branch.
 4. Select **Save**.
 5. Select **Submit**.
 
+Turbo can fill in the currency from the vendor. See [Vendor default currency](/docs/vendor-currency).
+
 ## Category
 
 A category groups costs within one job. It is optional, and it needs a job. Turbo shows the field only when the job has categories.

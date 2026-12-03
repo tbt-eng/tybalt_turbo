@@ -293,11 +293,12 @@ func AddRoutes(app core.App) {
 		clientContactsGroup.POST("/{id}/absorb", CreateAbsorbRecordsHandler(app, "client_contacts"))
 		clientContactsGroup.POST("/undo_absorb", CreateUndoAbsorbHandler(app, "client_contacts"))
 
-		// Vendor absorb routes
+		// Vendor list, default currency pin and absorb routes
 		vendorsGroup := se.Router.Group("/api/vendors")
 		vendorsGroup.Bind(apis.RequireAuth("users"))
 		vendorsGroup.GET("", createGetVendorsHandler(app))
 		vendorsGroup.GET("/{id}", createGetVendorsHandler(app))
+		vendorsGroup.POST("/{id}/default_currency", createPinVendorDefaultCurrencyHandler(app))
 		vendorsGroup.POST("/{id}/absorb", CreateAbsorbRecordsHandler(app, "vendors"))
 		vendorsGroup.POST("/undo_absorb", CreateUndoAbsorbHandler(app, "vendors"))
 

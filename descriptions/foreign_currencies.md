@@ -531,3 +531,99 @@ a migration (see section 10).
 13. **Tests**: Unit tests for hooks, approval policy with currency conversion,
     settlement transaction safety, rejection auto-clear, settled_total validation,
     cron job, commit gate, PO amount caps in PO currency.
+
+---
+
+## 12. Vendor Default Currency (Issue #223)
+
+Every new PO and expense starts in CAD, so a foreign vendor's PO is easily saved in CAD
+by mistake. Then approval authority uses the wrong CAD amount, the PO's cap is in the
+wrong currency, its expenses inherit that currency and skip the settlement queue. Each
+vendor therefore has an optional default currency. Turbo uses it to prefill and to warn.
+It never blocks a save, and no hook compares a record's currency with it, because some
+vendors bill in more than one currency.
+
+### Fields on `vendors`
+
+| Field                     | Type                   | Notes                                                      |
+|---------------------------|------------------------|------------------------------------------------------------|
+| `default_currency`        | relation -> currencies | Optional. Blank means "not known", not CAD.                |
+| `default_currency_set_by` | relation -> users      | Who last changed the default. Server-written only.         |
+| `default_currency_set`    | date                   | When it was last changed. Server-written only.             |
+
+- **Every change is recorded**, from any path. The vendors create and update request hooks
+  (`ProcessVendorDefaultCurrency` in `app/hooks/vendors.go`) replace whatever the client sends
+  for the two server fields with the stored values (blank on create). When the request
+  changes `default_currency`, they record the caller and the time. The pin route does the
+  same itself (`utilities.SetVendorDefaultCurrency`).
+- **Clearing the default** (vendor editor only) records the person who cleared it and when,
+  so the vendor editor can say who last changed it, even to blank.
+- **A usable currency only**: the default must exist and be CAD or a foreign currency with a
+  positive rate (`utilities.ValidateVendorDefaultCurrency`), so a prefilled record can be saved.
+- **Deleting a currency** that is a vendor default blanks that default (PocketBase clears the
+  optional relation) and leaves the who and when fields as they were.
+- `GET /api/vendors` and `GET /api/vendors/{id}` return the three fields and
+  `default_currency_set_by_name` (from `profiles`), because most callers can't read `users`.
+
+### Backfill
+
+Migration `1796310631_vendors_default_currency.go` filled in the default once, only for
+vendors whose POs and expenses (all statuses) all use one foreign currency with a positive
+rate. A blank currency on an old row counts as CAD, as it does everywhere in Turbo
+(`ResolveCurrencyInfo`), so a vendor with blank and USD rows is mixed and got no default. A
+vendor with no records got none. The who and when fields stay blank for backfilled vendors.
+
+A vendor whose records are all CAD got no default. CAD is the starting value of every new PO
+and expense, so an all-CAD history does not show that the vendor bills in CAD: it may be the
+mistake this field is meant to catch. A CAD default there would warn the user who picks the
+right currency. The cost is that a Canadian vendor raises no warning on a foreign currency
+until someone pins CAD.
+
+### No automatic learning
+
+The issue proposed setting a blank default when a user saves a foreign-currency record. That
+is not built: saving a PO or expense never changes the vendor's default. The default changes
+only by the backfill, the pin, or the vendor editor.
+
+### Editors
+
+- **Prefill**: on a new PO or expense, once the user picks a vendor other than the one the
+  record started with, and while the user has not picked a currency by hand, the currency
+  follows the vendor's default. A vendor with no default, or a selector that stops being
+  free, puts back the currency from before the prefill. The logic is `VendorCurrencyPrefill`
+  in `ui/src/lib/vendorDefaultCurrency.ts`, one instance per currency field.
+- **Where**: only where the currency selector is already free. Not a PO-linked expense, a
+  child PO, a legacy PO, or the CAD-only payment types (`Allowance`, `FuelCard`, `Mileage`,
+  `PersonalReimbursement`). The warning and the pin follow the same rule, and they also show
+  on an existing record (a draft or a revision); the prefill applies to new records only.
+- **Warning**: an amber note under the currency input (`DSCurrencyInput` `warning`) when the
+  record's currency differs from a known default.
+- **Pin**: a `DSDefaultPin` beside the currency input in both editors writes the record's
+  currency as the vendor's default through `POST /api/vendors/{id}/default_currency`. It is
+  green when the record's currency is the default. It replaces the issue's "make this the
+  vendor's default" link and matches the payment type pin.
+- **Vendor editor**: a currency selector for the default, with a Clear button, and a line
+  saying who last changed it and when (hidden when no one has).
+
+### Who may pin
+
+`POST /api/vendors/{id}/default_currency` with `{"currency": "<id>"}` lets in the callers who
+may create a PO or an expense: any signed-in user (the PO and expense create rules need no
+claim), while `utilities.IsExpensesEditingEnabled` is on. The vendor must be Active, as a new
+PO or expense needs. The currency must pass `ValidateVendorDefaultCurrency`. A blank currency
+is refused: the pin never clears a default. Pinning the current default changes nothing. The
+vendors `updateRule` (payables_admin) is unchanged; the route writes only the three fields.
+
+### Absorb
+
+A vendor absorb moves only `purchase_orders.vendor` and `expenses.vendor`
+(`app/absorb/config.go`) and never changes the surviving vendor's own fields. The survivor
+keeps its default and the record of who set it, even when it has none and an absorbed vendor
+has one.
+
+### Decision for #153 (not built here)
+
+#153 adds `expense_documents.vendor_invoice_currency` and requires it to match the expense's
+currency. Decision: the vendor's default currency also prefills that field, by the same rules.
+That work is on the unmerged `vendor_invoices` branch, so nothing here depends on it. When it
+lands, give the field its own `VendorCurrencyPrefill` instance.

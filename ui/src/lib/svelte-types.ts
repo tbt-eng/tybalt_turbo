@@ -95,7 +95,10 @@ export type ClientDetailsPageData = {
     owner: number;
   };
 };
-export type VendorsPageData = PageData<VendorsRecord | VendorsResponse>;
+export type VendorsPageData = PageData<VendorsRecord | VendorsResponse> & {
+  // Who last changed the default currency, by name, from /api/vendors/{id}.
+  default_currency_set_by_name?: string;
+};
 export type AdminProfilesPageData = PageData<AdminProfilesRecord | AdminProfilesAugmentedResponse>;
 export type AdminProfilesEditPageData = PageData<AdminProfilesAugmentedResponse>;
 

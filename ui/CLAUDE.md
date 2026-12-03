@@ -40,6 +40,7 @@ Full rationale and component APIs: ../descriptions/ui_design_system.md.
 | Sortable table of records           | DSTable (title bar, sortable headers, sticky name column, striped rows)                                                                |
 | Inputs                              | DSTextInput, DSSelector, DSAutoComplete, DSDateInput, DSCurrencyInput, DSToggle, DsCheck, DsFileSelect, DSLocationPicker, DSTokenInput |
 | Mark a required field               | `required` on the DS input; DSRequiredMark in a hand-written label; DSRequiredLegend at the top of the form                            |
+| Make a value the default (a pin)    | DSDefaultPin in the field's `trailing` snippet                                                                                         |
 | Pick one record from a list         | DSPicker (a dropdown for 10 items or fewer, a search for more)                                                                         |
 | Pick several records                | DSChipPicker (a chip for each, one search box to add more)                                                                             |
 | Keep one record and tick others     | DSMergeGroup (a radio to keep, a checkbox on every other row)                                                                          |

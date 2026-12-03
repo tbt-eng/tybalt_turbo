@@ -4,6 +4,7 @@
 
 <script lang="ts">
   import Icon from "@iconify/svelte";
+  import type { Snippet } from "svelte";
   import type { CurrenciesResponse } from "$lib/pocketbase-types";
   import {
     currencyIconHref,
@@ -13,6 +14,7 @@
   import DSRequiredMark from "./DSRequiredMark.svelte";
 
   const thisId = idCounter;
+  // eslint-disable-next-line no-useless-assignment -- the next instance reads it
   idCounter += 1;
 
   let {
@@ -34,6 +36,9 @@
     displayCode = "",
     displaySymbol = "",
     required = false,
+    warning = "",
+    trailing,
+    oncurrencychange,
   }: {
     amount: number | string;
     currency: string;
@@ -54,6 +59,13 @@
     displaySymbol?: string;
     // A red asterisk after the label; the server still validates.
     required?: boolean;
+    // An amber note under the field. It never blocks a save.
+    warning?: string;
+    // Controls after the field on its row, such as a DSDefaultPin.
+    trailing?: Snippet<[]>;
+    // Called when the user picks a currency by hand, not when a bound value
+    // changes it.
+    oncurrencychange?: (currency: string) => void;
   } = $props();
 
   const selectedCurrency = $derived.by(
@@ -154,55 +166,61 @@
       </div>
     {/if}
   </div>
-  <div
-    class="flex items-center overflow-hidden rounded border border-neutral-300 bg-white focus-within:ring-2 focus-within:ring-blue-500"
-  >
-    <!-- Currency selector (left) -->
-    {#if selectedCurrency?.icon}
-      <img
-        src={currencyIconHref(selectedCurrency.id, selectedCurrency.icon)}
-        alt={`${previewCode} icon`}
-        class="ml-1 h-6 w-6 rounded-full border border-neutral-200 object-cover"
-      />
-    {/if}
-    <select
-      name={currencyFieldName}
-      value={selectCurrencyValue}
-      onchange={(event) => {
-        currency = (event.currentTarget as HTMLSelectElement).value;
-      }}
-      class="border-none bg-transparent py-1 pr-1 pl-2 text-sm font-semibold focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-      disabled={disabledCurrency}
+  <div class="flex items-center gap-1">
+    <div
+      class="flex min-w-0 flex-1 items-center overflow-hidden rounded border border-neutral-300 bg-white focus-within:ring-2 focus-within:ring-blue-500"
     >
-      {#if items.length === 0}
-        <option value={currency}>{previewCode}</option>
-      {:else}
-        {#each items as item (item.id)}
-          <option value={item.id}>{item.code}</option>
-        {/each}
+      <!-- Currency selector (left) -->
+      {#if selectedCurrency?.icon}
+        <img
+          src={currencyIconHref(selectedCurrency.id, selectedCurrency.icon)}
+          alt={`${previewCode} icon`}
+          class="ml-1 h-6 w-6 rounded-full border border-neutral-200 object-cover"
+        />
       {/if}
-    </select>
+      <select
+        name={currencyFieldName}
+        value={selectCurrencyValue}
+        onchange={(event) => {
+          currency = (event.currentTarget as HTMLSelectElement).value;
+          oncurrencychange?.(currency);
+        }}
+        class="border-none bg-transparent py-1 pr-1 pl-2 text-sm font-semibold focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+        disabled={disabledCurrency}
+      >
+        {#if items.length === 0}
+          <option value={currency}>{previewCode}</option>
+        {:else}
+          {#each items as item (item.id)}
+            <option value={item.id}>{item.code}</option>
+          {/each}
+        {/if}
+      </select>
 
-    <!-- Divider -->
-    <span class="h-5 w-px bg-neutral-300"></span>
+      <!-- Divider -->
+      <span class="h-5 w-px bg-neutral-300"></span>
 
-    <!-- Amount input (center) -->
-    <input
-      id={`currency-input-${thisId}`}
-      name={amountFieldName}
-      type="number"
-      bind:value={amount}
-      min={amountMin}
-      step={amountStep}
-      aria-required={required || undefined}
-      class="min-w-0 flex-1 border-none bg-transparent px-2 py-1 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-      disabled={disabledAmount}
-    />
+      <!-- Amount input (center) -->
+      <input
+        id={`currency-input-${thisId}`}
+        name={amountFieldName}
+        type="number"
+        bind:value={amount}
+        min={amountMin}
+        step={amountStep}
+        aria-required={required || undefined}
+        class="min-w-0 flex-1 border-none bg-transparent px-2 py-1 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+        disabled={disabledAmount}
+      />
 
-    <!-- Symbol badge (right) -->
-    <span class="border-l border-neutral-300 bg-neutral-100 px-2 py-1 text-sm text-neutral-600">
-      {previewSymbol}
-    </span>
+      <!-- Symbol badge (right) -->
+      <span class="border-l border-neutral-300 bg-neutral-100 px-2 py-1 text-sm text-neutral-600">
+        {previewSymbol}
+      </span>
+    </div>
+    {#if trailing !== undefined}
+      {@render trailing()}
+    {/if}
   </div>
 
   {#if errors[amountFieldName]}
@@ -210,6 +228,12 @@
   {/if}
   {#if errors[currencyFieldName]}
     <span class="text-sm text-red-600">{errors[currencyFieldName].message}</span>
+  {/if}
+  {#if warning}
+    <span class="flex items-start gap-1 text-sm text-amber-800" role="note">
+      <Icon icon="mdi:alert-outline" width="16px" class="mt-0.5 shrink-0" />
+      {warning}
+    </span>
   {/if}
 
   {#if helperText || previewEquivalent}

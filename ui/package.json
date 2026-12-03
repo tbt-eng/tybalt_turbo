@@ -28,6 +28,8 @@
     "test:local-date": "node --test --experimental-strip-types tests/localDate.test.ts",
     "test:wip-browser": "node tests/wip.browser.mjs",
     "test:po-approval-limits-browser": "node tests/poApprovalLimits.browser.mjs",
+    "test:vendor-currency": "node --test --experimental-strip-types tests/vendorDefaultCurrency.test.ts",
+    "test:vendor-currency-browser": "node tests/vendorDefaultCurrency.browser.mjs",
     "test:project-approvers-browser": "node tests/projectApprovers.browser.mjs",
     "test:wip-reports": "node --test --experimental-strip-types tests/wipReports.test.ts",
     "test:wip-reports-browser": "node tests/wipReports.browser.mjs",

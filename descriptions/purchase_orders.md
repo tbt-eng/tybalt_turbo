@@ -155,6 +155,7 @@ Behavior by policy state:
 - Own-PO automatic assignment: when the first approver list includes the requester (in the pool, or by the owner self-approval rule), hide the approver selector and persist `approver = requester`. The editor re-evaluates on each change to the amount, currency, kind, job, division or recurrence: a requester who is no longer listed is cleared and the selector shows again (`firstApproverChoice` in `ui/src/lib/poFirstApprover.ts`). On create, or on an edit that changes the saved approver to the requester, the editor says "You will be set as the approver."
 - Own-PO automatic assignment, dual-required: when the PO is dual-required and the requester can give final approval (`requester_qualifies`), hide both approver selectors. Persist `approver = requester` and `priority_second_approver = requester`.
 - Final-qualified requester exception: for a dual-required PO, a requester who can give final approval can also be the first approver.
+- Vendor default currency: picking a vendor on a new PO fills in the vendor's default currency, a note warns when the PO's currency differs, and a pin makes the PO's currency the vendor's default. See section 12 of `foreign_currencies.md`.
 
 ## Required Assignment Rules on Save
 

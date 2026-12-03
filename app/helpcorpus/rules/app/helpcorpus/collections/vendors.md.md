@@ -1,68 +1,76 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/helpcorpus/collections/vendors.md","sha256":"64d450871414a125851f4c3fea5e7e5736a3e4b8f29f7e8b05791f74122422d6","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/helpcorpus/collections/vendors.md","sha256":"620a7ad21ed62a5f3d976061e1c442a6c27b6db7036dc67876f02f16ae94ed06","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/helpcorpus/collections/vendors.md
 
-## Who can list vendors
+## Any signed-in person can list vendors
 
-Lines 9-11
+Lines 7-11
 
-Asked as: see vendor list; vendors not showing; who can browse suppliers; view all vendors
+Asked as: list all vendors; see vendor list; who can view suppliers; vendors not showing
 
-Any signed-in person can list vendor records. Someone who is not signed in cannot.
+Any signed-in person can list vendor records (list rule). A request without a signed-in user cannot.
 
-## Who can view one vendor
+## Any signed-in person can view a vendor
 
-Lines 15-17
+Lines 13-17
 
-Asked as: open a vendor record; can't see vendor details; view one supplier; look up vendor
+Asked as: open a vendor record; see vendor details; view supplier info; vendor page won't load
 
-Any signed-in person can view a single vendor record. Someone who is not signed in cannot.
+Any signed-in person can view one vendor record (view rule). A request without a signed-in user cannot.
 
 ## Who can create a vendor
 
-Lines 21-27
+Lines 19-27
 
-Asked as: add new supplier; can't add vendor; create supplier record; staff allowed to add vendors
+Asked as: add a new vendor; create supplier via API; who can make vendors; time claim cannot add vendor
 
-A signed-in person can create a vendor only if they hold the time claim (time) or the payables admin claim (payables_admin). Other staff cannot create vendors.
+Only a signed-in person with the time claim or the payables admin claim (payables_admin) can create a vendor through the API. Other staff cannot. Turbo's own server code is not limited by this rule.
 
-## Who can update a vendor
+## Only payables admins can update a vendor
 
-Lines 31-33
+Lines 29-33
 
-Asked as: edit vendor details; can't change supplier; update vendor record; time staff editing vendor
+Asked as: edit vendor details; change supplier record; vendor update forbidden; can't change vendor info
 
-Only a person with the payables admin claim (payables_admin) can update a vendor record. Staff with only the time claim can create vendors but cannot update them.
+Only a person with the payables admin claim (payables_admin) can update a vendor record through the API. Time-claim holders can create vendors but cannot update them. Turbo's own server code can still update vendors.
 
-## Who can delete a vendor and when deletion is blocked
+## Deleting a vendor needs payables admin and no references
 
-Lines 37-45
+Lines 35-46
 
-Asked as: remove supplier; delete vendor button greyed; vendor won't delete; why deletion blocked
+Asked as: remove a vendor; vendor delete refused; supplier still in use; why can't I delete supplier
 
-Only a signed-in person with the payables admin claim (payables_admin) can delete a vendor. Turbo blocks the deletion if any purchase order or any expense still refers to the vendor.
+Only a person with the payables admin claim (payables_admin) can delete a vendor. Turbo refuses the delete when any purchase order or any expense still refers to the vendor.
 
-## Vendor name and status requirements
+## Vendor name rules and uniqueness
 
-Lines 52-55
+Lines 53-53
 
-Asked as: vendor name too short; valid vendor status; alias minimum length; vendor form won't save
+Asked as: vendor name too short; duplicate vendor name; supplier name already taken; vendor name error
 
-A vendor must have a name (name) of at least 3 characters. It must have a status (status) of either "Active" or "Inactive". An alias (alias) is optional, but if given it must have at least 3 characters.
+A vendor must have a name of at least 3 characters (name). Two vendors cannot have the same name (unique index).
 
-## Vendor names must be unique
+## Vendor alias is optional but unique
 
-Lines 64-64
+Lines 54-68
 
-Asked as: supplier name already taken; duplicate vendor name; same vendor twice; name exists error
+Asked as: vendor nickname taken; supplier short name duplicate; alias already used; blank vendor alias allowed
 
-Two vendors cannot have the same name (name). Turbo refuses a duplicate name.
+A vendor alias (alias) has at least 3 characters when given. Two vendors cannot share the same non-empty alias. Several vendors can have a blank alias.
 
-## Vendor aliases must be unique when filled in
+## Vendor status is Active or Inactive
 
-Lines 65-65
+Lines 55-55
 
-Asked as: alias already used; duplicate vendor alias; short name clash; two vendors same nickname
+Asked as: vendor status value; supplier active or inactive; invalid vendor state; set vendor on hold
 
-Two vendors cannot have the same alias (alias). The check ignores empty aliases, so many vendors can have no alias.
+A vendor must have a status (status), and it is either Active or Inactive. No other value is allowed.
+
+## Vendor default currency fields
+
+Lines 59-61
+
+Asked as: vendor preferred currency; supplier default money; who set vendor currency; currency for supplier invoices
+
+A vendor can store a default currency (default_currency) from the currencies collection. It also records who set it (default_currency_set_by) and when (default_currency_set). The default currency is optional.

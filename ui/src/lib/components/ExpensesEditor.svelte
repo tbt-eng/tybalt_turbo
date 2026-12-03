@@ -34,6 +34,7 @@
   } from "$lib/pocketbase-types";
   import { ExpensesPaymentTypeOptions, isExpensesResponse } from "$lib/pocketbase-types";
   import DsActionButton from "./DSActionButton.svelte";
+  import DSDefaultPin from "./DSDefaultPin.svelte";
   import CumulativePOOverflowModal from "./CumulativePOOverflowModal.svelte";
   import VendorSelector from "./VendorSelector.svelte";
   import DSRequiredLegend from "./DSRequiredLegend.svelte";
@@ -41,6 +42,13 @@
   import { jobs } from "$lib/stores/jobs";
   import { untrack, type Snippet } from "svelte";
   import { expensesEditingEnabled } from "$lib/stores/appConfig";
+  import { pinVendorDefaultCurrency, vendors } from "$lib/stores/vendors";
+  import {
+    VendorCurrencyPrefill,
+    differsFromVendorDefault,
+    vendorCurrencyPinTitles,
+    vendorDefaultCurrencyWarning,
+  } from "$lib/vendorDefaultCurrency";
   import { globalStore } from "$lib/stores/global";
   import DsEditingDisabledBanner from "./DsEditingDisabledBanner.svelte";
   import {
@@ -53,6 +61,7 @@
   jobs.init();
   divisions.init();
   currencies.init();
+  vendors.init();
   expenditureKindsStore.init();
   let { data, help }: { data: ExpensesPageData; help?: Snippet } = $props();
 
@@ -92,9 +101,6 @@
   const syncCategoriesForJob = createJobCategoriesSync((rows) => {
     categories = rows;
   });
-  const selectedJobRecord = $derived.by(
-    () => $jobs.items.find((job) => job.id === (item.job ?? "")) ?? null,
-  );
 
   const selectedKindLabel = $derived.by(() => {
     const match = $expenditureKindsStore.items.find((k) => k.id === item.kind);
@@ -248,11 +254,6 @@
   const selectedPaymentTypeIsPinned = $derived(
     defaultExpensePaymentType !== "" && defaultExpensePaymentType === item.payment_type,
   );
-  const paymentTypePinTitle = $derived(
-    selectedPaymentTypeIsPinned
-      ? "This is your default payment type"
-      : "Use this payment type by default for new expenses",
-  );
   const showPaymentTypePin = $derived(
     authUserID !== "" &&
       !isEditingAnotherUsersExpense &&
@@ -266,6 +267,42 @@
     Lunch: false,
     Dinner: false,
     Lodging: false,
+  });
+
+  // The vendor's default currency: it prefills a new expense, a note warns
+  // when the expense's currency differs, and the pin makes the expense's
+  // currency the default. All three apply only where the currency selector
+  // is free.
+  const vendorDefaultCurrency = $derived.by(
+    () =>
+      ($vendors.items as { id: string; default_currency?: string }[]).find(
+        (vendor) => vendor.id === (item.vendor ?? ""),
+      )?.default_currency ?? "",
+  );
+  const vendorCurrencyApplies = $derived((item.vendor ?? "") !== "" && !currencySelectionDisabled);
+  const currencyWarning = $derived.by(() => {
+    if (!vendorCurrencyApplies || !differsFromVendorDefault(item.currency, vendorDefaultCurrency)) {
+      return "";
+    }
+    const code = $currencies.items.find((row) => row.id === vendorDefaultCurrency)?.code ?? "";
+    return code === "" ? "" : vendorDefaultCurrencyWarning(code);
+  });
+  const showVendorCurrencyPin = $derived(
+    vendorCurrencyApplies &&
+      item.currency !== "" &&
+      $expensesEditingEnabled &&
+      !isEditingAnotherUsersExpense,
+  );
+  const currencyPrefill = new VendorCurrencyPrefill(untrack(() => item.vendor ?? ""));
+  $effect(() => {
+    const next = currencyPrefill.next({
+      enabled: !data.editing,
+      free: !currencySelectionDisabled,
+      vendor: item.vendor ?? "",
+      vendorDefault: vendorDefaultCurrency,
+      current: item.currency,
+    });
+    if (next !== null) item.currency = next;
   });
 
   // Watch for changes to the job and fetch categories accordingly
@@ -418,6 +455,26 @@
       } else {
         errors = error.data?.data ?? {};
       }
+    }
+  }
+
+  async function pinVendorCurrency() {
+    if ((item.vendor ?? "") === "" || item.currency === "") return;
+    try {
+      await pinVendorDefaultCurrency(item.vendor as string, item.currency);
+      if (errors.global?.code === "vendor_currency_save_failed") {
+        const remainingErrors = { ...errors };
+        delete remainingErrors.global;
+        errors = remainingErrors;
+      }
+    } catch {
+      errors = {
+        ...errors,
+        global: {
+          code: "vendor_currency_save_failed",
+          message: "Could not save the vendor's default currency.",
+        },
+      };
     }
   }
 
@@ -577,11 +634,11 @@
     {/snippet}
     {#snippet trailing()}
       {#if showPaymentTypePin}
-        <DsActionButton
+        <DSDefaultPin
+          pinned={selectedPaymentTypeIsPinned}
+          pinnedTitle="This is your default payment type"
+          unpinnedTitle="Use this payment type by default for new expenses"
           action={pinCurrentPaymentType}
-          icon={selectedPaymentTypeIsPinned ? "mdi:pin" : "mdi:pin-outline"}
-          title={paymentTypePinTitle}
-          color={selectedPaymentTypeIsPinned ? "green" : "yellow"}
         />
       {/if}
     {/snippet}
@@ -694,7 +751,20 @@
           : null}
         rate={selectedCurrency?.rate}
         rateDate={selectedCurrency?.rate_date}
-      />
+        warning={currencyWarning}
+        oncurrencychange={() => currencyPrefill.markTouched()}
+      >
+        {#snippet trailing()}
+          {#if showVendorCurrencyPin}
+            <DSDefaultPin
+              pinned={item.currency === vendorDefaultCurrency}
+              pinnedTitle={vendorCurrencyPinTitles.pinned}
+              unpinnedTitle={vendorCurrencyPinTitles.unpinned}
+              action={pinVendorCurrency}
+            />
+          {/if}
+        {/snippet}
+      </DSCurrencyInput>
       {#if showSettledTotalInput}
         <DSCurrencyInput
           bind:amount={item.settled_total}

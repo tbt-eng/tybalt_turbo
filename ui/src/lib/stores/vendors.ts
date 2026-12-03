@@ -5,6 +5,12 @@ export interface VendorApiResponse {
   id: string;
   name: string;
   alias: string;
+  // The vendor's default currency id, blank when not known, and who last
+  // changed it and when (blank for a backfilled default).
+  default_currency: string;
+  default_currency_set_by: string;
+  default_currency_set_by_name: string;
+  default_currency_set: string;
   expenses_count: number;
   purchase_orders_count: number;
   // true when any purchase order or expense uses the vendor, so the server
@@ -24,7 +30,18 @@ export const vendors = createCollectionStore<any>(
   },
   {
     fields: ["name", "alias"],
-    storeFields: ["id", "name", "alias", "expenses_count", "purchase_orders_count", "referenced"],
+    storeFields: [
+      "id",
+      "name",
+      "alias",
+      "default_currency",
+      "default_currency_set_by",
+      "default_currency_set_by_name",
+      "default_currency_set",
+      "expenses_count",
+      "purchase_orders_count",
+      "referenced",
+    ],
   },
 
   async (item) => {
@@ -50,3 +67,18 @@ export const vendors = createCollectionStore<any>(
   fetchAllVendors,
   true,
 );
+
+// Pin a currency as the vendor's default from the PO or expense editor. The
+// server route lets anyone who may create a PO or an expense do this, and
+// records who did it. The store takes the vendor's new row at once rather than
+// waiting for the realtime update.
+export async function pinVendorDefaultCurrency(vendorId: string, currencyId: string) {
+  await pb.send(`/api/vendors/${vendorId}/default_currency`, {
+    method: "POST",
+    body: { currency: currencyId },
+    requestKey: null,
+  });
+  // The pin is saved; a failed reload only delays the pin's colour until the
+  // realtime update arrives, so it must not report the pin as failed.
+  await vendors.refresh(vendorId).catch(() => {});
+}

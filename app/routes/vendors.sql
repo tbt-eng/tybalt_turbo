@@ -3,14 +3,21 @@
 -- referenced is true when any expense or purchase order uses the vendor, which
 -- is what the vendors deleteRule checks, so the UI can tell when a delete will
 -- be refused.
+-- default_currency is the vendor's default currency (blank when not known), and
+-- the three columns after it say who last changed it and when.
 SELECT
   v.id,
   v.name,
   v.alias,
+  COALESCE(v.default_currency, '') AS default_currency,
+  COALESCE(v.default_currency_set_by, '') AS default_currency_set_by,
+  COALESCE(TRIM(sp.given_name || ' ' || sp.surname), '') AS default_currency_set_by_name,
+  COALESCE(v.default_currency_set, '') AS default_currency_set,
   COALESCE(ec.expenses_count, 0) AS expenses_count,
   COALESCE(poc.purchase_orders_count, 0) AS purchase_orders_count,
   (ec.vendor IS NOT NULL OR poc.vendor IS NOT NULL) AS referenced
 FROM vendors v
+LEFT JOIN profiles sp ON sp.uid = v.default_currency_set_by AND v.default_currency_set_by != ''
 LEFT JOIN (
   SELECT
     vendor,

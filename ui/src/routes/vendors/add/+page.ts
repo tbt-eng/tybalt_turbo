@@ -7,6 +7,7 @@ export const load: PageLoad<VendorsPageData> = async () => {
     name: "",
     alias: "",
     status: "Active",
+    default_currency: "",
   } as VendorsRecord;
 
   return {
