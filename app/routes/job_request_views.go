@@ -112,8 +112,8 @@ func requestReviewToken(app core.App, r *core.Record) (string, error) {
 type reviewDigestRule int
 
 const (
-	// reviewDigestCurrent leaves out the invoicing profile and the proposal's
-	// status.
+	// reviewDigestCurrent leaves out the invoicing profile, the proposal's
+	// status and the First Nations agreement answer.
 	reviewDigestCurrent reviewDigestRule = iota
 	// reviewDigestWithProfile is the digest before the invoicing profile was
 	// left out: it holds the profile, its billing contact and the bill-to name.
@@ -121,13 +121,16 @@ const (
 	// reviewDigestWholeProposal is the digest before the proposal's status was
 	// left out: it also holds the whole proposal record.
 	reviewDigestWholeProposal
+	// reviewDigestWithFnAnswer is the digest before the First Nations agreement
+	// answer was left out (issue 220): the current form plus the answer.
+	reviewDigestWithFnAnswer
 )
 
 // requestLegacyReviewTokens are the older forms of a request's digest, from
 // its current data. An approval saved before a change holds one of them.
 func requestLegacyReviewTokens(app core.App, r *core.Record) ([]string, error) {
 	tokens := []string{}
-	for _, rule := range []reviewDigestRule{reviewDigestWithProfile, reviewDigestWholeProposal} {
+	for _, rule := range []reviewDigestRule{reviewDigestWithFnAnswer, reviewDigestWithProfile, reviewDigestWholeProposal} {
 		token, err := requestReviewDigest(app, r, rule)
 		if err != nil {
 			return nil, err
@@ -156,13 +159,14 @@ func approvedDigestMatches(app core.App, r *core.Record, saved string) (bool, er
 // RequestLegacyReviewTokenForTest lets a test save an older form of the digest
 // that an approval made before a change would hold: "profile" for the digest
 // that holds the invoicing profile, "proposal" for the one that also holds the
-// whole proposal. Remove it with the older forms.
+// whole proposal, "fn_answer" for the one that holds the First Nations
+// agreement answer. Remove it with the older forms.
 func RequestLegacyReviewTokenForTest(app core.App, id, form string) (string, error) {
 	r, err := app.FindRecordById("job_requests", id)
 	if err != nil {
 		return "", err
 	}
-	rule := map[string]reviewDigestRule{"profile": reviewDigestWithProfile, "proposal": reviewDigestWholeProposal}[form]
+	rule := map[string]reviewDigestRule{"profile": reviewDigestWithProfile, "proposal": reviewDigestWholeProposal, "fn_answer": reviewDigestWithFnAnswer}[form]
 	if rule == reviewDigestCurrent {
 		return "", fmt.Errorf("unknown digest form %q", form)
 	}
@@ -179,7 +183,7 @@ func requestReviewDigest(app core.App, r *core.Record, rule reviewDigestRule) (s
 	// replace the profile itself. So the profile, its billing contact and the
 	// bill-to name it chooses are left out. The client stays, so a change to
 	// the client's name or alias still makes the approval stale.
-	if rule == reviewDigestCurrent {
+	if rule == reviewDigestCurrent || rule == reviewDigestWithFnAnswer {
 		delete(related, "invoicing_information")
 		delete(related, "billing_contact")
 		delete(related, "bill_to_name")
@@ -224,8 +228,16 @@ func requestReviewDigest(app core.App, r *core.Record, rule reviewDigestRule) (s
 		delete(proposal, "_imported")
 	}
 	data := map[string]any{"version": r.GetInt("version"), "submission_token": r.GetString("submission_token"), "related": related}
+	// The First Nations agreement answer is not request data: the approver
+	// gives it and the job creator may change it (issue 220). So it is left
+	// out, and a change by the creator makes neither the approval nor the
+	// creator's page stale. Every older form holds it, because every approval
+	// saved before the change was saved with it.
+	if rule != reviewDigestCurrent {
+		data["fn_agreement_answer"] = r.Get("fn_agreement_answer")
+	}
 	for _, key := range requestBusinessFields {
-		if key == "invoicing_information" && rule == reviewDigestCurrent {
+		if key == "invoicing_information" && (rule == reviewDigestCurrent || rule == reviewDigestWithFnAnswer) {
 			continue
 		}
 		// Scope of Services came after many approvals were saved. A blank one
@@ -337,7 +349,11 @@ func respondRequestDetail(app core.App, e *core.RequestEvent, id string) error {
 		if err != nil {
 			return err
 		}
-		result = map[string]any{"request": r, "allocations": allocs, "attachment": attachment, "related": related, "review_token": token, "checklist": map[string]any{"version": checklistVersion, "questions": checklistQuestions}, "enabled": enabled, "approval_blocked_reason": approvalBlockedReason, "permissions": map[string]bool{"can_edit": enabled && editable, "can_submit": enabled && editable && r.GetString("status") != "Rejected", "can_recall": enabled && submitted && r.GetString("creator") == e.Auth.Id, "can_reject": enabled && canReject, "can_approve": enabled && r.GetString("status") == "Awaiting approval" && r.GetString("approver") == e.Auth.Id && authorityErr == nil, "can_create": enabled && hasJob && r.GetString("status") == "Awaiting creation", "can_set_invoicing": canSetInvoicing, "can_delete": (enabled && editable) || (hasAdmin && abandonedRequest(r))}}
+		fnAgreement, err := requestFnAgreement(tx, r, a)
+		if err != nil {
+			return err
+		}
+		result = map[string]any{"fn_agreement": fnAgreement, "request": r, "allocations": allocs, "attachment": attachment, "related": related, "review_token": token, "checklist": map[string]any{"version": checklistVersion, "questions": checklistQuestions}, "enabled": enabled, "approval_blocked_reason": approvalBlockedReason, "permissions": map[string]bool{"can_edit": enabled && editable, "can_submit": enabled && editable && r.GetString("status") != "Rejected", "can_recall": enabled && submitted && r.GetString("creator") == e.Auth.Id, "can_reject": enabled && canReject, "can_approve": enabled && r.GetString("status") == "Awaiting approval" && r.GetString("approver") == e.Auth.Id && authorityErr == nil, "can_create": enabled && hasJob && r.GetString("status") == "Awaiting creation", "can_set_invoicing": canSetInvoicing, "can_delete": (enabled && editable) || (hasAdmin && abandonedRequest(r))}}
 		return nil
 	})
 	if err != nil {
@@ -345,6 +361,28 @@ func respondRequestDetail(app core.App, e *core.RequestEvent, id string) error {
 	}
 	return e.JSON(http.StatusOK, result)
 }
+
+// requestFnAgreement is the First Nations agreement answer with who last set
+// it and when: the approver at approval, then the job creator if they change
+// it. Every viewer of the request gets it; the answer is not a secret, the
+// requester is just not the one asked. The answer is empty until approval,
+// and who and when are blank for an approval saved before issue 220.
+func requestFnAgreement(app core.App, r, a *core.Record) (map[string]any, error) {
+	result := map[string]any{"answer": r.GetString("fn_agreement_answer"), "set_by": nil, "set": ""}
+	if a == nil {
+		return result, nil
+	}
+	if id := a.GetString("fn_agreement_set_by"); id != "" {
+		user, err := app.FindRecordById("users", id)
+		if err != nil {
+			return nil, err
+		}
+		result["set_by"] = workflowPerson(app, user)
+		result["set"] = a.GetString("fn_agreement_set")
+	}
+	return result, nil
+}
+
 func requestQueueSelection(app core.App, auth *core.Record, queue string) (string, dbx.Params, error) {
 	params := dbx.Params{"uid": auth.Id}
 	switch queue {

@@ -141,7 +141,7 @@ func validateProjectJobWrite(app core.App, job, actor *core.Record) error {
 func AddProjectWorkflowHooks(app core.App) {
 	app.OnRecordDelete("users").BindFunc(func(e *core.RecordEvent) error {
 		for _, table := range []string{"job_requests", "job_attachments", "jobs"} {
-			fields := map[string][]string{"job_requests": {"creator", "approver", "rejector"}, "job_attachments": {"uploader", "approver", "rejector"}, "jobs": {"request_creator", "created_by"}}[table]
+			fields := map[string][]string{"job_requests": {"creator", "approver", "rejector"}, "job_attachments": {"uploader", "approver", "rejector", "fn_agreement_set_by"}, "jobs": {"request_creator", "created_by"}}[table]
 			var conditions []dbx.Expression
 			for _, field := range fields {
 				conditions = append(conditions, dbx.HashExp{field: e.Record.Id})
@@ -384,10 +384,9 @@ func ValidateProjectRequestData(app core.App, request *core.Record) error {
 			}
 		}
 	}
-	if request.GetString("fn_agreement_answer") != "Yes" && request.GetString("fn_agreement_answer") != "No" {
-		return workflowError("First Nations agreement answer is required")
-	}
-	job.Set("fn_agreement", request.GetString("fn_agreement_answer") == "Yes")
+	// The First Nations agreement answer is not request data: the approver
+	// gives it at approval and the job creator may change it (issue 220). The
+	// request route requires it at both steps, so it is not checked here.
 	// Proposed rates are a draft until job creation activates them, so check
 	// the draft instead of requiring an active sheet.
 	draft, err := RequestRateSheetDraft(app, request)

@@ -144,7 +144,22 @@ func TestRemoveCallerActiveRuleClauses(t *testing.T) {
 		t.Fatalf("profiles list rule lost its check of the record's user: %q", after["profiles.listRule"])
 	}
 
-	// The fixture schema holds the new rules.
+	// The fixture schema holds the new rules. Later migrations change fields
+	// of some of these collections (issue 220 adds who and when to
+	// job_attachments), so they run before the comparison. None of them
+	// changes a rule, so the checks of the rules below still hold.
+	later := core.MigrationsList{}
+	for _, item := range core.AppMigrations.Items() {
+		if item.File > removeCallerActiveMigration {
+			later.Add(item)
+		}
+	}
+	if _, err := core.NewMigrationsRunner(app, later).Up(); err != nil {
+		t.Fatal(err)
+	}
+	if got := allRules(t, app); !reflect.DeepEqual(got, after) {
+		t.Fatal("a later migration changed a rule")
+	}
 	names := make([]string, 0, len(callerActiveClauseCounts))
 	for name := range callerActiveClauseCounts {
 		names = append(names, name)

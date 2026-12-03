@@ -70,12 +70,15 @@ await runBrowserHarness(
       }
       return json({ items: [] });
     });
+    // A job holder receives the approver's First Nations answer, which Create
+    // Job sends.
     const show = (status, value) =>
       page.evaluate(
-        (related) =>
-          window.setRequestData(
-            window.requestData("Awaiting creation", { can_create: true }, related),
-          ),
+        (related) => {
+          const data = window.requestData("Awaiting creation", { can_create: true }, related);
+          data.detail.fn_agreement = { answer: "No", set_by: null, set: "" };
+          window.setRequestData(data);
+        },
         proposal(status, value),
       );
     await page.goto(`${origin}/tests/fixtures/jobRequestReview.html`);
@@ -171,6 +174,7 @@ await runBrowserHarness(
     );
     // The retry sends the same digest and answers as the refused creation.
     assert.deepEqual(calls[4].body, calls[2].body);
+    assert.equal(calls[4].body.fn_agreement_answer, "No");
     assert.equal(await page.evaluate(() => window.lastNavigation), "/jobs/job1/details");
     assert.deepEqual(errors, []);
   },

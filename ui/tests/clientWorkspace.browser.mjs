@@ -55,7 +55,6 @@ await runBrowserHarness(
       project_completion_date: "",
       client_po: "",
       client_reference_number: "",
-      fn_agreement_answer: "",
       time_and_materials: false,
       time_and_materials_set: false,
     };

@@ -1,100 +1,124 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/job_details.sql","sha256":"2974352e7f165a15336bff8c4a748b8e24d3d61b8d86bd91391c228cdf5e39c7","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/job_details.sql","sha256":"3ce3146ef721dc4d56f362637824391416fcbc42cfebdaae2de596b8748936df","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/job_details.sql
 
-## Job details return one job selected by its ID
+## Job details load one job by its id
 
 Lines 1-3
 
-Asked as: get one job by id; job details for a single job; fetch job record by id; why does job lookup return only one job
+Asked as: open one job by id; job record not showing; fetch a single job; job lookup returns nothing
 
-The job details query returns a single job, chosen by the id given to it. Related records come back in the same result, so the app does not fetch them one by one.
+The job details query returns one job, the job whose id is given. It gathers the related client, contact, managers, branch, rate sheet and proposal records in the same query.
 
-## Job details show branch and rate sheet
+## Job details carry basic job fields as stored
 
-Lines 8-8
+Lines 4-14
 
-Asked as: branch name on job; rate sheet revision; which rate sheet is job using; imported flag on job
+Asked as: job status and location; imported job flag; client PO number on job; job number and description
 
-The job details give the branch code and name, and the rate sheet's code, name and revision. They also give the imported flag (_imported) as imported.
+Job details show the number, description, status, location, authorizing document, client PO and client reference number as stored on the job. They also show whether the job was imported (_imported, shown as imported).
 
-## Job details show the parent job's number
+## Job details show the parent job number for a subjob
 
 Lines 9-10
 
-Asked as: parent job number; subjob parent number; which job is my subjob under; missing parent number on job
+Asked as: parent job number; subjob shows no parent; which job is the parent; parent of a subjob
 
-For a subjob, the job details give the parent job's number (parent_number) beside the parent's ID. A job with no parent has no parent number.
+For a subjob, job details show the number of its parent job (parent_number). A job with no parent has no parent number.
 
-## Job details include proposal and project values and balance
-
-Lines 12-50
-
-Asked as: proposal value on job; outstanding balance on job; client po number on job; award and completion dates
-
-The job details give the proposal dates, the proposal value, the project value, the time and materials setting, the outstanding balance and its date. They also give the award and completion dates, the location, the authorizing document, the client PO, the client reference number and the FN agreement.
-
-## Job details show client, contact and job owner names
+## Job details show client, contact and job owner
 
 Lines 15-29
 
-Asked as: client name missing on job; job owner name blank; contact name not showing on job; client alias on job
+Asked as: client name on job; job owner name missing; contact name on job; who owns this job
 
-The job details give the client's name and alias, the client contact's given name and surname, and the job owner's name and alias. The job owner is looked up in the clients records. A missing link leaves these names empty.
+Job details show the client's name and alias, the contact's given name and surname, and the job owner's name and alias. The job owner is a client record (job_owner).
 
-## Job manager and alternate manager names come from profiles
+## Job details show manager and alternate manager names
 
 Lines 21-26
 
-Asked as: job manager name blank; alternate manager not showing; who manages this job; manager name from profile
+Asked as: job manager name; alternate manager missing; who manages this job; backup manager on job
 
-The job details give the manager's and the alternate manager's given name and surname. Turbo matches them to profiles by user ID (uid). A job with no alternate manager has no alternate manager name.
+Job details show the given name and surname of the job's manager and of its alternate manager (alternate_manager).
 
-## Job details link a proposal and its projects
+## Job details show the proposal behind a project
 
-Lines 30-62
+Lines 30-32
 
-Asked as: which proposal is job linked to; projects under this proposal; proposal number for job; related projects list empty
+Asked as: proposal behind project; project from proposal id; First Nations answer on project; proposal number for project
 
-The job details give the job's proposal ID and number (proposal_number). They also list the projects whose proposal is this job (projects_json) as ID and number pairs. The list is an empty array when there are none.
+For a project that came from a proposal, job details show the proposal's id and number. The First Nations agreement answer (fn_agreement) appears with the job.
 
-## Job details show invoicing profile, contact and instructions
+## First Nations answer history comes from the initial approval attachment
 
-Lines 35-39
+Lines 33-47
 
-Asked as: invoice contact on job; invoicing profile name; invoicing instructions wrong contact; billing contact for job
+Asked as: who set First Nations answer; FN agreement set by; First Nations date blank; FN answer after request deleted
 
-The job details show the name of the job's invoicing profile, its invoice contact's full name and email, and its invoicing instructions. The contact is the one set on the invoicing profile, not the job's own contact. The full name joins given name and surname with a space and trims it.
+The job details show who last set the First Nations answer (fn_agreement_set, fn_agreement_set_by_name) and when. Turbo reads both from the job's attachment marked as the initial approval (initial_approval = 1). The initial approval keeps them after the project request is deleted. A job with no such attachment shows them blank.
 
-## Job details show who requested and who created the job
+## Job details show award and completion dates
 
-Lines 40-43
+Lines 48-49
 
-Asked as: who created this job; job creator name; who requested the project; request submitted date
+Asked as: project award date; project completion date; award date missing; finish date on project
 
-The job details give the project request creator, the request created and submitted dates, the creator of the job and the creation completed value (creation_completed). They also give the full names of the request creator and of the creator, taken from profiles.
+Job details show the project award date and the project completion date as stored on the job.
 
-## Job details list subjobs of the job
+## Job details show invoicing profile and invoice contact
 
-Lines 63-67
+Lines 50-54
 
-Asked as: child jobs of job; list of subjobs; job has no subjobs showing; subjob list on job
+Asked as: invoicing profile on job; invoice contact email blank; invoice instructions missing; billing profile for job
 
-The job details list the child jobs (subjobs) of this job as ID and number pairs (children_json). The list is an empty array when the job has no subjobs.
+The job details show the name of the job's invoicing profile (invoicing_information), its invoice instructions, and the name and email of the profile's contact. A job with no invoicing profile shows these blank.
 
-## Job details list the job's categories
+## Job details show who created the request and the job
 
-Lines 68-72
+Lines 55-58
 
-Asked as: job categories not showing; categories on job; job category list empty; tags for job
+Asked as: who created the request; job creator name; request submitted date; when job creation finished
 
-The job details list the job's categories as ID and name pairs (categories_json). The list is an empty array when the job has no categories.
+The job details show the names of the person who created the project request (request_creator) and of the person who created the job (created_by). They also show the dates the request was created and submitted and when job creation was completed.
 
-## Job details list time allocations by division
+## Job details show proposal dates and values
+
+Lines 59-65
+
+Asked as: proposal value on job; outstanding balance on job; time and materials flag; proposal opening date
+
+Job details show the proposal opening date, the proposal submission due date, the proposal value and the project value. They also show the time and materials flag (time_and_materials), the outstanding balance and the outstanding balance date.
+
+## Job details show branch and rate sheet
+
+Lines 66-72
+
+Asked as: branch code on job; rate sheet revision; job branch name; which rate sheet applies
+
+Job details show the job's branch code and name. They also show the rate sheet's code, name and revision.
+
+## Job details list linked projects, subjobs and categories
 
 Lines 73-87
 
-Asked as: time allocation by division; hours per division on job; job hours missing from division; allocations for job blank
+Asked as: linked projects list empty; subjobs of a job; job categories shown; child jobs of job
 
-The job details list the job's time allocations (allocations_json), each with its division ID, code and name and its hours. Hours count as 0 when not set. A time allocation whose division is missing is left out. A job with none gets an empty array.
+The job details list the projects that have this job as their proposal, the subjobs that have it as their parent, and the job's categories. Each list is empty ('[]') when there are none.
+
+## Job details list divisions with their hours
+
+Lines 88-102
+
+Asked as: divisions and hours on job; hours by division; time allocation missing hours; job hours show zero
+
+The job details list the job's time allocations: each division (id, code, name) with its hours. Turbo shows missing hours as 0. Only allocations whose division still exists are listed. The list is empty when the job has no allocations.
+
+## Job details show related records even when they are missing
+
+Lines 103-117
+
+Asked as: job blank fields missing record; job shows no client; empty fields on job details; job details with no contact
+
+The job details return the job even when its parent, proposal, client, contact, managers, job owner, branch, rate sheet or invoicing profile is not set or not found. The fields for the missing record are blank. The query returns nothing only when no job matches the id.

@@ -71,6 +71,8 @@ type jobDetailsRow struct {
 	RateSheetName             sql.NullString  `db:"rate_sheet_name"`
 	RateSheetRevision         sql.NullInt64   `db:"rate_sheet_revision"`
 	FnAgreement               bool            `db:"fn_agreement"`
+	FnAgreementSet            sql.NullString  `db:"fn_agreement_set"`
+	FnAgreementSetByName      sql.NullString  `db:"fn_agreement_set_by_name"`
 	ProjectAwardDate          sql.NullString  `db:"project_award_date"`
 	ProjectCompletionDate     sql.NullString  `db:"project_completion_date"`
 	InvoicingInformation      sql.NullString  `db:"invoicing_information"`
@@ -140,6 +142,8 @@ type JobDetails struct {
 	BranchName                string        `json:"branch_name"`
 	RateSheet                 RateSheetInfo `json:"rate_sheet"`
 	FnAgreement               bool          `json:"fn_agreement"`
+	FnAgreementSet            string        `json:"fn_agreement_set"`
+	FnAgreementSetByName      string        `json:"fn_agreement_set_by_name"`
 	ProjectAwardDate          string        `json:"project_award_date"`
 	ProjectCompletionDate     string        `json:"project_completion_date"`
 	InvoicingInformation      string        `json:"invoicing_information"`
@@ -231,6 +235,8 @@ func createGetJobDetailsHandler(app core.App) func(e *core.RequestEvent) error {
 			BranchName:                ns(r.BranchName),
 			RateSheet:                 RateSheetInfo{ID: ns(r.RateSheetID), Code: ns(r.RateSheetCode), Name: ns(r.RateSheetName), Revision: int(r.RateSheetRevision.Int64)},
 			FnAgreement:               r.FnAgreement,
+			FnAgreementSet:            r.FnAgreementSet.String,
+			FnAgreementSetByName:      r.FnAgreementSetByName.String,
 			ProjectAwardDate:          ns(r.ProjectAwardDate),
 			ProjectCompletionDate:     ns(r.ProjectCompletionDate),
 			InvoicingInformation:      ns(r.InvoicingInformation),

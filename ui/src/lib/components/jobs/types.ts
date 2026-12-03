@@ -62,6 +62,10 @@ export interface JobDetails {
   branch_name: string;
   rate_sheet: { id: string; code: string; name: string; revision: number };
   fn_agreement: boolean;
+  // Who last set the First Nations answer in the request workflow, and when:
+  // the approver, or the job creator who changed it. Blank otherwise.
+  fn_agreement_set?: string;
+  fn_agreement_set_by_name?: string;
   project_award_date: string;
   project_completion_date: string;
   invoicing_information: string;

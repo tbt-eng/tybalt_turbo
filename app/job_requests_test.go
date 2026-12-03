@@ -107,7 +107,7 @@ func completeWorkflowRequest(t *testing.T, app *tests.TestApp, id string) {
 	r := workflowRecord(t, app, "job_requests", id)
 	clientSetupJSON(t, app, http.MethodPatch, "/api/job_requests/"+id, workflowAuthor, map[string]any{
 		"version":     r.GetInt("version"),
-		"request":     map[string]any{"description": "Project request with complete client information", "client": "pqpd90fqd5ohjcs", "contact": "184qbpajciwrrp2", "manager": "f2j5a8vk006baub", "branch": "80875lm27v8wgi4", "rate_sheet": "c41ofep525bcacj", "location": "87Q8H976+2M", "project_award_date": "2026-09-01", "project_completion_date": "2027-09-30", "project_value": 10000, "time_and_materials": false, "fn_agreement_answer": "No", "invoicing_information": billing.Id, "approver": "6bq4j0eb26631dy"},
+		"request":     map[string]any{"description": "Project request with complete client information", "client": "pqpd90fqd5ohjcs", "contact": "184qbpajciwrrp2", "manager": "f2j5a8vk006baub", "branch": "80875lm27v8wgi4", "rate_sheet": "c41ofep525bcacj", "location": "87Q8H976+2M", "project_award_date": "2026-09-01", "project_completion_date": "2027-09-30", "project_value": 10000, "time_and_materials": false, "invoicing_information": billing.Id, "approver": "6bq4j0eb26631dy"},
 		"allocations": []map[string]any{{"division": "fy4i9poneukvq9u", "hours": 10}},
 	}, http.StatusOK)
 }
@@ -150,8 +150,10 @@ func uploadRequestDocument(t *testing.T, app *tests.TestApp, id string) {
 	workflowUpload(t, app, "/api/job_requests/"+id+"/document", workflowAuthor, "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF", map[string]string{"version": fmt.Sprint(r.GetInt("version"))}, http.StatusOK)
 }
 
-// requestApprovalKeys are the questions of the approval checklist these tests save.
-var requestApprovalKeys = []string{"fn_agreement_reviewed", "no_known_conflict", "no_executive_restriction", "pdf_sufficient", "rate_sheet_correct", "allocations_complete"}
+// requestApprovalKeys are the questions of the approval checklist these tests
+// save. Like the production checklist, it has no First Nations question: the
+// approver answers Yes or No apart from the checklist (issue 220).
+var requestApprovalKeys = []string{"no_known_conflict", "no_executive_restriction", "pdf_sufficient", "rate_sheet_correct", "allocations_complete"}
 
 // requestCreationKeys are the questions of creation checklist version 2.
 var requestCreationKeys = []string{"fn_agreement_reviewed", "no_known_conflict", "no_executive_restriction", "no_duplicate_work", "pdf_sufficient", "rate_sheet_correct", "allocations_complete"}
@@ -165,7 +167,9 @@ func requestActionData(t *testing.T, app *tests.TestApp, id string) map[string]a
 	for _, question := range checklist["questions"].([]any) {
 		answers[question.(map[string]any)["key"].(string)] = true
 	}
-	result := map[string]any{"version": r.GetInt("version"), "review_token": detail["review_token"], "checklist_version": int(checklist["version"].(float64)), "checklist_answers": answers}
+	// The approver must answer the First Nations question, and the job creator
+	// sends the answer too (unchanged here). Submit and recall ignore it.
+	result := map[string]any{"version": r.GetInt("version"), "review_token": detail["review_token"], "checklist_version": int(checklist["version"].(float64)), "checklist_answers": answers, "fn_agreement_answer": "No"}
 	attachment, err := app.FindFirstRecordByData("job_attachments", "request", id)
 	if err == nil {
 		result["document_hash"] = attachment.GetString("document_hash")

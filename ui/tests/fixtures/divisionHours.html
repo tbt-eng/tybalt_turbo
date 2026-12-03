@@ -38,7 +38,6 @@
           contact: "contact1",
           approver: "",
           rate_sheet: "",
-          fn_agreement_answer: "No",
           project_award_date: "",
           project_completion_date: "",
         };
@@ -105,6 +104,21 @@
               children: [],
               projects: [],
               categories: [],
+              // ?fn=1: a job created from a request, whose creator changed the
+              // First Nations answer (jobSummaryFnAgreement.browser.mjs).
+              ...(new URLSearchParams(location.search).has("fn")
+                ? {
+                    fn_agreement: false,
+                    request_creator: "r1",
+                    request_creator_name: "Casey Creator",
+                    request_submitted: "2026-11-30 15:00:00.000Z",
+                    created_by: "p1",
+                    created_by_name: "Pat Procurement",
+                    creation_completed: "2026-12-03 16:00:00.000Z",
+                    fn_agreement_set: "2026-12-03 16:00:00.000Z",
+                    fn_agreement_set_by_name: "Pat Procurement",
+                  }
+                : {}),
             },
           },
         });

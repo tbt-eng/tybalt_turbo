@@ -90,9 +90,11 @@ func TestProjectRequestDataAndSharedRelations(t *testing.T) {
 		t.Fatal("different client contact allowed")
 	}
 	request.Set("contact", "184qbpajciwrrp2")
+	// The requester no longer answers the First Nations question (issue 220):
+	// the approver does, so the request data passes without it.
 	request.Set("fn_agreement_answer", "")
-	if err = ValidateProjectRequestData(app, request); err == nil {
-		t.Fatal("missing First Nations answer allowed")
+	if err = ValidateProjectRequestData(app, request); err != nil {
+		t.Fatalf("request without a First Nations answer: %v", err)
 	}
 }
 

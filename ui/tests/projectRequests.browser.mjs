@@ -536,12 +536,18 @@ await runBrowserHarness(
     await page.getByLabel("Manager", { exact: true }).fill("Tier");
     await page.getByText("Two, Tier", { exact: true }).click();
     // Two-way choices are toggles.
-    for (const group of ["First Nations agreement", "Status", "Fee basis"])
+    for (const group of ["Status", "Fee basis"])
       assert.equal(await page.getByRole("radiogroup", { name: group, exact: true }).count(), 1);
-    await page
-      .getByRole("radiogroup", { name: "First Nations agreement", exact: true })
-      .getByRole("radio", { name: "Yes", exact: true })
-      .click();
+    // The approver answers the First Nations question, not the requester
+    // (issue 220), so the form doesn't ask it.
+    assert.equal(await page.getByText("First Nations", { exact: false }).count(), 0);
+    if (process.env.SCREENSHOT_DIR) {
+      await page.waitForTimeout(1500);
+      await page.screenshot({
+        path: `${process.env.SCREENSHOT_DIR}/request-form.png`,
+        fullPage: true,
+      });
+    }
     await page.getByRole("button", { name: "Save request", exact: true }).click();
     await page.waitForFunction(
       () => document.querySelector("button[type=submit]")?.textContent.trim() === "Save request",
@@ -551,7 +557,7 @@ await runBrowserHarness(
     assert.equal(saves[0].request.client, "client1");
     assert.equal(saves[0].request.contact, "contact1");
     assert.equal(saves[0].request.manager, "reviewer");
-    assert.equal(saves[0].request.fn_agreement_answer, "Yes");
+    assert.equal(Object.hasOwn(saves[0].request, "fn_agreement_answer"), false);
     assert.equal(Object.hasOwn(saves[0].request, "time_and_materials_set"), false);
     assert.equal(saves[0].request.rate_sheet, "rate1");
     assert.equal(saves[0].request.notes, "Client prefers calls after 3 pm");

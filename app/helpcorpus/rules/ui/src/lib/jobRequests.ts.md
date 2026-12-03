@@ -1,164 +1,180 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"ui/src/lib/jobRequests.ts","sha256":"9644af76a4389b045af8d81bafa96f85861109784c1dc5d2fe75c22b817b0af1","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"ui/src/lib/jobRequests.ts","sha256":"b818745558b50bb56917a84c6a595e117c4e39f8f21aa18410b5df2a2a75bad1","model":"claude-sonnet-5-5"} -->
 
 # Rules in ui/src/lib/jobRequests.ts
 
-## Next-step message for a draft project request
+## Checklist starts with every answer false
 
-Lines 41-43
+Lines 14-16
 
-Asked as: still a draft; request saved not submitted; who has not submitted; draft project request status
+Asked as: checklist already unchecked; questions won't tick; can't continue request; checkboxes start unanswered
 
-For a Draft request, the creator sees "You have not submitted this request." Others see "{creator} has not submitted this request." When the creator's name is missing, they see "Not submitted yet."
+A new checklist for a request stage starts with every question unanswered (false). Each question must be answered true to continue, for approval or for job creation.
 
-## Next-step message for a recalled project request
+## Linked proposal must be awarded before job creation
 
-Lines 44-48
+Lines 42-64
 
-Asked as: I recalled my request; recalled request what now; resubmit recalled request; recalled request status
+Asked as: proposal not awarded yet; can't create job; job blocked by proposal; proposal still pending
 
-For a Recalled request, the creator sees "Recalled. You have not submitted it again." Others see the creator's name in the message. When the name is missing, they see "Recalled. Not submitted again yet."
+If the request links a proposal that is not yet Awarded, the next-step message tells procurement to award proposal [number] and then create the job. Other users are told that procurement must award the proposal and create the job. The job cannot be created until procurement awards the proposal.
 
-## Next-step message while awaiting approval
+## Next-step message for a draft request
 
 Lines 49-51
 
-Asked as: who approves my request; stuck waiting for approval; approver name missing; request waiting on who
+Asked as: request still in draft; who must submit request; request never sent; not submitted message
 
-For an "Awaiting approval" request, the selected approver sees "Waiting for your approval." Others see "Waiting for approval by {approver}." When the approver's name is missing, they see "Waiting for approval." The message never uses a role in place of a missing name.
+For a Draft project request, the creator sees "You have not submitted this request." Others see "[creator] has not submitted this request." If the creator's name is missing, they see "Not submitted yet."
 
-## Next-step message when awaiting job creation
+## Next-step message for a recalled request
 
-Lines 52-59
+Lines 52-56
 
-Asked as: approved but no job; who creates the job; job not created yet; approved request next step
+Asked as: request was recalled; recalled what now; resubmit recalled request; recall message wrong
 
-For an "Awaiting creation" request, a person who can create (procurement) sees "Approved. Waiting for you or another procurement user to create the job." Others see "Approved. Waiting for procurement to create the job."
+For a Recalled request, the creator sees "Recalled. You have not submitted it again." Others see the creator's name in the message. If the name is missing, they see "Recalled. Not submitted again yet."
 
-## Next-step message when a linked proposal is not awarded
+## Next-step message while awaiting approval
 
-Lines 53-56
+Lines 57-59
 
-Asked as: proposal not awarded yet; cannot create job from proposal; award proposal before job; linked proposal blocking job
+Asked as: who is approving; stuck waiting approval; approver name missing; waiting on approver
 
-When the linked proposal is not yet Awarded, the job cannot be created until procurement awards it. A person who can create sees "Approved. Award proposal {number}, then create the job." Others see "Approved. Waiting for procurement to award proposal {number} and create the job."
+For an Awaiting approval request, the selected approver sees "Waiting for your approval." Others see "Waiting for approval by [approver]." If the approver's name is missing, they see "Waiting for approval." and no role is named instead.
+
+## Next-step message when approved and awaiting creation
+
+Lines 60-67
+
+Asked as: approved but no job; who creates the job; why can't I make job; approved, now what
+
+For an Awaiting creation request, a user who can create jobs (procurement) sees "Approved. Waiting for you or another procurement user to create the job." Others see "Approved. Waiting for procurement to create the job." Whether the viewer is procurement depends on a permission, not on being a person on the request.
 
 ## Next-step message for a rejected request
 
-Lines 60-64
-
-Asked as: request was rejected what next; why was my request rejected; fix rejected request; rejected who must correct
-
-For a Rejected request, the creator sees "Rejected. Correct the request, then submit it again." Others see "Rejected. Waiting for {creator} to correct it." When the creator's name is missing, they see "Rejected. Waiting for a correction."
-
-## No next-step message for other statuses
-
-Lines 65-66
-
-Asked as: no next step shown; blank status message; empty next step box; status shows no message
-
-For any status other than Draft, Recalled, Awaiting approval, Awaiting creation or Rejected, the next-step message is empty.
-
-## Proposal statuses a request can link
-
 Lines 68-72
 
-Asked as: cannot link proposal; proposal not allowed on request; server refuses proposal status; which proposals can link
+Asked as: request got rejected; what to fix rejected; sent back for changes; rejected, who corrects
 
-A project request can link a proposal only when its status is In Progress, Submitted or Awarded. The server refuses a proposal in any other status when the request is saved.
+For a Rejected request, the creator sees "Rejected. Correct the request, then submit it again." Others see "Rejected. Waiting for [creator] to correct it." If the creator's name is missing, they see "Rejected. Waiting for a correction."
 
-## Copied divisions from a proposal or parent job
+## Statuses that accept a linked proposal
 
-Lines 76-91
+Lines 76-80
 
-Asked as: divisions copied from proposal; division hours missing; inactive division removed; divisions copied from parent job
+Asked as: can't link proposal; proposal missing from link list; which proposals can attach; proposal won't attach
 
-A request started from a proposal or parent job copies that job's divisions but not their hours. Turbo no longer takes division hours, and a new division on the request saves 0. Inactive divisions are left out, because a save refuses them.
+A project request can link a proposal only when the proposal's status is In Progress, Submitted or Awarded. The server refuses the other statuses when the request is saved.
+
+## Copying divisions from a proposal or parent job
+
+Lines 84-99
+
+Asked as: divisions copied from proposal; division hours missing; inactive division disappeared; copied divisions wrong
+
+A request started from a proposal or a parent job copies that job's divisions, not their hours. Turbo no longer takes division hours, and a new division on the request saves 0. Inactive divisions are left out of the copy, because a save refuses them.
 
 ## Empty division rows do not count
 
-Lines 92-96
+Lines 100-104
 
-Asked as: blank division rows; empty division row; extra empty division; division list not counting
+Asked as: blank division row; empty division lines; extra empty division; division row won't clear
 
-On a project request, rows with no division chosen do not count as divisions. A proposal chosen later can still fill the list.
+Division rows with no division chosen do not count as divisions on a request. A proposal chosen later can still fill the list.
 
 ## Contact email display
 
-Lines 100-103
+Lines 108-111
 
-Asked as: contact has no email; no email address shown; contact missing email; email shows nothing
+Asked as: contact email blank; no email showing; email missing on contact; contact shows no email
 
-A contact shows its email address. When it has none but is marked as having no email (no_email), Turbo shows "No email address". Otherwise it shows nothing.
+A contact shows its email address. If it has none but is marked no email, it shows "No email address". Otherwise the field is blank.
 
-## Billing address falls back to the client address
+## Invoicing address falls back to the client address
 
-Lines 107-120
+Lines 115-128
 
-Asked as: billing address empty; invoice address missing; address taken from client; billing address blank fields
+Asked as: billing address wrong; invoice address missing; where billing address comes from; invoice goes to wrong address
 
-The billing address is the invoicing profile's address. When that is empty, Turbo uses the client's address. An address joins its non-empty parts with commas: address, city, province or state, postal code and country.
+The billing address is the invoicing profile's address. If that is empty, Turbo uses the client's address. Addresses are built from address, city, province/state, postal code and country, leaving out blanks.
 
 ## Whole-dollar CAD display
 
-Lines 121-129
+Lines 129-137
 
-Asked as: amount shows not provided; dollar value not provided; cents not showing; value displays as not provided
+Asked as: amount shows not provided; dollar amount no cents; money shows not provided; CAD shows wrong
 
-A value shows as whole Canadian dollars only when it is a whole number above 0. Any other value shows as "Not provided".
+A positive whole number shows as CAD with no cents. Zero, negative, fractional or non-number values show "Not provided".
 
-## Project approval limit must be whole dollars of $1 or more
+## Project approval limit must be a whole dollar amount of at least 1
 
-Lines 130-134
+Lines 138-142
 
-Asked as: approval limit rejected; project limit with cents; limit minimum one dollar; cannot save approval limit
+Asked as: approval limit rejected; approval limit cents; approval limit minimum; approval limit won't save
 
-A project approval limit must be a whole number of CAD dollars, and at least $1. A limit of exactly $1 is valid. The server and the project_authorization_props collection check the same.
+A project approval limit must be a whole number of CAD dollars, $1 or more. The equal value 1 is allowed. The server and the project_authorization_props collection check the same.
 
-## Print checks: client, description and location
+## Project Authorization print requires a client name and description
 
-Lines 139-145
+Lines 147-148
 
-Asked as: print check missing client; invalid plus code location; print missing description; location plus code error
+Asked as: can't print project authorization; print missing client name; print blocked description; print says missing
 
-A project request lacks print data when the client name or the description is blank. It also lacks print data when the location is not a valid Plus Code: 8 characters, a "+", then 2 or 3 characters from the Plus Code alphabet. Turbo lists these as "Client name", "Description" and "Valid Plus Code location".
+Before printing, Turbo lists "Client name" and "Description" as missing when either is blank.
 
-## Print checks: project and billing contacts
+## Project Authorization needs a valid Plus Code location
 
-Lines 146-155
+Lines 149-153
 
-Asked as: print missing billing contact; contact email invalid print; printout billing details missing; project contact print warning
+Asked as: location plus code invalid; plus code format; project auth location error; location won't validate
 
-The project contact must have a name and an email. The billing contact gets the same checks only when the request has one. The email must look like name@domain.tld unless the contact is marked as having no email. Missing items show as "Project contact name", "Project contact email", "Billing contact name" or "Billing contact email". The invoicing profile is optional, so without one the printout leaves out the billing details.
+The location must be a Plus Code: 8 characters, a plus sign, then 2 or 3 characters, from 23456789CFGHJMPQRVWX, in either case. Otherwise Turbo lists "Valid Plus Code location" as missing.
 
-## Print checks: project value and fee basis
+## Contacts need a name and an email for printing
 
-Lines 156-159
+Lines 154-163
 
-Asked as: print project value error; fee basis not set; project value not whole dollars; print warning fee basis
+Asked as: can't print contact missing; billing contact missing print; contact email blocks print; print says contact missing
 
-The project value must be a whole number above 0, or Turbo lists "Positive whole-dollar project value". The fee basis must be set, or Turbo lists "Fee basis". Fee basis counts as set only when time_and_materials_set is true and time_and_materials is a true/false value.
+The project contact, and the billing contact if there is one, must have a name. Each also needs a valid email unless it is marked no email. Missing items are listed as "[Project contact|Billing contact] name" or "... email". An invoicing profile is optional, so without a billing contact the billing details are left out.
 
-## Print check: rate sheet readiness
+## Project value must be a positive whole dollar amount
 
-Lines 160-167
+Lines 164-165
 
-Asked as: rate sheet not ready; print rate sheet warning; proposed rates missing role; rate sheet inactive print
+Asked as: project value not accepted; project value decimal; value must be whole dollars; project value error print
 
-Turbo lists "Rate sheet" when no rate sheet is chosen or the sheet is not ready. Proposed rates are ready when no role lacks a rate. A chosen existing rate sheet must be active. Proposed rates stay inactive until the job is created.
+The project value must be a whole number above 0, or Turbo lists "Positive whole-dollar project value" as missing.
 
-## Print check: client billing rates for time and materials
+## Fee basis must be set
 
-Lines 168-177
+Lines 166-167
 
-Asked as: overtime rate missing; time and materials rates print; client billing rates error; rate sheet entry missing rate
+Asked as: time and materials not set; fee basis missing; T&M checkbox unset; fee basis blocks print
 
-When the fee basis is time and materials, the rate sheet needs at least one entry. Every entry needs a rate and an overtime rate, or Turbo lists "Client billing rates".
+Time and materials must be explicitly set to true or false. Otherwise Turbo lists "Fee basis" as missing.
+
+## Rate sheet readiness for printing
+
+Lines 168-175
+
+Asked as: rate sheet missing print; rate missing for role; rate sheet not active; rate sheet blocks print
+
+With proposed rates, the sheet is ready only when no role lacks a rate. With a chosen sheet, it must be active. Otherwise Turbo lists "Rate sheet" as missing. A request with no rate sheet is also missing it.
+
+## Time and materials needs client billing rates
+
+Lines 176-185
+
+Asked as: T&M rates missing; overtime rate required; client billing rates missing; time and materials rates error
+
+For a time and materials request, the rate sheet needs at least one entry, and every entry needs a regular rate and an overtime rate. Otherwise Turbo lists "Client billing rates" as missing.
 
 ## Job creation queue visibility
 
-Lines 180-187
+Lines 188-195
 
-Asked as: cannot see creation queue; job creation queue missing; no queue for procurement; creation queue hidden
+Asked as: can't see creation queue; job queue missing menu; no job creation tab; where is job queue
 
-A person sees the job creation queue only when requests are enabled, they hold the job claim (procurement), and the server has sent a count for "/job-requests?queue=creation".
+A user sees the job creation queue only when requests are enabled, they hold the job claim, and the server has sent the creation queue count (/job-requests?queue=creation).

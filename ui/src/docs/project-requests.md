@@ -51,8 +51,9 @@ Wrong PDF? Select **Replace PDF** or **Remove PDF**.
 ## Approve a request
 
 1. Open **Request Approvals**. Open the request.
-2. Confirm all checklist statements.
-3. Select **Approve request**.
+2. Select **Yes** or **No** for **First Nations agreement**.
+3. Confirm all checklist statements.
+4. Select **Approve request**.
 
 To decline, enter a rejection reason and select **Reject**.
 
@@ -63,10 +64,9 @@ Requests that you approved stay below your list, under **Approved By Me, Awaitin
 1. Open **Job Create Queue**. Open the request.
 2. Check the request, PDF and **Duplicate-work review**.
 3. Select [**Award proposal**](/docs/proposals#award-from-a-request) if shown.
-4. Confirm the checklist.
-5. Select **Create Job**.
-
-The review lists exact matches and the client's recent open projects.
+4. Correct **First Nations agreement** if needed.
+5. Confirm the checklist.
+6. Select **Create Job**.
 
 For [proposed rates](proposed-rates#after-approval), you can change **Rate sheet name** first.
 

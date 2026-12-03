@@ -27,7 +27,7 @@ import (
 const JOB_REQUEST_ABANDONMENT_DAYS = utilities.JOB_REQUEST_ABANDONMENT_DAYS
 const creationQueueFilter = "status = 'Awaiting creation'"
 
-var requestBusinessFields = []string{"project_status", "approver", "client", "job_owner", "contact", "manager", "alternate_manager", "branch", "rate_sheet", "parent", "proposal", "invoicing_information", "description", "scope_of_services", "notes", "location", "client_po", "client_reference_number", "project_award_date", "project_completion_date", "project_value", "time_and_materials", "fn_agreement_answer"}
+var requestBusinessFields = []string{"project_status", "approver", "client", "job_owner", "contact", "manager", "alternate_manager", "branch", "rate_sheet", "parent", "proposal", "invoicing_information", "description", "scope_of_services", "notes", "location", "client_po", "client_reference_number", "project_award_date", "project_completion_date", "project_value", "time_and_materials"}
 
 type requestWrite struct {
 	Request     map[string]any        `json:"request"`
@@ -50,6 +50,10 @@ type workflowAction struct {
 	// RateSheetName lets the job creator rename proposed rates as the job is
 	// created (renameProposedRates). Empty keeps the requester's name.
 	RateSheetName string `json:"rate_sheet_name"`
+	// FnAgreementAnswer is the First Nations agreement answer, Yes or No. The
+	// approver gives it at approval. The job creator sends it at creation,
+	// unchanged or changed (fnAgreementAnswer).
+	FnAgreementAnswer string `json:"fn_agreement_answer"`
 }
 
 func registerJobRequestRoutes(se *core.ServeEvent, app core.App) {
@@ -192,13 +196,31 @@ func requestVersion(r *core.Record, version int) error {
 	return nil
 }
 func clearAttachmentApproval(a *core.Record) {
-	for _, key := range []string{"approver", "approved", "review_token", "rejector", "rejected", "rejection_reason"} {
+	for _, key := range []string{"approver", "approved", "review_token", "rejector", "rejected", "rejection_reason", "fn_agreement_set_by", "fn_agreement_set"} {
 		a.Set(key, "")
 	}
 	for _, key := range []string{"approval_max_value", "request_version", "checklist_version", "approval_sequence"} {
 		a.Set(key, 0)
 	}
 	a.Set("status", "Pending")
+}
+
+// The First Nations agreement answer belongs to the approval: the approver
+// gives it and the job creator may change it. Whatever ends or replaces an
+// approval clears it, so a fresh approval needs a fresh answer. The answer's
+// who and when are on the attachment (clearAttachmentApproval).
+func clearRequestFnAgreement(r *core.Record) {
+	r.Set("fn_agreement_answer", "")
+}
+
+// fnAgreementAnswer checks the answer that an approve or create action sends.
+// There is no default: an empty answer is refused, never taken as No.
+func fnAgreementAnswer(input workflowAction) (string, error) {
+	switch input.FnAgreementAnswer {
+	case "Yes", "No":
+		return input.FnAgreementAnswer, nil
+	}
+	return "", workflowError("Answer the First Nations agreement question: Yes or No.")
 }
 func clearRequestRejection(r *core.Record) {
 	for _, key := range []string{"rejector", "rejected", "rejection_reason"} {
@@ -211,6 +233,7 @@ func markRequestEdited(app core.App, ctx context.Context, r *core.Record) error 
 	// Editable requests have no live submission. Only submit may issue a token;
 	// business edits cannot reuse an earlier submission's approval identity.
 	r.Set("submission_token", "")
+	clearRequestFnAgreement(r)
 	if r.GetString("status") == "Rejected" {
 		r.Set("status", "Draft")
 	}
@@ -367,7 +390,7 @@ func validateRequestComplete(app core.App, r *core.Record, checkAuthority bool) 
 	if err := validateRequestDraftAuthority(app, r, checkAuthority); err != nil {
 		return nil, err
 	}
-	for _, key := range []string{"description", "location", "client", "contact", "manager", "branch", "rate_sheet", "project_award_date", "approver", "fn_agreement_answer"} {
+	for _, key := range []string{"description", "location", "client", "contact", "manager", "branch", "rate_sheet", "project_award_date", "approver"} {
 		if strings.TrimSpace(r.GetString(key)) == "" {
 			return nil, workflowError("Required field: " + key)
 		}
@@ -674,6 +697,7 @@ func requestActionHandler(app core.App, action string) func(*core.RequestEvent) 
 					return err
 				}
 				clearAttachmentApproval(a)
+				clearRequestFnAgreement(r)
 				if err = clearProposedRatesApproval(tx, r); err != nil {
 					return err
 				}
@@ -717,6 +741,7 @@ func requestActionHandler(app core.App, action string) func(*core.RequestEvent) 
 				// End this submission together with its saved approval/checklist.
 				// Resubmission must issue a new token, never revive this one.
 				r.Set("submission_token", "")
+				clearRequestFnAgreement(r)
 				if err = clearProposedRatesApproval(tx, r); err != nil {
 					return err
 				}
@@ -749,6 +774,10 @@ func requestActionHandler(app core.App, action string) func(*core.RequestEvent) 
 				if err = validateChecklist(tx, utilities.RequestChecklistScopeApproval, input); err != nil {
 					return err
 				}
+				answer, err := fnAgreementAnswer(input)
+				if err != nil {
+					return err
+				}
 				a, err = validateRequestComplete(tx, r, true)
 				if err != nil {
 					return err
@@ -767,6 +796,11 @@ func requestActionHandler(app core.App, action string) func(*core.RequestEvent) 
 				a.Set("approval_max_value", limit)
 				a.Set("request_version", r.GetInt("version"))
 				a.Set("checklist_version", input.ChecklistVersion)
+				// The answer is not in the review digest, so setting it here
+				// leaves the digest that the approver reviewed unchanged.
+				r.Set("fn_agreement_answer", answer)
+				a.Set("fn_agreement_set_by", e.Auth.Id)
+				a.Set("fn_agreement_set", time.Now().UTC())
 				if err = approveProposedRates(tx, r, input.RatesApproved, e.Auth.Id); err != nil {
 					return err
 				}
@@ -792,6 +826,10 @@ func requestActionHandler(app core.App, action string) func(*core.RequestEvent) 
 					return apis.NewApiError(http.StatusConflict, "This request has no submission token. Recall and submit it again.", nil)
 				}
 				if err = validateChecklist(tx, utilities.RequestChecklistScopeCreation, input); err != nil {
+					return err
+				}
+				answer, err := fnAgreementAnswer(input)
+				if err != nil {
 					return err
 				}
 				a, err = validateRequestComplete(tx, r, false)
@@ -838,6 +876,16 @@ func requestActionHandler(app core.App, action string) func(*core.RequestEvent) 
 					return workflowError("The saved checklist is invalid.")
 				}
 				a.Set("creation_checklist_version", input.ChecklistVersion)
+				// The creator may change the approver's answer. The answer is
+				// not in the review digest, so the change keeps the approval,
+				// and it is applied only after the approval checks above. Only
+				// a change records the creator; an unchanged answer keeps the
+				// approver as the one who set it.
+				if answer != r.GetString("fn_agreement_answer") {
+					r.Set("fn_agreement_answer", answer)
+					a.Set("fn_agreement_set_by", e.Auth.Id)
+					a.Set("fn_agreement_set", time.Now().UTC())
+				}
 				if err = requireProposedRatesApproval(tx, r); err != nil {
 					return err
 				}
@@ -902,6 +950,7 @@ func createJobFromRequest(app core.App, e *core.RequestEvent, r, a *core.Record)
 		}
 	}
 	job.Set("status", r.GetString("project_status"))
+	// The create action has checked that the answer is Yes or No.
 	job.Set("fn_agreement", r.GetString("fn_agreement_answer") == "Yes")
 	job.Set("authorizing_document", "PA")
 	if err = hooks.ProcessJobWorkflow(app, job, e.Auth, hooks.ProjectWorkflowMutationCreateJob); err != nil {

@@ -460,9 +460,13 @@ automatically reject the request; the selected approver can reject it with a
 reason. Do not permit approval while a known conflict or an executive
 restriction prevents the required confirmation.
 
-The First Nations checkbox confirms review, not a `Yes` answer to the request's
-First Nations question. Store only the checklist version with the approval,
-written after every question is answered true. An answer could only ever be true,
+The First Nations agreement answer is not a checklist question. Since issue 220
+the approver answers it `Yes` or `No` at approval, and the job creator may
+change it; see **First Nations agreement answer (issue 220)**. The old
+`creation` question `fn_agreement_reviewed` stays in versions 1 and 2, because a
+saved version cannot change; no code treats it specially. Store only the
+checklist version with the approval, written after every question is answered
+true. An answer could only ever be true,
 so storing the answers would record nothing the version doesn't. Recall or
 rejection clears the version; a fresh approval requires a fresh checklist.
 Existing-job value changes retain the separate approval rules below.
@@ -647,9 +651,9 @@ Authorization.
 
 Before submission, require description, client, project contact, manager,
 branch, Plus Code location, award date, active rate sheet, positive project
-value, T&M indicator, at least one active division allocation, an explicit
-First Nations agreement answer (`Yes` or `No`), one PDF, and a qualified selected
-approver. The invoicing profile is optional (see Invoicing Profile Is
+value, T&M indicator, at least one active division allocation, one PDF, and a
+qualified selected approver. The requester gives no First Nations agreement
+answer (issue 220). The invoicing profile is optional (see Invoicing Profile Is
 Optional); when one is chosen, validate its relations.
 An `Active` project also needs a project completion date; an estimate is acceptable.
 Keep `job_owner` optional, matching the current schema and validation. If set,
@@ -1193,8 +1197,9 @@ Creation must complete in one database transaction:
    approval checks, so the user sees that refusal rather than a stale approval.
    Fail if approval is stale or data is invalid.
 3. Create the job and allocations through the existing validation and
-   number-generation logic. Map `fn_agreement_answer` to `jobs.fn_agreement`.
-   Never treat an unanswered draft value as No. Map the approved request's
+   number-generation logic. Set `jobs.fn_agreement` from the First Nations
+   answer that the creation action sends (issue 220); never treat a missing
+   answer as No. Map the approved request's
    `project_status` to `jobs.status`; only `Active` or `Closed` is valid.
 4. Transfer the approved attachment to the job and preserve its approval data.
    Copy request origin metadata and record who performed creation and when.
@@ -1404,7 +1409,7 @@ active authority without deleting approval history or its recorded limit.
 | `scope_of_services` | `TEXT`; optional, up to 5000 characters. Prints for the client under the description. The server drops leading blank lines and trailing spaces and keeps the rest as typed. Business data covered by `version` and `review_token`; a blank value is left out of the digest. `jobs` has no matching column. |
 | `project_award_date`, `project_completion_date` | `TEXT`; existing date format, `YYYY-MM-DD`. An `Active` project needs a completion date at submission. |
 | `project_value`, `time_and_materials` | `NUMERIC` integer and `BOOLEAN`; positive value in whole CAD dollars required even for T&M at submission. |
-| `fn_agreement_answer` | `TEXT`; select `Yes` or `No`. Empty is allowed only before submission. |
+| `fn_agreement_answer` | `TEXT`; select `Yes` or `No`. Since issue 220 the approver sets it at approval and the job creator may change it; it is empty before approval. Not business data: not in `version` or the current `review_token`. |
 
 Add indexes on `(creator, status)`, `(approver, status)`, `(status, submitted)`,
 `proposal`, `parent`, `client`, and `last_edited`. Query the admin list with the
@@ -1451,6 +1456,7 @@ job. No separate revision or value-change request table is needed.
 | `initial_approval` | `BOOLEAN`; true only for the approval used to create the job. Protected from admin deletion. |
 | `checklist_version` | `NUMERIC` integer; the `approval` version in `request_checklists` that the approver answered. Earlier approvals may store version 1. Value-change approval leaves it empty and records the new PDF, full value, and authority. |
 | `creation_checklist_version` | `NUMERIC` integer; the `creation` version in `request_checklists` answered by the `job` holder who created the job. Empty on value changes and on jobs created before November 6, 2026. |
+| `fn_agreement_set_by`, `fn_agreement_set` | `TEXT`; user relation and date: who last set the First Nations agreement answer and when (issue 220). Server-owned. Empty on value changes and on approvals saved before issue 220. |
 | `rejector`, `rejected`, `rejection_reason` | `TEXT`; user relation, date, and required rejection reason. |
 
 Enforce one current request attachment and at most one unapproved value-change
@@ -1495,6 +1501,43 @@ no migration, no schema change, and no stored hours are deleted.
 - The legacy writeback still sends each division's stored hours.
 - The checklist question `allocations_complete` keeps its saved text, because
   a saved checklist version cannot change; changing it needs a new version.
+
+### First Nations agreement answer (issue 220)
+
+The requester used to answer **First Nations agreement** on the request form,
+and submission required it. Since issue 220 the approver answers it instead.
+
+- **Requester:** the form has no question and submission needs no answer. The
+  answer is not a secret: `job_requests.fn_agreement_answer` is an ordinary
+  field, and the request routes return it, as `fn_agreement` in the request
+  details with who set it and when, to every viewer of the request. It is empty
+  until approval, and the request page shows its line only once it is set.
+- **Approver:** the approve action requires `fn_agreement_answer`, `Yes` or
+  `No`, with no default. It is not a checklist question.
+- **Job creator:** the page starts from the approver's answer. The create action
+  requires `fn_agreement_answer` and sets `jobs.fn_agreement` from it. A changed
+  answer does not undo the approval: the answer is not in the current review
+  digest, and the change is applied after the approval checks. A `creation`
+  checklist version may hold a question such as `fn_agreement_correct`; it is
+  data like every other question.
+- **Who and when:** `job_attachments.fn_agreement_set_by` and
+  `fn_agreement_set` record the approver at approval, then the creator only if
+  they change the answer. Clients cannot write them. The attachment moves to the
+  job, so they survive job creation. The job page shows them on the **Project
+  request** line. A later edit of **FN agreement** in the job editor does not
+  change them.
+- **Recall, rejection, submission and edits** clear the answer, and
+  `clearAttachmentApproval` clears who and when.
+- **Digest:** the current `review_token` leaves the answer out.
+  `reviewDigestWithFnAnswer` is the digest before issue 220, and the older
+  profile and proposal forms hold the answer too, so an approval saved before
+  issue 220 still matches and is upgraded when the server starts.
+- **Migration** `1796325490_fn_agreement_approver.go` hides the field, adds who
+  and when, and clears the answer of every request not `Awaiting creation`. A
+  request awaiting creation keeps its answer with blank who and when; the
+  creator confirms or changes it, and no new approval is needed.
+- Project-value changes on existing jobs never involved the answer and still
+  don't. The printed Project Authorization does not show it.
 
 ### New Table: `job_request_allocations`
 
@@ -1822,7 +1865,8 @@ Acceptance tests must cover these cases:
   that bypass the UI. A page that sends an earlier version must be reloaded, while
   creation accepts an approval stored under any saved version. Saved question sets
   refuse updates and deletes.
-  A reviewed First Nations answer of either `Yes` or `No` is permitted.
+  The approver's First Nations answer, `Yes` or `No`, is required apart from
+  the checklist (issue 220).
   Recall and rejection clear checklist evidence; fresh approval requires all
   confirmations again. Preserve the final checklist through job creation.
 * Stale review data, invalid related records, missing checklist answers,
@@ -1966,9 +2010,11 @@ Acceptance tests must cover these cases:
 4. Upload one authorization PDF and select **Submit**. The selected approver
    uses **Request Approvals**, reviews the request and its PDF, and confirms
    every statement of the current `approval` checklist before approval. The
+   approver also answers **First Nations agreement** `Yes` or `No`. The
    approver does not see the duplicate-work review.
 5. A holder of `job` opens **Job Create Queue**, checks the approved request and
-   PDF, checks existing jobs, and confirms all seven checklist statements. Select
+   PDF, checks existing jobs, corrects the First Nations answer if needed, and
+   confirms every statement of the current `creation` checklist. Select
    **Create Job** to assign the number and transfer the approval evidence.
 
 The creator can recall a submitted or approved request before creation, and

@@ -30,6 +30,21 @@ SELECT
   j.proposal         AS proposal_id,
   pr.number          AS proposal_number,
   j.fn_agreement     AS fn_agreement,
+  -- Who last set the First Nations answer and when, in the request workflow:
+  -- the approver, or the job creator who changed it. The initial approval
+  -- keeps them after the request is deleted.
+  (
+    SELECT ia.fn_agreement_set FROM job_attachments ia
+    WHERE ia.job = j.id AND ia.initial_approval = 1
+    LIMIT 1
+  ) AS fn_agreement_set,
+  (
+    SELECT trim(fnp.given_name || ' ' || fnp.surname)
+    FROM job_attachments ia
+    JOIN profiles fnp ON fnp.uid = ia.fn_agreement_set_by
+    WHERE ia.job = j.id AND ia.initial_approval = 1
+    LIMIT 1
+  ) AS fn_agreement_set_by_name,
   j.project_award_date AS project_award_date,
   j.project_completion_date AS project_completion_date,
   j.invoicing_information AS invoicing_information,

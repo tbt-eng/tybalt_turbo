@@ -11,6 +11,8 @@
   import DSLocationPicker from "$lib/components/DSLocationPicker.svelte";
   import ProposedRatesReview from "$lib/components/rateSheets/ProposedRatesReview.svelte";
   import RequestInvoicingPopover from "$lib/components/jobs/RequestInvoicingPopover.svelte";
+  import FnAgreementToggle from "$lib/components/jobs/FnAgreementToggle.svelte";
+  import { valueDate } from "$lib/jobValue.svelte";
   import {
     emptyChecklist,
     contactEmail,
@@ -97,7 +99,9 @@
     // Procurement can correct the name of proposed rates as they create the job.
     rateSheetName = $state(""),
     // The approver approves proposed rates beside the rates, not in the checklist.
-    ratesApproved = $state(false);
+    ratesApproved = $state(false),
+    // The First Nations agreement answer that approval or creation sends.
+    fnAnswer = $state("");
   let fileInput: HTMLInputElement | undefined = $state();
   const detail = $derived(data.detail),
     request = $derived(detail.request),
@@ -147,7 +151,18 @@
     request.version;
     checklist = emptyChecklist(detail.checklist.questions);
     ratesApproved = false;
+    // The approver answers with nothing selected. The job creator starts from
+    // the approver's answer and may change it.
+    fnAnswer = permission.can_create ? (detail.fn_agreement?.answer ?? "") : "";
   });
+  // Every viewer reads the answer once the approver has given it; it is empty,
+  // and its line is not shown, before approval.
+  const fnAgreement = $derived(detail.fn_agreement);
+  const fnAgreementSetBy = $derived(
+    fnAgreement?.set_by && fnAgreement.set
+      ? `Set by ${fullName(fnAgreement.set_by)} on ${shortDate(valueDate(fnAgreement.set), true)}`
+      : undefined,
+  );
   // The name starts as the saved name. A reload gives related new objects, so
   // the effect depends only on the saved name and the request id, which are
   // strings: it resets the typed name only when either of them changes.
@@ -261,6 +276,7 @@
             ...(name === "approve" && related.rate_sheet_proposed
               ? { rates_approved: ratesApproved }
               : {}),
+            ...(name === "approve" || name === "create" ? { fn_agreement_answer: fnAnswer } : {}),
             ...(name === "create" && related.rate_sheet_proposed
               ? { rate_sheet_name: rateSheetName }
               : {}),
@@ -482,7 +498,8 @@
         />
         <DSField
           label="First Nations agreement"
-          value={request.fn_agreement_answer || "Not answered"}
+          value={fnAgreement?.answer}
+          hint={fnAgreementSetBy}
         />
         {#if related.parent}
           <DSField
@@ -755,16 +772,21 @@
           <DSCallout tone="danger">{actionError}</DSCallout>
         </div>{/if}
       {#if permission.can_approve}<div class="space-y-3">
+          <FnAgreementToggle id="approve-fn-agreement" bind:value={fnAnswer} />
           {@render checklistAnswers()}
           <div class="flex">
             <DSActionButton
               color="green"
-              disabled={busy || !allChecked || (related.rate_sheet_proposed && !ratesApproved)}
+              disabled={busy ||
+                !allChecked ||
+                !fnAnswer ||
+                (related.rate_sheet_proposed && !ratesApproved)}
               action={() => action("approve")}>Approve request</DSActionButton
             >
           </div>
         </div>{/if}
       {#if permission.can_create}<div class="space-y-3">
+          <FnAgreementToggle id="create-fn-agreement" bind:value={fnAnswer} />
           {@render checklistAnswers()}
           {#if related.rate_sheet_proposed}
             <!-- The server keeps the requester's name when this is empty. -->
@@ -780,7 +802,7 @@
           <div class="flex">
             <DSActionButton
               color="green"
-              disabled={busy || !allChecked}
+              disabled={busy || !allChecked || !fnAnswer}
               action={() => action("create")}>Create Job</DSActionButton
             >
           </div>

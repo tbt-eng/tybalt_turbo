@@ -1,364 +1,388 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/job_requests.go","sha256":"5ad606fe532c29bb0568f8770647f54d053cb9d439d82d3caac6b407d6041c99","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/job_requests.go","sha256":"b719e1165eed6d5b72a68f98e56c17613f832c78b6095cdc20319b4c3a163f75","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/job_requests.go
 
-## Project request abandonment period constant
+## Project request routes need a signed-in user
 
-Lines 27-27
+Lines 59-92
 
-Asked as: how many days until abandoned; days before request abandoned; abandonment period length; how long until request expires
+Asked as: not signed in; login needed for requests; attachments need login; logged out request access
 
-Turbo uses JOB_REQUEST_ABANDONMENT_DAYS from the utilities package as the number of days after which a request counts as abandoned. This file does not state the number.
+All project request routes (/api/job_requests) and the project authorization approver and limit lists require a signed-in user. Attachment routes (/api/job_attachments) require sign-in too.
 
-## Fields that the project request save accepts
+## Validation errors show a generic message
 
-Lines 30-30
+Lines 94-105
 
-Asked as: field is not editable error; can't change this request field; save refused unknown field; why won't this field save
+Asked as: request save failed; field errors on request; generic error saving request; which request fields are wrong
 
-A project request save lists the business fields that a person can set, such as project_status, approver, client, project_value and notes. A save that contains any other field is refused with "Field is not editable: " and the field name (requestBusinessFields).
+When a project request save fails field validation, Turbo shows 'Check the request fields.' with the details of each field.
 
-## Project request routes require sign-in
+## Claim required message for workflow actions
 
-Lines 55-88
+Lines 111-123
 
-Asked as: request page asks me to sign in; project request login required; not signed in request actions; attachment needs login
+Asked as: missing claim error; why can't I do this; permission denied on action; sign in message
 
-All project request routes and job attachment routes require a signed-in user. Project request actions are submit, recall, reject, approve and create. Attachment actions are approve and reject.
-
-## Workflow errors are shown with their message
-
-Lines 90-101
-
-Asked as: request error message not showing; check the request fields message; validation error on request; workflow refused my request
-
-A refusal from a workflow hook shows its own message and data. A validation failure shows 'Check the request fields.' with the field details.
-
-## Claim errors
-
-Lines 107-119
-
-Asked as: claim is required error; missing claim on request; not logged in request error; sign in to continue message
-
-A missing claim gives "The <claim> claim is required." An unauthenticated user gets "Sign in to continue."
+When a person lacks the claim an action needs, Turbo refuses with 'The <claim> claim is required.' An unauthenticated caller gets 'Sign in to continue.'
 
 ## Project requests can be switched off
 
-Lines 120-129
+Lines 124-133
 
-Asked as: project requests turned off; request feature disabled; can't save requests at all; requests switched off in settings
+Asked as: project requests turned off; can't save request disabled; request feature off; requests disabled setting
 
-When project requests are not required in Turbo's settings (utilities.IsJobRequestApprovalRequired), saving, editing and every action on a project request are refused with "Project requests are disabled."
-
-## When a project request counts as abandoned
-
-Lines 130-132
-
-Asked as: request marked abandoned; last edited too many days ago; why request counts as abandoned; request is stale after days
-
-A project request is abandoned when its last edit (last_edited) is JOB_REQUEST_ABANDONMENT_DAYS days old or older. A request edited exactly that many days ago counts as abandoned.
+When project requests are disabled (IsJobRequestApprovalRequired is false), every save, submit, recall, reject, approve, create and print action is refused with "Project requests are disabled."
 
 ## Who can view a project request
 
-Lines 133-161
+Lines 134-165
 
-Asked as: cannot view this request; can't open a request; why can't I see the request; request hidden from me
+Asked as: can't see request; who can view request; request hidden from me; view access to request
 
-The creator can always view a project request. Anyone with the job claim (procurement) can view any request. A holder of the project_authorization claim can view only requests where they are the selected approver. An admin can view only abandoned requests. Anyone else gets "You cannot view this request."
+The creator can always view a project request. A job holder (the job claim) can view any request. A project authorizer (the project_authorization claim) can view a request only when they are its selected approver. An admin (the admin claim) can view only an abandoned request. Anyone else gets 'You cannot view this request.'
 
-## Only the creator can edit, in Draft, Recalled or Rejected
+## Abandoned project request definition
 
-Lines 162-174
+Lines 134-136
 
-Asked as: can't edit this request; recall before editing; only creator can edit; request locked for editing
+Asked as: request abandoned; old unedited request; how old until abandoned; stale draft request
 
-Only the creator can edit a project request, with the message "Only the creator can edit this request." Editing works only in status Draft, Recalled or Rejected. In any other status Turbo says "Recall this request before editing it."
+A request is abandoned when its last edit (last_edited) is 'JOB_REQUEST_ABANDONMENT_DAYS' days old or older. The comparison counts exactly that age as abandoned.
+
+## Missing project request is refused
+
+Lines 152-156
+
+Asked as: request not found; missing project request; request id doesn't exist; 404 on request
+
+When the request id does not exist, Turbo answers 'Project request not found.'
+
+## Only the creator can edit, and only in some states
+
+Lines 166-178
+
+Asked as: can't edit request; edit button locked; recall before editing; edit someone else's request
+
+Only the creator can edit a project request, otherwise Turbo says 'Only the creator can edit this request.' The request must be Draft, Recalled or Rejected. In any other status Turbo says 'Recall this request before editing it.'
 
 ## Stale request version is refused
 
-Lines 186-193
+Lines 190-197
 
-Asked as: request changed reload message; version mismatch on request; someone else edited the request; page out of date request
+Asked as: version mismatch; request changed reload; someone else edited request; stale request save
 
-If the version the page sends is not the saved request's version, Turbo refuses with "This request changed. Reload it before continuing." This applies to saving and to every action.
+Every save or action carries the request's version. When it differs from the saved version, Turbo refuses with 'This request changed. Reload it before continuing.'
 
-## Editing a request clears its submission and rejection
+## Editing a request clears its approval and rejection
 
-Lines 194-231
+Lines 198-254
 
-Asked as: editing resets my submission; why request went back to draft; edit clears approval; rejected request reset to draft
+Asked as: edit cleared approval; approval disappeared; rejected went back to draft; editing resets approval
 
-Each saved edit to a request raises its version, sets last_edited to now, and erases the submission token. A Rejected request goes back to Draft and its rejection details are cleared. The attachment's approval is reset to Pending and its project value is copied from the request.
+A saved change raises the request version, updates last_edited, clears the submission token, the First Nations agreement answer and any rejection. A Rejected request returns to Draft. The attached authorization PDF's approval is reset to Pending and its version rises.
 
-## Project value must be a whole non-negative number
+## Approve and create need a Yes or No First Nations answer
 
-Lines 232-247
+Lines 216-224
 
-Asked as: project value must be whole dollars; value must be a number; decimal project value error; zero value draft save
+Asked as: First Nations question required; FN answer empty; can't approve no answer; FN agreement blank
 
-The project value of a request must be a whole CAD dollar amount of zero or more. Otherwise Turbo says "Project value must be a whole CAD dollar amount." A value of zero can be saved as a draft, but submission needs it positive.
+Approving and creating the job both need a First Nations agreement answer of Yes or No. An empty answer is refused, never read as No, with 'Answer the First Nations agreement question: Yes or No.'
 
-## Only listed request fields can be edited
+## Project value must be a whole dollar amount
 
-Lines 236-244
+Lines 255-270
 
-Asked as: field not allowed to change; which request fields can I edit; can't edit that request field; locked request field
+Asked as: project value decimal; value must be whole dollars; cents in project value; project amount invalid
 
-A save may change only the business fields (project status, approver, client, owner, contact, manager, branch, rate sheet, parent, proposal, dates, value and others). Any other field gives "Field is not editable: <field>".
+The project value must be a whole number of CAD dollars, zero or more, within 9007199254740991. Otherwise Turbo says 'Project value must be a whole CAD dollar amount.'
+
+## Only listed request fields can be saved
+
+Lines 259-267
+
+Asked as: field not editable; can't save this field; unknown field on request; field rejected on save
+
+A save that sends any other field is refused with 'Field is not editable: <field>'.
 
 ## Request notes length limit
 
-Lines 248-259
+Lines 271-282
 
-Asked as: notes too short; notes character limit; notes must be 10 characters; request notes error
+Asked as: notes too short; notes length error; request notes character limit; notes not text
 
-Request notes must be text. Turbo trims them and accepts blank, or 10 to 1000 characters. Otherwise it says "Notes must be 10 to 1000 characters, or blank."
+Notes are trimmed. They must be blank or 10 to 1000 characters, otherwise Turbo says 'Notes must be 10 to 1000 characters, or blank.' Notes that are not text are refused with 'Notes must be text.'
 
 ## Scope of Services limit
 
-Lines 260-294
+Lines 283-317
 
-Asked as: scope of services too long; scope character limit; scope text over 5000; scope of services error
+Asked as: scope of services too long; scope character limit; services description too long
 
-Scope of Services must be text and at most 5000 characters after Turbo normalizes it. Otherwise Turbo says "Scope of Services must be 5000 characters or fewer."
+Scope of Services must be text and at most 5000 characters after normalizing. Otherwise Turbo says 'Scope of Services must be 5000 characters or fewer.'
 
-## Fee basis must be chosen
+## Fee basis must be chosen explicitly
 
-Lines 267-272
+Lines 290-295
 
-Asked as: select a fee basis; time and materials choice; fee basis required to submit; can't pick fee basis
+Asked as: fee basis not selected; time and materials choice; select fee basis; fee basis missing
 
-The time-and-materials field on a request must be true or false. Otherwise Turbo says "Select a fee basis." Setting it marks the fee basis as chosen, and submission refuses with the same message until it is.
+The time and materials setting must be true or false, otherwise Turbo says 'Select a fee basis.' Setting it marks the fee basis as chosen. Submit requires that choice.
 
-## Draft request checks: status, parent and proposal
+## Draft checks on project status, parent and proposal
 
-Lines 299-338
+Lines 322-361
 
-Asked as: parent project invalid; proposal not valid for request; project status must be active; proposal number must start with P
+Asked as: project status error; parent project invalid; proposal not valid on request; approver limit too low
 
-A request's project status must be Active or Closed. A parent must be a top-level project (number like 25-123) with the same client as the request. A proposal must start with P, belong to the same client, and be In Progress, Submitted or Awarded. Otherwise Turbo refuses with a message.
+A saved request needs project status Active or Closed ('Select Active or Closed for the project status.'). A chosen approver's project limit must cover the project value. A parent must be an existing top-level project (number like 25-123) with the request's client. A proposal must start with P, share the client and be In Progress, Submitted or Awarded.
 
-## Approver's project limit is checked on save
+## Job creation needs an Awarded proposal
 
-Lines 306-310
+Lines 363-388
 
-Asked as: approver limit exceeded; approver spending limit; project value over approver limit; approver can't cover value
+Asked as: proposal not awarded; can't create job; award proposal first; job creation blocked by proposal
 
-When a request has an approver, saving and submitting check the approver's project authorization limit against the project value (utilities.ProjectAuthorizationLimit). Job creation skips this check.
+A request can be submitted and approved while its proposal is In Progress or Submitted. Creating the job needs the proposal Awarded, otherwise Turbo says 'Proposal <number> is <status>. Award it before you create the job.' Turbo does not award it itself.
 
-## Job is created only from an Awarded proposal
+## Request must be complete to submit, approve or create
 
-Lines 340-365
+Lines 389-437
 
-Asked as: can't create job from proposal; proposal not awarded yet; award proposal before job; create job proposal status error
+Asked as: required fields missing submit; can't submit request; upload authorization pdf; why submit disabled
 
-A request can be submitted and approved while its proposal is In Progress or Submitted. Creating the job needs the proposal to be Awarded. Otherwise Turbo says "Proposal <number> is <status>. Award it before you create the job." Turbo does not award the proposal itself.
-
-## Required fields to submit a request
-
-Lines 366-414
-
-Asked as: can't submit request; required field missing on submit; upload authorization PDF; submit request error
-
-Submit and approval need description, location, client, contact, manager, branch, rate sheet, project award date, approver and franchise agreement answer, else "Required field: <field>". They need a chosen fee basis and a project value above zero. They also need valid client references, contact emails, active divisions and an authorization PDF ("Upload an authorization PDF.").
+These required fields must be filled: description, location, client, contact, manager, branch, rate sheet, project award date and approver ('Required field: <field>'). A fee basis must be chosen, the project value must be positive, and at least one active division is needed. An authorization PDF must be uploaded ('Upload an authorization PDF.').
 
 ## Request divisions must exist and be active
 
-Lines 415-434
+Lines 438-457
 
-Asked as: select valid division error; inactive division on request; request needs a division; division not active
+Asked as: division invalid; inactive division on request; division not found; division hours lost
 
-Each division on a request must exist ("Select a valid division.") and be active ("Select an active division."). A completed request needs at least one division. Hours are not checked, and a division kept on save keeps its hours. A new division gets 0 hours.
+Each division on a request must exist ('Select a valid division.') and be active ('Select an active division.'). Hours are not checked, and a division that stays keeps its hours.
 
-## Editing a request checks that the feature is on
+## Saving a project request needs the project requests setting on
 
-Lines 435-447
+Lines 458-468
 
-Asked as: request feature check before edit; turn on project requests; can't act on request while off; requests not enabled
+Asked as: save refused project requests off; request save blocked by setting; approval setting disabled
 
-Turbo checks that project requests are enabled before it saves, edits or acts on a request. When they are off it refuses with 'Project requests are disabled.'
+Saving a project request refuses with 'Project requests are disabled.' when the setting that requires project request approval is off (IsJobRequestApprovalRequired). This check runs before anything else in a save.
 
-## Who can create a project request and its starting values
+## Creating a request needs the time claim
 
-Lines 449-462
+Lines 471-485
 
-Asked as: how to create project request; new request starting status; need time claim to create; default values new request
+Asked as: can't start new request; no time claim new request; new request permission
 
-Creating a project request needs the time claim. A new request starts as Draft, with project status Active and version 1, owned by the creator.
+Starting a new project request needs the time claim. It starts as a Draft with project status Active and version 1. The creator is the signed-in person.
 
-## Request save finds the saved request in the stored version
+## New project request starts as Active draft
 
-Lines 463-474
+Lines 481-485
 
-Asked as: saved version mismatch; request save version check; reload before saving request; stored version differs
+Asked as: new request default status; draft created version; who is creator of request
 
-A save of an existing project request checks the version that the page sends against the stored version before it changes anything. A mismatch is refused with "This request changed. Reload it before continuing."
+A new project request starts as a Draft with project status Active (project_status) and version 1. Turbo sets its creator to the person who saves it and sets the last edited time (last_edited) to now.
 
-## Request fields before the save are compared with the result
+## Editing a request loads it by view access, then checks edit rights
 
-Lines 475-485
+Lines 486-497
 
-Asked as: what counts as request change; request change detection; fee basis change tracking; compare request before save
+Asked as: save check order; edit permission check failed; why existing request save rejected
 
-Before a save, Turbo records the business fields of the request and whether the fee basis was set. After the save it compares them with the new values, and a difference counts as a change.
+Saving an existing request first checks that the person can view it, then that the person can edit it, then that the version sent matches the saved version. Any failed check refuses the save.
 
 ## Rate sheet or proposed rates, not both
 
-Lines 486-512
+Lines 509-535
 
-Asked as: rate sheet and proposed rates; both rate sheet and new rates; choose rate sheet or propose; draft rates deleted
+Asked as: rate sheet and proposed rates; both rate sheet and new rates; proposed rates conflict
 
-A request chooses an active rate sheet or proposes new rates, not both: Turbo says "Choose a rate sheet or propose new rates, not both." Choosing a different sheet deletes the request's own draft rates.
+A request that sends proposed rates and also chooses a different rate sheet is refused with 'Choose a rate sheet or propose new rates, not both.' Choosing an active sheet drops a draft of proposed rates.
 
-## Saving a new or changed request also saves its divisions
+## Saving only rewrites divisions that changed
 
-Lines 513-522
+Lines 536-545
 
-Asked as: divisions saved with request; save division list; division list optional; divisions save with changes
+Asked as: divisions reset on save; lost division hours; division hours changed on save
 
-When the divisions change, Turbo keeps each division that stays, with its stored hours. A new division gets 0 hours. The division list is optional on a save.
+Turbo changes the division list only when the saved divisions differ from the ones sent. A division that stays keeps its row and its hours. A new division gets 0 hours. A save that sends no division list leaves them alone.
 
-## Request divisions or proposed rates count as changes
+## Unchanged save does nothing
 
-Lines 523-528
+Lines 546-555
 
-Asked as: why request not saved; what counts as an edit; division change saved; proposed rates changed saved
+Asked as: save with no changes; unchanged request save; last edited not updated
 
-A save counts as a change when the divisions change, when proposed rates change, or when any business field differs from before. Turbo only saves a changed request.
+Saving an existing request with no changes to fields, divisions or proposed rates does not raise the version or update last_edited.
 
-## Saving without changes does nothing
+## Saving a new request with proposed rates saves the request first
 
-Lines 529-532
+Lines 556-577
 
-Asked as: saved with no changes; save without changing version; last edited not updated; nothing changed on save
+Asked as: new request proposed rates; rate draft not saved; old rate draft deleted
 
-Saving an existing request that changes nothing does not raise the version or the last-edited date.
+On a new request, Turbo saves the request first, then saves the proposed rates draft, then saves the request again to link them. When a save replaces the draft with a chosen rate sheet, Turbo deletes the old draft after the request saves.
 
-## Saving a new request saves it before its proposed rates
+## Editing a saved request marks it edited
 
-Lines 533-540
+Lines 564-571
 
-Asked as: new request proposed rates order; saving new request twice; proposed rates draft on new request; new request save sequence
+Asked as: edit marks request edited; approval reset after edit; edit clears submission token
 
-On a new request Turbo saves the request first. It then saves the proposed rates draft, because the draft refers to the request, and saves the request again.
+An edit that changes something saves through markRequestEdited, which raises the version and the last edited time. Turbo clears the submission token, the First Nations answer and any rejection. The attachment's approval resets too.
 
-## Editing an existing request saves proposed rates, then marks it edited
+## Request checklist depends on the request's state
 
-Lines 541-554
+Lines 604-610
 
-Asked as: edit request proposed rates saved; marked as edited after save; draft rate sheet removed; existing request save order
+Asked as: wrong checklist for request; awaiting creation checklist; which checklist applies
 
-On an existing request Turbo saves the proposed rates draft and then marks the request as edited. A draft rate sheet is deleted when the request chooses another sheet.
+A request in Awaiting creation answers the creation checklist. A request in any other state answers the approval checklist.
 
-## Editing a request keeps its stored divisions that stay
+## Reject rules
 
-Lines 555-570
+Lines 612-756
 
-Asked as: division hours reset on edit; lost hours on division; divisions keep hours when edited; division row kept
+Asked as: who can reject; reject request rules; rejection reason required; job holder reject
 
-When a save changes the divisions of a project request, a division that stays keeps its row and its stored hours. A new division gets 0 hours. A save without an allocations list leaves the divisions as they are.
+The selected approver (with the project_authorization claim) can reject while the request is Awaiting approval or Awaiting creation. A job holder can reject only once it is Awaiting creation. Others get 'Only the selected approver, or a job holder once the request is approved, can reject this request.' A rejection reason is required ('Enter a rejection reason.'). Rejection records the rejector and time, and clears the approval.
 
-## Checklist must be fully confirmed
+## Who can reject a project request
 
-Lines 581-636
+Lines 612-630
 
-Asked as: checklist not confirmed; answer all checklist questions; checklist version not supported; old checklist review error
+Asked as: reject while awaiting approval; can't reject request; reject permission by state
 
-Approval and creation need the current checklist, every question answered true, and exactly as many answers as questions. Otherwise: "No <scope> checklist is saved.", "Checklist version N is not supported.", "Use only the N checklist answers for version V." or "Confirm: <question>". An old checklist version gives "The checklist changed. Reload the request and review it again." Creation uses its own checklist, separate from approval.
+Only a request in Awaiting approval or Awaiting creation can be rejected. The selected approver, who must hold the project_authorization claim, can reject it in either state. A job holder (the job claim) can reject it only in Awaiting creation. Anyone else is refused.
 
-## Who can reject a request and the reason
+## Approval checklist rules
 
-Lines 589-607
+Lines 632-659
 
-Asked as: who can reject request; rejection reason required; reject as approver; job holder reject request
+Asked as: checklist question unanswered; approval checklist not answered; checklist changed reload; confirm question mismatch
 
-The selected approver (with the project_authorization claim) can reject in Awaiting approval or Awaiting creation. A job holder can reject only in Awaiting creation. Others get "Only the selected approver, or a job holder once the request is approved, can reject this request." A rejection reason is required: "Enter a rejection reason." Rejection sets status to Rejected and clears approvals.
-
-## Action handler order of checks
-
-Lines 637-661
-
-Asked as: why action refused first; order of request checks; request check sequence; action fails before rules
-
-Every action on a request first checks that the feature is on, that the user can view the request, and that the version matches. Only then does the action's own rules run.
+Every checklist question must be answered true. A missing checklist gives 'No <scope> checklist is saved.' An unsupported version is refused. A checklist changed since the page loaded gives 'The checklist changed. Reload the request and review it again.' The answers must match the questions exactly, else 'Confirm: <question>'.
 
 ## Submit rules
 
-Lines 663-690
+Lines 686-714
 
-Asked as: submit request rejected; rejected request cannot submit; send request for approval; submit button not working
+Asked as: submit request refused; rejected request submit; submit clears approval; send for approval
 
-Submitting needs the time claim, and the creator editing a Draft or Recalled request. A Rejected request gets "Edit the rejected request before submission." Submit sets status to Awaiting approval, records the submitted time, clears earlier approvals and issues a new submission token.
+Submitting needs the time claim, an editable request and complete data. A Rejected request must be edited first ('Edit the rejected request before submission.'). Submit clears earlier approval, sets status Awaiting approval, records the submitted time and issues a new submission token.
 
-## Recall a request
+## Recall rules
 
-Lines 691-731
+Lines 715-724
 
-Asked as: pull back request; withdraw submitted request; recall submitted request; recall not allowed
+Asked as: recall request; cancel submitted request; only creator can recall; withdraw request
 
-Only the creator can recall a request, with "Only the creator can recall this request." Recall works only in Awaiting approval or Awaiting creation, otherwise "This action requires a submitted or approved request." It sets status to Recalled and clears approvals and the submission token.
+Only a request that is Awaiting approval or Awaiting creation can be recalled ('This action requires a submitted or approved request.'). Only the creator can recall it ('Only the creator can recall this request.'). It becomes Recalled, and its approval, token and answer are cleared.
 
-## Approve a request
+## Approve rules
 
-Lines 732-780
+Lines 757-791
 
-Asked as: approve request button; only approver can approve; approval not working; approve request over limit
+Asked as: approve request refused; selected approver approves; no submission token; approve over limit
 
-Only the selected approver can approve, with "Only the selected approver can approve this request." The request must be Awaiting approval, not rejected, and have a submission token. Approval needs the approver's project limit to cover the value, a complete request, and a matching review token and document hash. Approval sets status to Awaiting creation and records the approver's limit and the checklist version.
+Only a submitted request (Awaiting approval, not rejected) can be approved. The selected approver alone can approve ('Only the selected approver can approve this request.'), and their project limit must cover the value. A request with no submission token is refused ('Recall and submit it again.'). Approval needs the checklist and a Yes or No First Nations answer.
 
-## Create the job from an approved request
+## Review data changed since approver's page loaded
 
-Lines 781-829
+Lines 785-791
 
-Asked as: create job button; approval out of date; request not awaiting creation; stale approval job creation
+Asked as: review data changed; document changed before approval; reload before approving
 
-Creating a job needs the job claim and a request in Awaiting creation, otherwise "This request is not awaiting creation." The request must have a submission token. The approval must be current, with the same version, value and document hash. A stale approval gives "The approval is stale. Recall the request for a new approval." A page with an old review token gives "The request changed after this page loaded. Reload the page, then create the job."
+At approval, a review token or document hash that no longer matches gives 'The reviewed data changed. Reload and review it again.'
 
-## Saved approval must be complete to create a job
+## Approval records and moves request to Awaiting creation
 
-Lines 830-839
+Lines 792-814
 
-Asked as: saved approval incomplete; saved checklist invalid; approver changed before job; approval missing approval time
+Asked as: what approval records; request moves to awaiting creation; approval saved details
 
-Creation refuses with "The saved approval is incomplete. Recall the request for a new approval." if the approver differs, no approval time is saved, the approved limit is below the project value, or a rejection exists. A missing saved checklist gives "The saved checklist is invalid."
+Approval sets the PDF status Approved, with the approver, time, value, the approver's limit (approval_max_value) and the checklist version. It records the First Nations answer and who set it, and sets the request to Awaiting creation. Proposed rates need the approver's confirmation.
 
-## Proposed rates must be approved before job creation
+## Create job rules
 
-Lines 840-859
+Lines 815-843
 
-Asked as: proposed rates not approved; rename rate sheet for job; job created notice; rate sheet name empty
+Asked as: create job rules; create job permission; job claim to create
 
-Before it creates the job, Turbo checks that proposed rates are approved. It then lets the job creator rename the rate sheet. An empty name keeps the requester's name. Turbo then creates the job, and queues a 'created' notice.
+Creating the job needs the job claim and a request that is Awaiting creation. It needs a submission token, the creation checklist and a Yes or No First Nations answer. The proposal must be Awarded.
 
-## Saved approval and attachment are saved with the action
+## Stale approval blocks job creation
 
-Lines 861-887
+Lines 844-867
 
-Asked as: notice withdrawn after rejection; authorization PDF saved with action; approver notice email; notice queued on submit
+Asked as: approval stale creating job; request changed create job; PDF hash mismatch
 
-After submit, recall, reject or approve, Turbo saves the authorization PDF record and the request together. Submit, approve and reject then queue a notice. The notice is marked as withdrawn when the approver rejects a request that is Awaiting creation.
+Creation is refused when the approval is missing, the version or project value changed, or the PDF hash differs. Turbo says 'The approval is stale. Recall the request for a new approval.' A page out of date but with a valid approval gives 'The request changed after this page loaded. Reload the page, then create the job.'
 
-## What job creation copies and sets
+## Incomplete saved approval blocks job creation
 
-Lines 888-960
+Lines 868-877
 
-Asked as: what gets copied to job; franchise agreement flag job; PA authorizing document job; request deleted after job
+Asked as: saved approval incomplete; approval invalid on create; approver changed before creation
 
-Creating a job copies the request's business fields except the approver. The job takes the request's project status, sets the franchise agreement flag to true only when the answer is "Yes", and uses the Project Authorization (PA) as the authorizing document. Approved proposed rates become an active rate sheet. Allocations move to the job, and the request is deleted.
+Creation is refused with 'The saved approval is incomplete. Recall the request for a new approval.' when the approver changed, there is no approval time, the approver's limit is below the project value, or a rejection is set. An unknown approval checklist gives 'The saved checklist is invalid.'
 
-## Request notes become the job's first client note
+## Job creator can change First Nations answer
 
-Lines 962-983
+Lines 878-888
 
-Asked as: request notes client note; notes appear on job; first note on job; notes copied to job
+Asked as: change FN answer as creator; creator changes agreement; job FN agreement value
 
-If the request's notes are not blank, job creation saves them as a client note on the new job, authored by the request creator.
+At creation the job creator may change the approver's First Nations answer without losing the approval. Only a change records the creator as the one who set it. The job's FN agreement is true only when the answer is Yes.
+
+## Create action sets the answer, notes and notices
+
+Lines 878-907
+
+Asked as: creation checklist version; notice after creating job; job id returned
+
+On create, Turbo records the checklist version that the creator confirmed (creation_checklist_version) and activates any approved proposed rates. It queues a 'created' notice with the new job, and returns the job's id.
+
+## Create refuses when proposed rates are not approved
+
+Lines 889-894
+
+Asked as: proposed rates not approved; rate sheet name on create; rename proposed rates
+
+Creating the job runs requireProposedRatesApproval and then renames proposed rates to the name that the creator sends (rate_sheet_name). An empty name keeps the requester's name. A failure in either step stops job creation.
+
+## Other actions save the attachment and request, then notify
+
+Lines 909-935
+
+Asked as: notice after submit; notify approver; withdrawn approval on reject
+
+After submit, recall, reject or approve, Turbo saves the attachment and the request. For submit, approve and reject it queues a notice. A reject of an approved request by the selected approver is a withdrawn approval. A job holder's reject is not.
+
+## What job creation does with the request
+
+Lines 936-1009
+
+Asked as: what creating job does; job copied from request; request deleted after job
+
+The job copies the request's business fields except the approver. The job's status is the request's project status, and its authorizing document is PA. The request creator, creation and submission times are recorded. Divisions move to the job's time allocations, and the PDF becomes the job's first approval (sequence 1). Notes become the first client note, and the request is deleted.
+
+## Blank request notes make no client note
+
+Lines 1011-1032
+
+Asked as: client note from request; empty notes no note; request notes become note
+
+If the trimmed notes are blank, Turbo creates no client note. Otherwise the note is authored by the request creator, on the client and the new job.
 
 ## Who can delete a project request
 
-Lines 984-1029
+Lines 1033-1076
 
-Asked as: delete project request; can't delete request; only abandoned requests deleted; remove request and attachment
+Asked as: delete project request; who can delete request; delete abandoned request
 
-A creator can delete a request they can still edit (Draft, Recalled or Rejected). Anyone else needs the admin claim and the request must be abandoned, otherwise "Only abandoned requests can be deleted." Deleting also removes its attachment and allocations.
+The creator can delete a request that they can still edit (Draft, Recalled or Rejected). Otherwise only an admin can delete it, and only when abandoned ('Only abandoned requests can be deleted.'). Deleting also removes its authorization PDF and divisions.

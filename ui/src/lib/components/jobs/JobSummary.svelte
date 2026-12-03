@@ -166,7 +166,8 @@
                   job.request_submitted || job.request_created,
                 )}; created by {job.created_by_name || job.created_by} on {valueDate(
                   job.creation_completed,
-                )}
+                )}{#if job.fn_agreement_set && job.fn_agreement_set_by_name}; First Nations answer
+                  set by {job.fn_agreement_set_by_name} on {valueDate(job.fn_agreement_set)}{/if}
               </DSField>
             {/if}
           {/if}

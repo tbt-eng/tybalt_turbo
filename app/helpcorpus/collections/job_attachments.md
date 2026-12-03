@@ -58,6 +58,8 @@ No rule. Nobody can do this through the API, except a PocketBase superuser.
 | `rejection_reason` | text |  |
 | `review_token` | text |  |
 | `creation_checklist_version` | number | onlyInt |
+| `fn_agreement_set_by` | relation | maxSelect 1; to `users` |
+| `fn_agreement_set` | date |  |
 
 ## Indexes: job_attachments
 

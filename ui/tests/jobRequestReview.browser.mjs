@@ -34,6 +34,12 @@ await runBrowserHarness(
       });
     });
     await page.goto(`${origin}/tests/fixtures/jobRequestReview.html`);
+    // SCREENSHOT_DIR, when set, receives screenshots for review.
+    const shot = async (name) => {
+      if (!process.env.SCREENSHOT_DIR) return;
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/${name}.png`, fullPage: true });
+    };
 
     const boxes = page.getByRole("checkbox");
     const approve = page.getByRole("button", { name: "Approve request", exact: true });
@@ -46,23 +52,54 @@ await runBrowserHarness(
     assert.equal(await duplicateReview.count(), 0);
     assert.equal(await approve.isDisabled(), true);
     for (const box of await boxes.all()) await box.check();
+    // The approver must also answer the First Nations question, which starts
+    // with nothing selected and is not a checklist box (issue 220).
+    const fnQuestion = page.getByRole("radiogroup", {
+      name: "First Nations agreement",
+      exact: true,
+    });
+    const fnRadio = (name) => fnQuestion.getByRole("radio", { name, exact: true });
+    assert.equal(await fnQuestion.count(), 1);
+    assert.equal(await fnRadio("Yes").isChecked(), false);
+    assert.equal(await fnRadio("No").isChecked(), false);
+    assert.equal(await approve.isDisabled(), true, "approval needs a First Nations answer");
+    await shot("approver-unanswered");
+    await fnRadio("Yes").click();
     assert.equal(await approve.isDisabled(), false);
+    await shot("approver-answered");
     await approve.click();
     await page.waitForFunction(() => !document.querySelector("button[disabled]"));
     assert.equal(actions[0].path, "/api/job_requests/request1/approve");
     assert.equal(actions[0].body.checklist_version, 1);
     assert.equal(Object.keys(actions[0].body.checklist_answers).length, 6);
+    assert.equal(actions[0].body.fn_agreement_answer, "Yes");
 
     // Approval keeps the version and review token. A job holder answers the
     // creation checklist, from empty boxes even if they also approved the request.
-    await page.evaluate(() =>
-      window.setRequestData(window.requestData("Awaiting creation", { can_create: true })),
-    );
+    // They see the approver's answer, who set it and when, and may change it.
+    await page.evaluate(() => {
+      const data = window.requestData("Awaiting creation", { can_create: true });
+      data.detail.fn_agreement = {
+        answer: "Yes",
+        set_by: { id: "approver1", given_name: "Avery", surname: "Approver" },
+        set: "2026-12-03 15:00:00.000Z",
+      };
+      window.setRequestData(data);
+    });
     await create.waitFor();
     assert.equal(await boxes.count(), 7);
     assert.equal(await duplicateReview.count(), 1);
     for (const box of await boxes.all()) assert.equal(await box.isChecked(), false);
     assert.equal(await create.isDisabled(), true);
+    assert.equal(
+      await fnRadio("Yes").isChecked(),
+      true,
+      "the creator starts from the approver's answer",
+    );
+    assert.match(
+      await page.locator("#app").innerText(),
+      /First Nations agreement\s+Yes\s+Set by Avery Approver on Dec 3, 2026/,
+    );
 
     // Each of the seven statements holds Create Job back.
     for (let skipped = 0; skipped < 7; skipped++) {
@@ -71,6 +108,9 @@ await runBrowserHarness(
     }
     await boxes.last().check();
     assert.equal(await create.isDisabled(), false);
+    // The creator corrects the answer; the job gets the new one.
+    await fnRadio("No").click();
+    await shot("creator-changed");
 
     await create.click();
     await page.waitForFunction(() => !!window.lastNavigation);
@@ -78,6 +118,7 @@ await runBrowserHarness(
     assert.equal(actions[1].body.checklist_version, 2);
     assert.equal(Object.keys(actions[1].body.checklist_answers).length, 7);
     assert.ok(Object.values(actions[1].body.checklist_answers).every((answer) => answer === true));
+    assert.equal(actions[1].body.fn_agreement_answer, "No");
     assert.equal(await page.evaluate(() => window.lastNavigation), "/jobs/job1/details");
 
     // The creator's draft shows read only, as for everyone else. The form is
@@ -169,6 +210,7 @@ await runBrowserHarness(
           data.detail.request.approver = change.approver ?? people.approver.id;
           data.detail.related = people;
           if (change.reason) data.detail.approval_blocked_reason = change.reason;
+          if (change.fn) data.detail.fn_agreement = change.fn;
           window.setRequestData(data);
         },
         { status, permissions, people, change },
@@ -211,11 +253,34 @@ await runBrowserHarness(
     await workflow.getByText("Waiting for approval by Avery Approver.", { exact: true }).waitFor();
     assert.equal(await workflow.getByText(reason).count(), 0);
 
+    // The requester's submitted request asks no First Nations question.
+    await showRequest("Awaiting approval", { can_recall: true }, { creator: "user1" });
+    await workflow.getByRole("button", { name: "Recall for editing", exact: true }).waitFor();
+    assert.doesNotMatch(await page.locator("#app").innerText(), /First Nations/);
+    await shot("requester-submitted");
+
     // A creator who can only recall still gets help to change the request.
-    await showRequest("Awaiting creation", { can_recall: true }, { creator: "user1" });
+    await showRequest(
+      "Awaiting creation",
+      { can_recall: true },
+      {
+        creator: "user1",
+        fn: {
+          answer: "Yes",
+          set_by: { id: "approver1", given_name: "Avery", surname: "Approver" },
+          set: "2026-12-03 15:00:00.000Z",
+        },
+      },
+    );
     await workflow
       .getByText("Approved. Waiting for procurement to create the job.", { exact: true })
       .waitFor();
+    // The requester is not asked, but reads the approver's answer.
+    assert.match(
+      await page.locator("#app").innerText(),
+      /First Nations agreement\s+Yes\s+Set by Avery Approver on Dec 3, 2026/,
+    );
+    await shot("requester-approved");
     assert.equal(await helpTarget(), "/docs/project-requests#change-a-request");
 
     // Someone else's draft and rejected request name the creator.

@@ -254,10 +254,6 @@
     { id: "fixed", label: "Fixed fee" },
     { id: "tm", label: "Time and materials" },
   ];
-  const answerOptions = [
-    { id: "Yes", label: "Yes" },
-    { id: "No", label: "No" },
-  ];
   const statusOptions = [
     { id: "Active", label: "Active" },
     { id: "Closed", label: "Closed" },
@@ -456,7 +452,6 @@
       "project_completion_date",
       "client_po",
       "client_reference_number",
-      "fn_agreement_answer",
       "invoicing_information",
       // Proposed rates replace the choice of a sheet.
       ...(proposing ? [] : ["rate_sheet"]),
@@ -676,15 +671,6 @@
     >
       {#snippet resultTemplate(row)}{managerLabel(row)}{/snippet}
     </DsAutoComplete>
-    <div class="flex w-full items-center gap-2">
-      <span id="request-fn-agreement">First Nations agreement<DSRequiredMark /></span>
-      <DSToggle
-        bind:value={item.fn_agreement_answer}
-        options={answerOptions}
-        ariaLabelledBy="request-fn-agreement"
-        required
-      />
-    </div>
     <div class="flex w-full items-center gap-2">
       <span id="request-status">Status</span>
       <DSToggle

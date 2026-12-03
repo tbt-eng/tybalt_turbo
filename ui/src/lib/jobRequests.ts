@@ -19,6 +19,14 @@ export interface RequestDetail {
   // Why the selected approver has no Approve button, such as a limit below the
   // project value. Only that approver gets it; it is empty for everyone else.
   approval_blocked_reason?: string;
+  // The First Nations agreement answer, empty until the approver gives it.
+  // set_by and set say who last set it and when: the approver, or a job
+  // creator who changed it.
+  fn_agreement?: {
+    answer: "Yes" | "No" | "";
+    set_by: WorkflowRecord | null;
+    set: string;
+  };
 }
 // Who acts next on a request, as one sentence for the request page. The
 // viewer's role comes from their id. Only procurement's turn depends on a

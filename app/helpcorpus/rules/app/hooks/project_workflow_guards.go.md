@@ -1,284 +1,316 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/hooks/project_workflow_guards.go","sha256":"487e2e3287c68b415bf35fb313aabd770e2ac9252e1a22f5c5bf10d497bd6083","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/hooks/project_workflow_guards.go","sha256":"57cea4f6a991029909177e54ca672a0172a5cb2940286f43f6b5aa171379da7f","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/hooks/project_workflow_guards.go
 
-## Workflow actions run the strict job validation
+## Validated project save is void if the job changes afterwards
+
+Lines 54-71
+
+Asked as: project save lost after edit; changed job after validating; save refused job changed; project write rejected after edit
+
+Turbo accepts a project job save made outside a workflow action only when the job's fields are unchanged since validation. It compares every field except id, created and updated. If any field differs, Turbo refuses with "project writes require the validated job action".
+
+## Workflow actions are recorded on the job
 
 Lines 81-86
 
-Asked as: action saves job wrong check; workflow save strict validation; why job save fails on action
+Asked as: what workflow marks on job; job marked during transition; validation step on transition; job operation flag stuck
 
-A project workflow action saves the job through the strict job validation (ProcessJobCoreStrict) and tags the save with the action's name. The project guards use that name to decide which changes the action may make. Turbo clears the tag after the save.
+When a controlled job transition runs, Turbo marks the job with the operation, runs the strict job validation, and then clears the mark.
 
-## Actions that need a claim refuse users without it
+## Missing sign-in is refused when a claim is required
 
-Lines 90-106
+Lines 90-93
 
-Asked as: authentication is required error; need to sign in; missing claim error; not allowed to approve project
+Asked as: not signed in error; need to log in; action fails when logged out; sign in required
 
-When a workflow action needs a claim and nobody is signed in, Turbo refuses with 'authentication is required'. When the user holds none of the needed claims, Turbo refuses with 'a user with the <claim> or <claim> claim is required'. One matching claim is enough.
+When an action needs a claim and nobody is signed in, Turbo refuses it with 'authentication is required'.
 
-## Project writes need the job claim, except value approval and restore
+## Missing claim message lists the claims accepted
+
+Lines 94-104
+
+Asked as: which claim do I need; claim required error; any of these claims; missing permission either role
+
+When a person lacks every required claim, Turbo refuses with 'a user with the X claim is required'. If several claims are accepted, the message joins their names with ' or '. Holding any one of them is enough.
+
+## Project write needs the job claim, except value approval
 
 Lines 107-116
 
-Asked as: cannot save project without permission; need job permission to save; project save permission denied
+Asked as: cannot save project; no permission edit project; job claim missing; approve value without claim
 
-Saving a project (not a proposal) requires a user with the job claim. Approving or restoring a project value is exempt from this claim check. Proposals skip these project checks.
+Saving a project (not a proposal) requires a user with the job claim. Approving or restoring a project value (approve_value, restore_value) skips that claim check. Proposals skip these project checks. Without the claim the message is "a user with the job claim is required".
+
+## Proposals skip the project job-write checks
+
+Lines 107-110
+
+Asked as: proposal saves without checks; why proposal not validated; proposal job write rules; proposal skips checks
+
+When a job write is checked by validateProjectJobWrite, Turbo skips the claim, whole-dollar, new-project and change checks if the job is a proposal. Those checks apply only to projects.
 
 ## Project value must be whole dollars
 
 Lines 117-119
 
-Asked as: project value has cents; cents in project amount; decimal project value error; round project value
+Asked as: project value has cents; cents in project value; decimal project amount; project value rounding error
 
-Turbo refuses a project save when the project value has cents. It says "project value must use whole dollars".
+Turbo refuses a project whose value (project_value) has cents. The message is "project value must use whole dollars".
 
-## Projects must come from an approved request when approval is required
+## New projects need an approved project request when required
 
 Lines 120-128
 
-Asked as: cannot create new project; project creation blocked; need approved request for project; new project not allowed
+Asked as: cannot create project; project request approval required; new project blocked; create project without request
 
-When project request approval is required (IsJobRequestApprovalRequired), a new project can be created only by the create-job workflow step. Otherwise Turbo says "create projects through an approved project request".
+When project request approval is required, Turbo refuses to create a project except through job creation from an approved project request. The message is "create projects through an approved project request".
 
-## Project client changes only through a client merge
-
-Lines 129-132
-
-Asked as: cannot change project client; change client on project; client locked on project; switch project client
-
-On a project (not a proposal), a normal edit that changes the client is refused with 'project client can change only through a client merge'. Only the merge action passes this check.
-
-## Project value changes need approval
-
-Lines 133-135
-
-Asked as: cannot change project value; edit project amount refused; project value locked; value change blocked
-
-On a project, an edit that changes the project value is refused with 'project value changes require approval'. Only value approval and value restore can change it.
-
-## A user who is tied to project records cannot be deleted
+## User deletion blocked by retained authorization records
 
 Lines 142-156
 
-Asked as: cannot delete user; delete user error; user tied to projects; remove user fails
+Asked as: cannot delete user; delete user error; user has project requests; remove employee account blocked
 
-Turbo refuses to delete a user who is the creator, approver or rejector of a project request, the uploader, approver or rejector of an attachment, or the request creator or creator of a job. The message is 'user identity is retained in project authorization records'.
+A user cannot be deleted if they appear as creator, approver, rejector, uploader or FN agreement setter on project requests or attachments, or as request creator or created-by on jobs. The message is "user identity is retained in project authorization records".
 
-## A user who manages a job cannot be deleted
+## User who manages a job cannot be deleted
 
 Lines 157-194
 
-Asked as: cannot delete manager; user manages a job; delete user who manages job; manager deletion blocked
+Asked as: delete user who manages job; manager of job delete; reassign job manager first; user still job manager
 
-Turbo refuses to delete a user who is the manager of any job, project or proposal. The message is 'user is the manager of one or more jobs'. The check runs before the delete, so the manager is never blanked.
+A user cannot be deleted while they are the manager of any job, project or proposal. The message is "user is the manager of one or more jobs".
 
 ## Request checklist versions must be sequential
 
 Lines 198-214
 
-Asked as: checklist version wrong; next checklist version number; request checklist numbering error; checklist version rejected
+Asked as: checklist version number wrong; next checklist version; request checklist version error; checklist version mismatch
 
-A new request checklist must have a version number equal to the latest version for its scope plus one. Otherwise Turbo refuses with 'the next <scope> request checklist version is N'. Turbo also refuses a checklist whose questions are not valid.
+A new request checklist must have the next version number for its scope (latest plus one). Otherwise the message is "the next <scope> request checklist version is <n>". Its questions must also be valid.
 
-## Saved request checklists cannot be edited or deleted
+## Saved request checklists cannot change or be deleted
 
 Lines 215-219
 
-Asked as: cannot edit saved checklist; change saved checklist; delete checklist refused; update checklist locked
+Asked as: edit saved checklist; delete request checklist; change checklist after saving; checklist locked
 
-Turbo refuses to update or delete a saved request checklist with 'a saved request checklist cannot change; add the next version'.
+Turbo refuses to edit or delete a saved request checklist. The message is "a saved request checklist cannot change; add the next version".
 
-## Project requests, allocations and attachments need workflow actions
+## Request, allocation and attachment writes need workflow actions
 
 Lines 221-249
 
-Asked as: cannot edit project request directly; use workflow for attachments; project request save refused; delete attachment outside workflow
+Asked as: cannot edit project request; allocation edit refused; delete attachment not allowed; use workflow button
 
-Creating or updating a project request, request allocation or job attachment outside the project workflow actions is refused with 'use the project workflow actions'. Deleting one outside the workflow is refused with 'use the project workflow delete action'.
+Project requests, request allocations and attachments cannot be created, edited or deleted outside the project workflow actions. The messages are "use the project workflow actions" and "use the project workflow delete action".
 
 ## Attachment must belong to exactly one request or job
 
 Lines 227-231
 
-Asked as: attachment linked to both; attachment has no request or job; attachment link error; attachment belongs to nothing
+Asked as: attachment with no job; attachment linked to both; attachment request and job error; orphan attachment
 
-A job attachment must link to either a request or a job, not both and not neither. Otherwise Turbo refuses with 'an attachment must belong to one request or job'.
+A project attachment must have either a request or a job, not both and not neither. The message is "an attachment must belong to one request or job".
 
 ## Approved project evidence cannot be edited
 
 Lines 232-234
 
-Asked as: cannot edit approved evidence; approved attachment locked; change approved attachment; evidence edit refused
+Asked as: edit approved attachment; approved document locked; change approved evidence; approved file cannot change
 
-An attachment that belongs to a job and has status Approved cannot be edited. Turbo refuses with 'approved project evidence cannot be edited'.
+An approved attachment on a job cannot be edited. The message is "approved project evidence cannot be edited".
 
 ## Attachment values must be whole dollars
 
 Lines 235-240
 
-Asked as: attachment value has cents; attachment amount not whole dollars; previous value cents error; approval max cents
+Asked as: attachment amount cents; previous project value cents; approval max value decimal; attachment dollars error
 
-On a job attachment, project_value, previous_project_value and approval_max_value must be whole dollars. Otherwise Turbo refuses with '<field> must use whole dollars'.
+Attachment project value, previous project value and approval max value must be whole dollars. Otherwise the message is "<field> must use whole dollars".
 
 ## Initial project approval cannot be deleted
 
 Lines 250-253
 
-Asked as: cannot delete first approval; remove initial approval; initial approval locked; delete original approval
+Asked as: delete initial approval; remove first approval; initial approval attachment delete; cannot remove original approval
 
-Turbo refuses to delete the initial approval attachment of a job, with 'initial project approval cannot be deleted'.
+An approved initial project approval attachment cannot be deleted. The message is "initial project approval cannot be deleted".
 
-## Approved value changes are deleted newest first
+## Delete later approvals first
 
-Lines 254-263
+Lines 254-262
 
-Asked as: cannot delete approved change; delete older approval first; pending changes block delete; remove approved value change
+Asked as: cannot delete approved attachment; pending changes block delete; later approvals must go first; delete attachment refused pending
 
-An approved attachment cannot be deleted while the job has pending (not Approved) attachments or approved ones with a higher approval sequence. Turbo refuses with 'delete pending or later project changes first'.
+Deleting an approved attachment is refused while the job has pending attachments or attachments approved later (higher approval sequence). The message is "delete pending or later project changes first".
 
 ## Job number cannot switch between project and proposal
 
 Lines 270-274
 
-Asked as: cannot change job number type; switch project to proposal; proposal to project number; job type change blocked
+Asked as: change job number to proposal; project number to proposal; job number type change; convert proposal to project number
 
-Editing a job so its number changes from project type to proposal type, or the reverse, is refused with 'a job number cannot switch between project and proposal'.
+Turbo refuses to edit a job number so that it changes between a project number and a proposal number. The message is "a job number cannot switch between project and proposal".
 
-## Project writes must use the validated job action
+## Project writes must use the validated workflow
 
-Lines 275-283
+Lines 275-284
 
-Asked as: project save outside workflow; save project directly refused; validated job action needed; project edit not validated
+Asked as: project save outside workflow; project save refused; save project directly; bypass workflow save error
 
-Saving a project outside a workflow action is refused with 'project writes require the validated job action', unless it was validated and unchanged since. Proposals skip these project guards.
+Project saves outside the workflow actions or a validated job save are refused with "project writes require the validated job action". The validation is tied to the exact record content, so changing it afterwards invalidates it.
 
-## Project value must be whole dollars at save
+## Proposals bypass the project job guard
+
+Lines 275-277
+
+Asked as: proposal save checks skipped; proposal bypasses project guard; why proposal ignored checks; proposal skips job guard
+
+When a proposal is saved, the job guard lets it through without the project checks (validated action, whole dollars, client, value, rate sheet and creation history). Only the number-switch check applies to it.
+
+## Project job writes outside a workflow are refused
+
+Lines 278-283
+
+Asked as: project job save refused; save job outside workflow; validated state missing; job save not allowed
+
+When a project job is saved with neither a workflow action nor a matching validated state, Turbo refuses with 'project writes require the validated job action'. The validation counts only if the record has not changed since it was validated.
+
+## Project value must be whole dollars on save
 
 Lines 285-287
 
-Asked as: project value cents on save; save fails cents; project amount decimal save; whole dollar error on save
+Asked as: cents on save project; project value save error decimals; saving project value with cents; project amount save fails
 
-When Turbo saves a project, a project value with cents is refused with 'project value must use whole dollars'.
+When a project is saved through the job guard, Turbo refuses a project_value with cents. The message is 'project value must use whole dollars'.
 
-## Only the create-job action makes projects when approval is required
+## Value restoration is checked against approval history
+
+Lines 288-292
+
+Asked as: restore project value failed; restore doesn't match approval; undo value change refused; revert project value
+
+When a project's value is restored (restore_value), Turbo first checks that the restoration matches the latest approved change. Otherwise it refuses the restore.
+
+## New projects need an approved request when required
 
 Lines 294-302
 
-Asked as: create project outside workflow; new project from job screen; project creation blocked by approval; make project without request
+Asked as: create project setting on; new project needs request setting; project requires approved request; new project request setting
 
-When project request approval is required, creating a project outside the create-job action is refused with 'create projects through an approved project request'.
+When the setting that requires job request approval is on, Turbo refuses a new project unless it comes from the create-job step of an approved request. The message is 'create projects through an approved project request'.
 
-## Project client is immutable except merge or client change
+## Project client changes only through merge or change client
 
 Lines 303-308
 
-Asked as: project client locked; client cannot change on save; change client save error; client change refused
+Asked as: change project client; client cannot be changed; switch client on project; client field locked
 
-On save, changing a project's client is refused with 'project client is immutable', except by a client merge or the change-client action.
+A project's client cannot change by a normal edit. Only a client merge or the change-client action may change it. The message is "project client is immutable".
 
-## Project value changes at save need approval actions
+## Project value changes require approval
 
 Lines 309-311
 
-Asked as: value change on save refused; project amount change blocked; save changes project value; value changed without approval
+Asked as: change project value edit; edit project amount refused; project value locked; update value needs approval
 
-On save, changing a project's value is refused with 'project value changes require approval', except by value approval or restore.
+Changing the value of an existing project (project_value) works only through value approval or value restoration. Other edits are refused with "project value changes require approval".
 
-## Set rate sheet changes only through rate sheet history
+## Set rate sheet changes only via rate sheet history
 
 Lines 312-316
 
-Asked as: cannot change rate sheet; rate sheet locked on project; edit rate sheet refused; set rate sheet history
+Asked as: change rate sheet; rate sheet locked; update rate sheet on project; switch project rates
 
-Once a project has a rate sheet, changing it in a job edit is refused with 'change a project's rate sheet from its rate sheet history'. Setting the first rate sheet is a normal edit.
+Once a project has a rate sheet, it can change only through the rate sheet history action. The message is "change a project's rate sheet from its rate sheet history". Setting the first rate sheet is a normal job edit.
 
 ## Project creation history is protected
 
 Lines 318-322
 
-Asked as: cannot change creation history; project creator locked; edit created by date; creation details protected
+Asked as: edit created by; change created date project; request created date locked; creator field locked
 
-Changing request_creator, request_created, request_submitted, created_by or creation_completed on a project is refused with 'project creation history is protected', except in the create-job action.
+The request creator, request created and submitted dates, creator (created_by) and creation completed fields of a project change only during job creation. Other changes are refused with "project creation history is protected".
 
 ## Job with attachments cannot be deleted
 
 Lines 327-339
 
-Asked as: cannot delete job with attachments; job delete blocked attachments; remove job attachments first; delete job error attachments
+Asked as: delete job with attachments; cannot delete job files; job has attachments delete error; remove job with documents
 
-Turbo refuses to delete a job that still has project attachments, with 'delete permitted project attachments before deleting this job'.
+A job that still has project attachments cannot be deleted. The message is "delete permitted project attachments before deleting this job".
 
 ## Approval limit must be positive whole dollars
 
 Lines 340-345
 
-Asked as: approval limit invalid; max value error; authorization limit too large; limit must be positive
+Asked as: approval limit invalid; max value error; authorization limit cents; negative approval limit
 
-A project authorization limit (max_value) must be a whole number above 0 and no more than 9007199254740991. Otherwise Turbo refuses with 'approval limit must be positive whole dollars no greater than 9007199254740991'.
+A project authorization limit (max_value) must be a positive whole number no greater than 9007199254740991. Otherwise the message is "approval limit must be positive whole dollars no greater than 9007199254740991".
 
-## Approval limits attach only to project_authorization claim
+## Approval limit needs a project_authorization assignment
 
-Lines 346-360
+Lines 346-357
 
-Asked as: properties require assignment; approval limit on wrong claim; authorization property error; limit only for project authorization
+Asked as: approval properties error; limit not attached to claim; project authorization assignment missing; approval limit no assignment
 
-Authorization properties can be saved only for a user claim assignment of the project_authorization claim. Otherwise Turbo refuses with 'properties require a project_authorization assignment'.
+Project authorization properties can attach only to a user's project_authorization claim assignment. Otherwise the message is "properties require a project_authorization assignment".
 
-## Project request is checked as the future job
+## Approval limit checks run on create and update
+
+Lines 358-361
+
+Asked as: approval props save error; approval limit on update; limit record invalid; approval limit create fails
+
+Turbo applies the approval limit checks to a project approval property record (project_authorization_props) when it is created and when it is updated. The limit must be positive whole dollars, and the record must belong to a project_authorization assignment.
+
+## Project request is checked as a future job
 
 Lines 363-374
 
-Asked as: project request check fails; request job preview wrong; project request job fields; project status on request
+Asked as: validate project request as job; request job check fails; job checks on request; request validation error job
 
-Turbo checks a project request by building the job it would create, without assigning a job number. It copies the request's client, owner, contact, managers, branch, rate sheet, parent, proposal, dates, value and other job fields to that job. It sets the job's status from the request's project status (project_status) and its authorizing document to "PA" (Project Authorization).
+Turbo checks a project request by copying its fields onto a new, unsaved job, without assigning a job number. The job's status (status) comes from the request's project status (project_status). Its authorizing document (authorizing_document) is set to "PA". The normal job checks (validateJob) then run on this copy.
 
-## Project request validation: open proposal ignored
+## Request validation ignores open proposals
 
 Lines 375-386
 
-Asked as: proposal in progress blocks request; open proposal request error; submit request before proposal awarded; proposal not awarded check
+Asked as: proposal in progress request validation; linked proposal request error; awarded proposal needed; request ignores submitted proposal
 
-When Turbo validates a project request, a linked proposal whose status is In Progress or Submitted is left out of the check. A request can be submitted and approved before the proposal is Awarded.
+When checking a project request, Turbo ignores the linked proposal if it is In Progress or Submitted. The proposal must be Awarded only when the job is created.
 
-## First Nations agreement answer is required
+## Request validation checks rate sheet draft or active sheet
 
-Lines 387-390
+Lines 387-402
 
-Asked as: First Nations answer missing; FN agreement required; project request First Nations; indigenous agreement question
+Asked as: request rate sheet not active; proposed rates draft request; rate sheet inactive request error; request rates check fails
 
-A project request must have a First Nations agreement answer of Yes or No. Otherwise Turbo refuses with 'First Nations agreement answer is required'. The answer sets the job's fn_agreement.
-
-## Request validation checks draft rates or active rate sheet
-
-Lines 391-403
-
-Asked as: rate sheet not active; draft rates check request; request rates invalid; inactive rate sheet error
-
-If the request has proposed rates, Turbo validates that draft. Otherwise Turbo checks the request's rate sheet is active.
+A project request is validated against its proposed rates draft if it has one. Otherwise its rate sheet must be active. The First Nations answer is not checked here.
 
 ## Request branch must exist and be active
 
-Lines 404-410
+Lines 403-409
 
-Asked as: branch missing on request; request branch inactive; no branch on project request; branch not active error
+Asked as: request has no branch; inactive branch request; pick branch project request; branch error on request
 
-A project request needs a branch that exists, else 'branch is required'. If the branch is inactive, Turbo refuses with 'branch must be active'.
+A project request needs a branch, and the branch must be active. The messages are "branch is required" and "branch must be active".
 
-## Value restore only to latest approved change's previous value
+## Value restoration only for latest approved change
 
-Lines 416-425
+Lines 414-424
 
-Asked as: cannot restore project value; restore previous value error; undo value change refused; restore value wrong amount
+Asked as: restore older value; which value can I restore; restore previous value limits; restore value only latest
 
-Restoring a project value works only when the latest approved attachment (by approval sequence) is not the initial approval. The job's new value must equal its stored previous value, and its current value must equal its approved value. Otherwise Turbo refuses with 'restore only the latest approved change's stored previous value'.
+Restoring a project value is allowed only back to the stored previous value of the latest approved change (by approval sequence). The initial approval cannot be restored, and the job must currently hold that change's value. Otherwise the message is "restore only the latest approved change's stored previous value".
 
 ## Pending value changes block restoration
 
-Lines 426-432
+Lines 425-431
 
-Asked as: cannot restore value; pending changes stop restore; restore blocked by pending; delete pending before restore
+Asked as: cannot restore project value; pending attachment blocks restore; unapproved attachments restore; restore blocked pending changes
 
-Turbo refuses a value restore while the job has any attachment that is not Approved. The message is 'delete pending project value changes before restoration'.
+A project value cannot be restored while any of its project attachments are not Approved. The message is "delete pending project value changes before restoration".

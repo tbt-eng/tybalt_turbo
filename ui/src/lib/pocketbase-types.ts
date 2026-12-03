@@ -1675,6 +1675,7 @@ export type JobRequestsRecord = {
   project_value: number;
   time_and_materials: boolean;
   time_and_materials_set: boolean;
+  /** The approver answers it at approval; empty before. */
   fn_agreement_answer: "Yes" | "No" | "";
 };
 export type JobRequestsResponse<Texpand = unknown> = JobRequestsRecord & BaseSystemFields<Texpand>;
@@ -1706,6 +1707,9 @@ export type JobAttachmentsRecord = {
   rejected: IsoDateString;
   rejection_reason: string;
   review_token: string;
+  /** Who last set the First Nations agreement answer: the approver, or the job creator who changed it. */
+  fn_agreement_set_by: RecordIdString;
+  fn_agreement_set: IsoDateString;
 };
 export type JobAttachmentsResponse<Texpand = unknown> = JobAttachmentsRecord &
   BaseSystemFields<Texpand>;

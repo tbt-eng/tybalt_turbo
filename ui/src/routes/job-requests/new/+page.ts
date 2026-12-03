@@ -36,7 +36,6 @@ export const load: PageLoad = async ({ url }) => {
     proposal: proposalId || source.proposal_id || "",
     project_status: "Active",
     project_value: proposalId ? source.proposal_value : undefined,
-    fn_agreement_answer: "",
     time_and_materials_set: typeof source.time_and_materials === "boolean",
   };
   // The source's division hours, without inactive divisions.
