@@ -40,13 +40,20 @@ await runBrowserHarness(async (page, origin) => {
   });
   await page.goto(`${origin}/tests/fixtures/poPrint.html`);
   const dialog = page.getByRole("dialog", { name: "Print options" });
+  const showAmount = dialog.getByLabel("Show authorized amount", { exact: true });
   const amount = dialog.getByLabel(/Amount to print/);
   const proceed = dialog.getByRole("button", { name: "Proceed" });
   const tax = dialog.getByLabel("Plus tax", { exact: true });
   const shipping = dialog.getByLabel("Plus shipping", { exact: true });
   const acknowledgement = dialog.getByLabel(/I understand/);
-  const open = async () => {
+  // Opens Print options as it first appears: no amount on the print.
+  const openHidden = async () => {
     await page.getByRole("button", { name: "Print", exact: true }).click();
+    await showAmount.waitFor();
+  };
+  const open = async () => {
+    await openHidden();
+    await showAmount.check();
     await amount.waitFor();
   };
   const print = async () => {
@@ -58,6 +65,28 @@ await runBrowserHarness(async (page, origin) => {
     assert.deepEqual([...new URL(child.url()).searchParams.keys()], ["print"]);
     return child;
   };
+
+  // By default the popup asks nothing about the amount, and the print shows none.
+  await openHidden();
+  assert.equal(await showAmount.isChecked(), false);
+  for (const hidden of [amount, tax, shipping, dialog.getByTestId("po-print-preview")])
+    assert.equal(await hidden.count(), 0);
+  await dialog.getByTestId("po-print-no-amount").waitFor();
+  assert.equal(await proceed.isEnabled(), true);
+  {
+    const child = await print();
+    await child.waitForFunction(() => window.printCalls === 1);
+    const content = normalize(await child.locator("article").innerText());
+    assert.match(content, /authorization for the goods or services described/);
+    assert.match(content, /only within the terms shown on this PO/);
+    assert.doesNotMatch(content, /Authorized Amount|authorized amount|stated amount|CAD|10,000/);
+    assert.doesNotMatch(content, /taxes|shipping/i);
+    await child.screenshot({
+      path: "/private/tmp/po-print-document-no-amount.png",
+      fullPage: true,
+    });
+    await child.close();
+  }
 
   await open();
   assert.equal(await amount.inputValue(), "10000.00");
@@ -106,6 +135,9 @@ await runBrowserHarness(async (page, origin) => {
     assert.equal(await proceed.isEnabled(), true);
     const expected = `CAD 8,000.00${suffix}`;
     assert.equal(normalize(await dialog.getByTestId("po-print-preview").innerText()), expected);
+    const note = "Including applicable taxes and shipping";
+    const noted = !plusTax && !plusShipping;
+    assert.equal(await dialog.getByTestId("po-print-note").count(), noted ? 1 : 0);
     if (plusTax && plusShipping) {
       await page.screenshot({ path: "/private/tmp/po-print-options-desktop.png" });
       await page.setViewportSize({ width: 390, height: 844 });
@@ -122,6 +154,8 @@ await runBrowserHarness(async (page, origin) => {
     const document = child.locator("article");
     const content = normalize(await document.innerText());
     assert.ok(content.includes(expected));
+    assert.equal(content.includes(note), noted);
+    assert.match(content, /up to the stated amount/);
     assert.doesNotMatch(
       content,
       /10,000|2,000|Maximum Authorized Total|must not exceed|I understand|on file/,
@@ -174,7 +208,9 @@ await runBrowserHarness(async (page, origin) => {
 
   for (const name of ["exhausted", "overdrawn", "closed"]) {
     mode = name;
-    await open();
+    await openHidden();
+    assert.equal(await proceed.isDisabled(), true);
+    await showAmount.check();
     assert.equal(await proceed.isDisabled(), true);
     await dialog.getByRole("button", { name: "Cancel" }).click();
   }
@@ -184,7 +220,7 @@ await runBrowserHarness(async (page, origin) => {
   assert.equal(await proceed.isDisabled(), true);
   mode = "recurring";
   await dialog.getByRole("button", { name: "Retry" }).click();
-  await amount.waitFor();
+  await showAmount.check();
   assert.equal(await amount.inputValue(), "500.00");
   await amount.fill("400");
   await tax.check();
@@ -213,8 +249,9 @@ await runBrowserHarness(async (page, origin) => {
   mode = "oneTime";
   for (const query of [
     "?amount=8000",
-    "?amount=10000.01&plusTax=0&plusShipping=0&limit=10000&acknowledged=0",
-    "?amount=8000&plusTax=1&plusShipping=0&limit=10000&acknowledged=0",
+    "?showAmount=1",
+    "?showAmount=1&amount=10000.01&plusTax=0&plusShipping=0&limit=10000&acknowledged=0",
+    "?showAmount=1&amount=8000&plusTax=1&plusShipping=0&limit=10000&acknowledged=0",
   ]) {
     await page.goto(`${origin}/pos/printpo/print${query}`);
     await page.getByRole("alert").waitFor();
@@ -228,7 +265,11 @@ await runBrowserHarness(async (page, origin) => {
   mode = "oneTime";
   await page.goto(`${origin}/pos/printpo/print`);
   await page.waitForFunction(() => window.printCalls === 1);
-  assert.match(normalize(await page.locator("article").innerText()), /CAD 10,000.00/);
+  // A bare print link shows no amount, so it cannot show the vendor the ceiling.
+  assert.doesNotMatch(
+    normalize(await page.locator("article").innerText()),
+    /Authorized Amount|CAD|10,000/,
+  );
   assert.ok(methods.length > 0);
   assert.deepEqual([...new Set(methods)], ["GET"]);
   assert.deepEqual(errors, []);

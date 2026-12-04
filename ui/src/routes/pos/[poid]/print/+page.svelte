@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { authorizedAmountText } from "$lib/poPrint";
+  import { authorizedAmountNote, authorizedAmountText } from "$lib/poPrint";
   import { printWhenReady } from "$lib/printWhenReady";
   import "$lib/print.css";
   import type { PageData } from "./$types";
@@ -12,8 +12,10 @@
   const po = $derived(data.po);
   // The vendor sees only the amount chosen in Print options, never the approved
   // amount: it is a ceiling (see the top of $lib/poPrint.ts). Show no other PO
-  // total on this page.
+  // total on this page, and no amount at all unless the person asked for one.
+  const showAmount = $derived(data.printOptions.showAmount);
   const amountText = $derived(authorizedAmountText(po, data.printOptions));
+  const amountNote = $derived(authorizedAmountNote(data.printOptions));
 
   function displayValue(value: string | null | undefined, fallback = "Not specified"): string {
     return trimmedOrEmpty(value) || fallback;
@@ -78,7 +80,11 @@
     </div>
     <h1 class="print-title mt-2">{displayValue(po.po_number, "Pending Number")}</h1>
     <p class="mt-1 text-sm text-neutral-700">
-      This document confirms authorization for goods or services up to the stated amount.
+      {#if showAmount}
+        This document confirms authorization for goods or services up to the stated amount.
+      {:else}
+        This document confirms authorization for the goods or services described.
+      {/if}
     </p>
   </div>
 
@@ -99,14 +105,20 @@
           <table class="mt-2 text-sm" style="width: 100%; border-collapse: collapse;">
             <tbody>
               <tr>
-                <td style="padding: 0.25rem 0.5rem 0.25rem 0; vertical-align: top; width: 50%;">
+                <td
+                  colspan={showAmount ? 1 : 2}
+                  style="padding: 0.25rem 0.5rem 0.25rem 0; vertical-align: top; width: 50%;"
+                >
                   <div class="font-semibold">PO Type</div>
                   <div>{po.type}</div>
                 </td>
-                <td style="padding: 0.25rem 0; vertical-align: top;">
-                  <div class="font-semibold">Authorized Amount</div>
-                  <div>{amountText}</div>
-                </td>
+                {#if showAmount}
+                  <td style="padding: 0.25rem 0; vertical-align: top;">
+                    <div class="font-semibold">Authorized Amount</div>
+                    <div>{amountText}</div>
+                    {#if amountNote}<div class="text-xs">{amountNote}</div>{/if}
+                  </td>
+                {/if}
               </tr>
               <tr>
                 <td style="padding: 0.25rem 0.5rem 0.25rem 0; vertical-align: top;">
@@ -254,7 +266,12 @@
               on each invoice. Invoices received without POs will be declined.
             </p>
             <p class="mt-2 leading-5">
-              Supply goods or services only within the authorized amount and terms shown on this PO.
+              {#if showAmount}
+                Supply goods or services only within the authorized amount and terms shown on this
+                PO.
+              {:else}
+                Supply goods or services only within the terms shown on this PO.
+              {/if}
             </p>
           </td>
         </tr>

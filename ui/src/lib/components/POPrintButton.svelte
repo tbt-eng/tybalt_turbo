@@ -4,6 +4,7 @@
   import { resolve } from "$app/paths";
   import { fetchVisiblePO, type VisiblePurchaseOrderResponse } from "$lib/poVisibility";
   import {
+    authorizedAmountNote,
     authorizedAmountText,
     defaultPOPrintOptions,
     poPrintAcknowledgementKey,
@@ -15,13 +16,18 @@
     type POPrintOptions,
   } from "$lib/poPrint";
 
-  // The approved amount is a ceiling that the vendor must not see, so these
-  // options let a person print less. The reason and the rules are at the top of
-  // $lib/poPrint.ts.
+  // The approved amount is a ceiling that the vendor must not see, so the PO
+  // prints no amount unless the person asks, and these options then let a person
+  // print less. The reason and the rules are at the top of $lib/poPrint.ts.
   let { poId }: { poId: string } = $props();
   let dialog: HTMLDialogElement;
   let po = $state<VisiblePurchaseOrderResponse | null>(null);
-  let options = $state<POPrintOptions>({ amount: "", plusTax: false, plusShipping: false });
+  let options = $state<POPrintOptions>({
+    showAmount: false,
+    amount: "",
+    plusTax: false,
+    plusShipping: false,
+  });
   let loading = $state(false);
   let loadError = $state("");
   let printError = $state("");
@@ -31,6 +37,7 @@
   const warning = $derived(po ? poPrintWarning(po, options) : null);
   const acknowledgementKey = $derived(po ? poPrintAcknowledgementKey(po, options) : "");
   const acknowledged = $derived(acknowledgedKey === acknowledgementKey);
+  const note = $derived(authorizedAmountNote(options));
 
   // Editing any option requires a new acknowledgement, even if it is later restored.
   function resetAcknowledgement() {
@@ -40,7 +47,12 @@
   async function openOptions() {
     const currentRequest = ++request;
     po = null;
-    options = { amount: "", plusTax: false, plusShipping: false };
+    options = {
+      showAmount: false,
+      amount: "",
+      plusTax: false,
+      plusShipping: false,
+    };
     acknowledgedKey = "";
     loadError = "";
     printError = "";
@@ -128,65 +140,79 @@
             <p class="text-sm text-neutral-600">After committed expenses.</p>
           {/if}
         </div>
-        <div>
-          <label for="po-print-amount" class="mb-1 block font-semibold"
-            >Amount to print ({po.currency_code})</label
-          >
-          <input
-            id="po-print-amount"
-            type="text"
-            inputmode="decimal"
-            class="w-full rounded-sm border border-neutral-400 px-3 py-2"
-            bind:value={options.amount}
-            oninput={resetAcknowledgement}
-            aria-invalid={Boolean(validationError)}
-            aria-describedby={validationError ? "po-print-error" : undefined}
-          />
-          {#if validationError}
-            <p id="po-print-error" role="alert" class="mt-1 text-sm text-red-700">
-              {validationError}
-            </p>
-          {/if}
-        </div>
-        <div class="flex flex-wrap gap-4">
-          <label class="flex items-center gap-2"
-            ><input
-              type="checkbox"
-              bind:checked={options.plusTax}
-              onchange={resetAcknowledgement}
-            /> Plus tax</label
-          >
-          <label class="flex items-center gap-2"
-            ><input
-              type="checkbox"
-              bind:checked={options.plusShipping}
-              onchange={resetAcknowledgement}
-            /> Plus shipping</label
-          >
-        </div>
-        <p class="text-sm text-neutral-600">
-          Unchecked charges are included in the printed amount, if applicable.
-        </p>
-        {#if warning}
-          <div class="rounded-sm border border-amber-400 bg-amber-50 p-3">
-            <p role="alert">{warning}</p>
-            <label class="mt-3 flex items-start gap-2">
-              <input
+        <label class="flex items-center gap-2 font-semibold"
+          ><input
+            type="checkbox"
+            bind:checked={options.showAmount}
+            onchange={resetAcknowledgement}
+          /> Show authorized amount</label
+        >
+        {#if !options.showAmount}
+          <p class="text-sm text-neutral-600" data-testid="po-print-no-amount">
+            The printed PO shows no amount.
+          </p>
+        {:else}
+          <div>
+            <label for="po-print-amount" class="mb-1 block font-semibold"
+              >Amount to print ({po.currency_code})</label
+            >
+            <input
+              id="po-print-amount"
+              type="text"
+              inputmode="decimal"
+              class="w-full rounded-sm border border-neutral-400 px-3 py-2"
+              bind:value={options.amount}
+              oninput={resetAcknowledgement}
+              aria-invalid={Boolean(validationError)}
+              aria-describedby={validationError ? "po-print-error" : undefined}
+            />
+            {#if validationError}
+              <p id="po-print-error" role="alert" class="mt-1 text-sm text-red-700">
+                {validationError}
+              </p>
+            {/if}
+          </div>
+          <div class="flex flex-wrap gap-4">
+            <label class="flex items-center gap-2"
+              ><input
                 type="checkbox"
-                class="mt-1"
-                checked={acknowledged}
-                onchange={(event) => {
-                  acknowledgedKey = event.currentTarget.checked ? acknowledgementKey : "";
-                }}
-              />
-              I understand that extra costs above this allowance require a new approved PO.
-            </label>
+                bind:checked={options.plusTax}
+                onchange={resetAcknowledgement}
+              /> Plus tax</label
+            >
+            <label class="flex items-center gap-2"
+              ><input
+                type="checkbox"
+                bind:checked={options.plusShipping}
+                onchange={resetAcknowledgement}
+              /> Plus shipping</label
+            >
+          </div>
+          <p class="text-sm text-neutral-600">
+            Unchecked charges are included in the printed amount, if applicable.
+          </p>
+          {#if warning}
+            <div class="rounded-sm border border-amber-400 bg-amber-50 p-3">
+              <p role="alert">{warning}</p>
+              <label class="mt-3 flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  class="mt-1"
+                  checked={acknowledged}
+                  onchange={(event) => {
+                    acknowledgedKey = event.currentTarget.checked ? acknowledgementKey : "";
+                  }}
+                />
+                I understand that extra costs above this allowance require a new approved PO.
+              </label>
+            </div>
+          {/if}
+          <div class="rounded-sm border border-neutral-300 p-3" aria-live="polite">
+            <div class="font-semibold">Authorized Amount</div>
+            <div data-testid="po-print-preview">{authorizedAmountText(po, options)}</div>
+            {#if note}<div data-testid="po-print-note" class="text-sm">{note}</div>{/if}
           </div>
         {/if}
-        <div class="rounded-sm border border-neutral-300 p-3" aria-live="polite">
-          <div class="font-semibold">Authorized Amount</div>
-          <div data-testid="po-print-preview">{authorizedAmountText(po, options)}</div>
-        </div>
       </div>
     {/if}
     {#if printError}<p role="alert" class="mt-3 text-red-700">{printError}</p>{/if}

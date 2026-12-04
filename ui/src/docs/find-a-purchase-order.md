@@ -39,15 +39,18 @@ You can print an Active PO.
 
 1. Open the PO.
 2. Select **Print**.
-3. Check **Amount to print**, or enter the quoted price to hide the approved amount from the vendor.
-4. Tick **Plus tax** or **Plus shipping** if the vendor adds them on top of that price.
-5. Select **Proceed**.
+3. To show an amount to the vendor, tick **Show authorized amount**.
+4. Select **Proceed**.
 
-The printed PO shows only the amount that you chose.
+If you don't tick it, the printed PO shows no amount. See [Amounts on a printed PO](#amounts-on-a-printed-po).
 
 ## Amounts on a printed PO
 
-The approved amount can be higher than the quoted price, to allow for a price rise. For a Cumulative PO, Turbo offers the total less the committed expenses. If you tick **Plus tax** or **Plus shipping**, the extra cost must fit in the rest of the approved amount. A higher cost needs a new approved PO.
+**Amount to print** starts at the approved amount. For a Cumulative PO, it starts at the total less the committed expenses. The approved amount can be higher than the quoted price, to allow for a price rise. Enter the quoted price to hide the approved amount from the vendor. The printed PO shows only the amount that you chose.
+
+## Tax and shipping on a printed PO
+
+Tick **Plus tax** or **Plus shipping** if the vendor adds them on top of the printed amount. The extra cost must fit in the rest of the approved amount. A higher cost needs a new approved PO. If you tick neither, the printed PO says that the amount includes applicable taxes and shipping.
 
 ## Scope of Services
 

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   amountInCents,
+  authorizedAmountNote,
   authorizedAmountText,
   defaultPOPrintOptions,
   poPrintAcknowledgementKey,
@@ -19,10 +20,15 @@ import {
 const fixtures: Record<string, PrintablePO> = JSON.parse(
   readFileSync(new URL("./fixtures/poPrint.json", import.meta.url), "utf8"),
 );
-const plain = (amount: string): POPrintOptions => ({ amount, plusTax: false, plusShipping: false });
+const plain = (amount: string): POPrintOptions => ({
+  showAmount: true,
+  amount,
+  plusTax: false,
+  plusShipping: false,
+});
 const normalized = (text: string) => text.replace(/\s/g, " ");
 
-test("default amount uses the limit for each PO type without changing the PO", () => {
+test("the default hides the amount and offers the limit for each PO type without changing the PO", () => {
   for (const [name, amount] of [
     ["oneTime", "10000.00"],
     ["cumulative", "7000.00"],
@@ -31,7 +37,10 @@ test("default amount uses the limit for each PO type without changing the PO", (
   ]) {
     const po = fixtures[name];
     const original = structuredClone(po);
-    assert.deepEqual(readPOPrintOptions(po, new URLSearchParams()), plain(amount));
+    assert.deepEqual(readPOPrintOptions(po, new URLSearchParams()), {
+      ...plain(amount),
+      showAmount: false,
+    });
     assert.deepEqual(po, original);
   }
 });
@@ -72,7 +81,7 @@ test("all charge combinations have correct text and share one allowance", () => 
     [false, true, " plus shipping", "Shipping"],
     [true, true, " plus tax and shipping", "Tax and shipping combined"],
   ] as const) {
-    const options = { amount: "8000", plusTax, plusShipping };
+    const options = { showAmount: true, amount: "8000", plusTax, plusShipping };
     assert.equal(
       normalized(authorizedAmountText(fixtures.oneTime, options)),
       `CAD 8,000.00${suffix}`,
@@ -83,6 +92,10 @@ test("all charge combinations have correct text and share one allowance", () => 
       assert.match(text!, /new PO approved before authorizing/);
       assert.ok(validatePOPrintOptions(fixtures.oneTime, { ...options, amount: "10000" }));
     } else assert.equal(text, null);
+    assert.equal(
+      authorizedAmountNote(options),
+      warning ? null : "Including applicable taxes and shipping",
+    );
     assert.deepEqual(
       readPOPrintOptions(fixtures.oneTime, poPrintSearchParams(fixtures.oneTime, options)),
       options,
@@ -91,7 +104,7 @@ test("all charge combinations have correct text and share one allowance", () => 
 });
 
 test("cumulative, recurring, and foreign warnings use the right amount and period", () => {
-  const both = { amount: "6000", plusTax: true, plusShipping: true };
+  const both = { showAmount: true, amount: "6000", plusTax: true, plusShipping: true };
   assert.match(normalized(poPrintWarning(fixtures.cumulative, both)!), /CAD 1,000.00/);
   assert.ok(validatePOPrintOptions(fixtures.cumulative, plain("7000.01")));
   assert.match(
@@ -112,10 +125,13 @@ test("direct print links reject incomplete, duplicate, malformed, and unacknowle
   for (const query of [
     "amount=8000",
     "plusTax=1",
-    "amount=8000&plusTax=1&plusShipping=0&limit=10000&acknowledged=0",
-    "amount=8000&plusTax=true&plusShipping=0&limit=10000&acknowledged=1",
-    "amount=8000&plusTax=0&plusShipping=2&limit=10000&acknowledged=0",
-    "amount=8000&plusTax=0&plusShipping=0&limit=NaN&acknowledged=0",
+    "showAmount=0",
+    "amount=8000&plusTax=0&plusShipping=0&limit=10000&acknowledged=0",
+    "showAmount=yes&amount=8000&plusTax=0&plusShipping=0&limit=10000&acknowledged=0",
+    "showAmount=1&amount=8000&plusTax=1&plusShipping=0&limit=10000&acknowledged=0",
+    "showAmount=1&amount=8000&plusTax=true&plusShipping=0&limit=10000&acknowledged=1",
+    "showAmount=1&amount=8000&plusTax=0&plusShipping=2&limit=10000&acknowledged=0",
+    "showAmount=1&amount=8000&plusTax=0&plusShipping=0&limit=NaN&acknowledged=0",
   ])
     assert.throws(() => readPOPrintOptions(fixtures.oneTime, new URLSearchParams(query)), query);
   const valid = poPrintSearchParams(fixtures.oneTime, plain("8000"));
@@ -130,7 +146,7 @@ test("direct print links reject incomplete, duplicate, malformed, and unacknowle
 });
 
 test("fresh balances prevent stale printing and require a new warning acknowledgement", () => {
-  const options = { amount: "6000", plusTax: true, plusShipping: true };
+  const options = { showAmount: true, amount: "6000", plusTax: true, plusShipping: true };
   const params = poPrintSearchParams(fixtures.cumulative, options);
   for (const print_max_amount of [6500, 7500, 0]) {
     // Model a new API response after another expense was committed or uncommitted.
@@ -143,7 +159,12 @@ test("fresh balances prevent stale printing and require a new warning acknowledg
     /exceeds/,
   );
   const key = poPrintAcknowledgementKey(fixtures.cumulative, options);
-  for (const change of [{ amount: "5999" }, { plusTax: false }, { plusShipping: false }]) {
+  for (const change of [
+    { showAmount: false },
+    { amount: "5999" },
+    { plusTax: false },
+    { plusShipping: false },
+  ]) {
     assert.notEqual(poPrintAcknowledgementKey(fixtures.cumulative, { ...options, ...change }), key);
   }
   assert.notEqual(poPrintAcknowledgementKey(fixtures.oneTime, options), key);
@@ -152,7 +173,7 @@ test("fresh balances prevent stale printing and require a new warning acknowledg
 test("print URLs contain only a key and tab-local options are validated again", () => {
   const token = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
   const po = fixtures.cumulative;
-  const options = { amount: "6000", plusTax: true, plusShipping: true };
+  const options = { showAmount: true, amount: "6000", plusTax: true, plusShipping: true };
   const key = poPrintStorageKey("printpo", token);
   const saved = poPrintSearchParams(po, options).toString();
   const storage = { getItem: (name: string) => (name === key ? saved : null) };
@@ -168,15 +189,44 @@ test("print URLs contain only a key and tab-local options are validated again", 
     `print=${token}&print=${token}`,
     `print=${token}&limit=7000`,
     "amount=6000",
+    "showAmount=1",
   ]) {
     assert.throws(() => readPOPrintRequest(po, "printpo", new URLSearchParams(query), storage));
   }
   assert.throws(
-    () => readPOPrintRequest(po, "printpo", params, { getItem: () => "amount=8000" }),
+    () => readPOPrintRequest(po, "printpo", params, { getItem: () => "showAmount=1&amount=8000" }),
     /Invalid/,
   );
   assert.deepEqual(
     readPOPrintRequest(po, "printpo", new URLSearchParams(), storage),
     defaultPOPrintOptions(po),
   );
+});
+
+test("a hidden amount ignores the amount and the plus boxes, and carries none of them", () => {
+  const po = fixtures.oneTime;
+  // Values left in the popup before the person unticked Show authorized amount.
+  for (const amount of ["", "abc", "8000", "10000.01"]) {
+    const hidden = { showAmount: false, amount, plusTax: true, plusShipping: true };
+    assert.equal(validatePOPrintOptions(po, hidden), null, amount);
+    assert.equal(poPrintWarning(po, hidden), null);
+    assert.equal(authorizedAmountNote(hidden), null);
+    const params = poPrintSearchParams(po, hidden);
+    assert.equal(
+      params.toString(),
+      "showAmount=0&amount=&plusTax=0&plusShipping=0&limit=10000.00&acknowledged=0",
+    );
+    assert.deepEqual(readPOPrintOptions(po, params), defaultPOPrintOptions(po));
+  }
+  // A hidden amount does not make a closed or used-up PO printable.
+  for (const name of ["exhausted", "overdrawn", "closed"]) {
+    assert.ok(
+      validatePOPrintOptions(fixtures[name], {
+        showAmount: false,
+        amount: "",
+        plusTax: false,
+        plusShipping: false,
+      }),
+    );
+  }
 });
