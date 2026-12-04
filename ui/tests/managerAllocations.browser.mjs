@@ -6,6 +6,10 @@ await runBrowserHarness(async (page, origin) => {
   const saves = [];
   let failSave = false;
   let failLoad = false;
+  // The divisions stored on the job, and whether the next save is refused
+  // because they changed after the form read them.
+  let stored = ["fy4i9poneukvq9u"];
+  let conflict = false;
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/jobs/*/details", (route) =>
     route.fulfill({
@@ -18,6 +22,19 @@ await runBrowserHarness(async (page, origin) => {
     if (request.method() === "PUT") {
       assert.match(new URL(request.url()).pathname, /^\/api\/jobs\/[^/]+$/);
       saves.push(request.postDataJSON());
+      if (conflict) {
+        conflict = false;
+        const message = "The divisions on this job changed after you opened it.";
+        return route.fulfill({
+          status: 409,
+          contentType: "application/json",
+          body: JSON.stringify({
+            status: 409,
+            message,
+            data: { allocations: { code: "divisions_changed", message } },
+          }),
+        });
+      }
       return route.fulfill({
         status: failSave ? 403 : 200,
         contentType: "application/json",
@@ -32,11 +49,12 @@ await runBrowserHarness(async (page, origin) => {
       return route.fulfill({ status: 500, contentType: "application/json", body: "{}" });
     }
     const items = pathname.includes("job_time_allocations")
-      ? [{ id: "allocation", division: "fy4i9poneukvq9u", hours: 10 }]
+      ? stored.map((division) => ({ id: `allocation-${division}`, division, hours: 10 }))
       : pathname.includes("/divisions/")
         ? [
             { id: "fy4i9poneukvq9u", code: "MD", name: "Drilling Services", active: true },
             { id: "vccd5fo56ctbigh", code: "CI", name: "Information Technology", active: true },
+            { id: "2n7htnnf4bokbnh", code: "E", name: "Environmental", active: true },
           ]
         : [];
     await route.fulfill({
@@ -71,9 +89,43 @@ await runBrowserHarness(async (page, origin) => {
     await page.getByRole("button", { name: "Remove", exact: true }).first().click();
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await page.waitForURL("**/jobs/*/details");
-    // The save sends divisions only; the server keeps stored hours.
-    assert.deepEqual(saves.at(-1), { allocations: [{ division: "vccd5fo56ctbigh" }] });
+    // The save sends divisions only, with the divisions the form loaded; the
+    // server keeps stored hours.
+    assert.deepEqual(saves.at(-1), {
+      allocations: [{ division: "vccd5fo56ctbigh" }],
+      loaded_divisions: ["fy4i9poneukvq9u"],
+    });
   }
+
+  // Someone adds division E after the form loads. The stale save is refused;
+  // the form reads the divisions again, keeps E and this user's own changes
+  // (CI added, MD removed), and the second save goes through.
+  await page.goto(`${origin}/tests/fixtures/managerAllocations.html`);
+  await page.getByRole("button", { name: "Remove", exact: true }).waitFor();
+  await page.getByLabel("Add division", { exact: true }).fill("Information");
+  await page.getByText("CI - Information Technology", { exact: true }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).first().click();
+  stored = ["fy4i9poneukvq9u", "2n7htnnf4bokbnh"];
+  conflict = true;
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByText(
+      "Division E was added to this job after you opened it. It is now in the list. Save again.",
+      { exact: true },
+    )
+    .waitFor();
+  assert.match(page.url(), /managerAllocations.html/);
+  assert.equal(await page.getByRole("button", { name: "Remove", exact: true }).count(), 2);
+  if (process.env.SHOTS_DIR) {
+    await page.screenshot({ path: `${process.env.SHOTS_DIR}/stale-save.png`, fullPage: true });
+  }
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.waitForURL("**/jobs/*/details");
+  assert.deepEqual(saves.at(-1), {
+    allocations: [{ division: "2n7htnnf4bokbnh" }, { division: "vccd5fo56ctbigh" }],
+    loaded_divisions: ["fy4i9poneukvq9u", "2n7htnnf4bokbnh"],
+  });
+  stored = ["fy4i9poneukvq9u"];
 
   await page.goto(`${origin}/tests/fixtures/managerAllocations.html`);
   await page.getByRole("button", { name: "Remove", exact: true }).waitFor();
@@ -89,7 +141,10 @@ await runBrowserHarness(async (page, origin) => {
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByText("Your division editing permission has changed.", { exact: true }).waitFor();
   assert.match(page.url(), /managerAllocations.html/);
-  assert.deepEqual(saves.at(-1), { allocations: [{ division: "fy4i9poneukvq9u" }] });
+  assert.deepEqual(saves.at(-1), {
+    allocations: [{ division: "fy4i9poneukvq9u" }],
+    loaded_divisions: ["fy4i9poneukvq9u"],
+  });
 
   failLoad = true;
   await page.goto(`${origin}/tests/fixtures/managerAllocations.html`);

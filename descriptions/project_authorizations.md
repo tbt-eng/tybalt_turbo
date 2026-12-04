@@ -1570,6 +1570,14 @@ user may now propose the division instead of asking outside Turbo.
   in the editor's transaction. Job create and request creation make new jobs,
   which have no proposals. Closing or cancelling a job leaves its proposals
   for a decider to decline.
+- **Stale job editor saves:** the job editor's save replaces the whole
+  division list, so an old form could remove a division accepted after it
+  loaded. The editor sends `loaded_divisions`, the list it read. `PUT
+  /api/jobs/{id}` answers 409 `divisions_changed` when the save would change
+  the divisions and the stored list differs from it. The editor then reads
+  the list again, keeps the user's own additions and removals, and asks for a
+  second save. A restored draft is rebased the same way when it loads. A
+  client that sends no `loaded_divisions` gets no check.
 - **Emails:** `job_division_proposed` to the manager and alternate manager,
   never to procurement, whose queue is the list and its count;
   `job_division_accepted` and `job_division_declined` to the proposer. The

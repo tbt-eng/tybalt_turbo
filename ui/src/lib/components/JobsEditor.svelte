@@ -92,6 +92,7 @@
       allocations: { division: string }[];
       newCategory: string;
       allocationsLoaded: boolean;
+      loadedDivisions?: string[];
       loadedJob: string;
       selectedProfile?: string;
     }>(`job:${data.id || "new"}`, pb.authStore.record?.id || ""),
@@ -200,6 +201,11 @@
   type AllocationRow = { division: string };
   let allocationsLoaded = $state(restored?.allocationsLoaded ?? false);
   let allocations = $state(untrack(() => restored?.allocations || ([] as AllocationRow[])));
+  // The divisions the job had when this form last read them. A save sends them,
+  // and the server refuses to replace a list that has changed since.
+  let loadedDivisions = $state<string[] | null>(
+    untrack(() => (restored?.allocationsLoaded ? (restored.loadedDivisions ?? null) : null)),
+  );
 
   // Add Client popover state
   let showAddClientPopover = $state(false);
@@ -404,17 +410,76 @@
     allocations = allocations.filter((row) => row.division !== id);
   }
 
+  // Reads the job's divisions from the server. The first read fills the form.
+  // A later read, or a read into a restored draft, keeps the user's own
+  // additions and removals and takes everything else from the server, so a
+  // division that someone else added in the meantime stays on the job. A
+  // draft that does not say what it loaded takes the server's list. It returns
+  // what others changed since the last read, as a sentence for the user, or ""
+  // on a first read.
+  async function loadDivisions(): Promise<string> {
+    const list = await pb
+      .collection("job_time_allocations")
+      .getFullList<{ id: string; job: string; division: string }>({
+        filter: `job="${(data as JobsPageData).id}"`,
+        requestKey: null,
+      });
+    const stored = list.map((r) => r.division);
+    let changes = "";
+    if (loadedDivisions === null) {
+      allocations = stored.map((division) => ({ division }));
+    } else {
+      const base = loadedDivisions;
+      changes = [
+        divisionChange(
+          stored.filter((id) => !base.includes(id)),
+          "added to",
+          true,
+        ),
+        divisionChange(
+          base.filter((id) => !stored.includes(id)),
+          "removed from",
+          false,
+        ),
+      ]
+        .filter((sentence) => sentence !== "")
+        .join(" ");
+      const chosen = allocations.map((row) => row.division).filter((id) => id !== "");
+      const removed = base.filter((id) => !chosen.includes(id));
+      const added = chosen.filter((id) => !base.includes(id) && !stored.includes(id));
+      allocations = [...stored.filter((id) => !removed.includes(id)), ...added].map((division) => ({
+        division,
+      }));
+    }
+    loadedDivisions = stored;
+    allocationsLoaded = true;
+    return changes;
+  }
+
+  // "Division E was added to this job after you opened it. It is now in the list."
+  function divisionChange(ids: string[], verb: string, nowListed: boolean): string {
+    if (ids.length === 0) return "";
+    const codes = ids
+      .map((id) => $divisions.items.find((d) => d.id === id)?.code ?? "")
+      .filter((code) => code !== "")
+      .sort((a, b) => a.localeCompare(b));
+    const one = codes.length <= 1;
+    const names =
+      codes.length === 0
+        ? "A division"
+        : one
+          ? `Division ${codes[0]}`
+          : `Divisions ${codes.slice(0, -1).join(", ")} and ${codes.at(-1)}`;
+    const sentence = `${names} ${one ? "was" : "were"} ${verb} this job after you opened it.`;
+    if (!nowListed) return sentence;
+    return `${sentence} ${one ? "It is" : "They are"} now in the list.`;
+  }
+
   onMount(async () => {
     try {
       // Load allocations when editing
       if ((data as JobsPageData).editing && (data as JobsPageData).id) {
-        const list = await pb
-          .collection("job_time_allocations")
-          .getFullList<{ id: string; job: string; division: string }>({
-            filter: `job="${(data as JobsPageData).id}"`,
-          });
-        if (!restored?.allocationsLoaded) allocations = list.map((r) => ({ division: r.division }));
-        allocationsLoaded = true;
+        await loadDivisions();
 
         // Check for stored validation errors from "Create referencing project" flow
         if (typeof sessionStorage !== "undefined") {
@@ -638,7 +703,9 @@
       if (data.editing && jobId !== null) {
         await pb.send(`/api/jobs/${jobId}`, {
           method: "PUT",
-          body: allocationsOnly ? { allocations } : { job: jobPayloadForSave(item), allocations },
+          body: allocationsOnly
+            ? { allocations, loaded_divisions: loadedDivisions }
+            : { job: jobPayloadForSave(item), allocations, loaded_divisions: loadedDivisions },
         });
       } else {
         const resp = (await pb.send(`/api/jobs`, {
@@ -694,6 +761,23 @@
       // Handle special case where backend requires setting proposal to Awarded first
       const pocket = backendErrorPayload(error);
       const hookErrors = pocket?.data;
+      // Someone changed the job's divisions after this form read them. Read
+      // them again, keeping this user's own changes, and ask for a second save.
+      if (hookErrors?.allocations?.code === "divisions_changed") {
+        try {
+          const changes = await loadDivisions();
+          setFieldError(
+            "allocations",
+            `${changes || "The divisions on this job changed after you opened it."} Save again.`,
+          );
+        } catch {
+          setFieldError(
+            "allocations",
+            "The divisions on this job changed after you opened it. Reload the page before saving.",
+          );
+        }
+        return;
+      }
       const proposalErr = hookErrors?.proposal;
       const proposalId = proposalErr?.data?.proposal_id;
       if (proposalErr?.code === "proposal_not_awarded" && typeof proposalId === "string") {
@@ -735,7 +819,11 @@
             if ((data as JobsPageData).editing && retryJobId !== null) {
               await pb.send(`/api/jobs/${retryJobId}`, {
                 method: "PUT",
-                body: { job: jobPayloadForSave(item), allocations },
+                body: {
+                  job: jobPayloadForSave(item),
+                  allocations,
+                  loaded_divisions: loadedDivisions,
+                },
               });
             } else {
               const resp = (await pb.send(`/api/jobs`, {
@@ -822,6 +910,7 @@
           categoriesToDelete,
           allocations,
           allocationsLoaded,
+          loadedDivisions,
           newCategory,
           loadedJob,
         }),

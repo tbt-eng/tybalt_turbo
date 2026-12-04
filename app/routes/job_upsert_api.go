@@ -21,9 +21,17 @@ import (
 
 // JobUpsertRequest models the request body for creating/updating a job and its
 // divisions (rows in job_time_allocations).
+//
+// LoadedDivisions is the list of divisions the job had when the editor loaded
+// it. An update that changes the divisions is refused when the stored list no
+// longer matches it, because the save replaces the whole list: an old form
+// would otherwise remove a division that someone added in the meantime, such
+// as an accepted division proposal (issue 226). A client that leaves it out
+// gets no such check.
 type JobUpsertRequest struct {
-	Job         map[string]any        `json:"job"`
-	Allocations []JobAllocationUpdate `json:"allocations"`
+	Job             map[string]any        `json:"job"`
+	Allocations     []JobAllocationUpdate `json:"allocations"`
+	LoadedDivisions *[]string             `json:"loaded_divisions"`
 }
 
 // JobAllocationUpdate is one division on a job or a project request. Turbo no
@@ -101,6 +109,28 @@ func allocationsDiffer(existing []string, incoming []JobAllocationUpdate) bool {
 		}
 	}
 
+	return false
+}
+
+// divisionsChangedSinceLoad reports whether the stored divisions are a
+// different set from the divisions the editor loaded.
+func divisionsChangedSinceLoad(stored []string, loaded []string) bool {
+	storedSet := make(map[string]bool, len(stored))
+	for _, division := range stored {
+		storedSet[division] = true
+	}
+	loadedSet := make(map[string]bool, len(loaded))
+	for _, division := range loaded {
+		loadedSet[division] = true
+	}
+	if len(storedSet) != len(loadedSet) {
+		return true
+	}
+	for division := range loadedSet {
+		if !storedSet[division] {
+			return true
+		}
+	}
 	return false
 }
 
@@ -295,6 +325,20 @@ func createUpsertJobHandler(app core.App) func(e *core.RequestEvent) error {
 
 			// Allocation edits count as job edits for writeback tracking.
 			allocationsChanged := allocationsDiffer(rowDivisions(existingRows), req.Allocations)
+
+			// An old form must not replace a list that changed after it loaded.
+			if allocationsChanged && req.LoadedDivisions != nil &&
+				divisionsChangedSinceLoad(rowDivisions(existingRows), *req.LoadedDivisions) {
+				httpResponseStatusCode = http.StatusConflict
+				message := "The divisions on this job changed after you opened it."
+				return &errs.HookError{
+					Status:  http.StatusConflict,
+					Message: message,
+					Data: map[string]errs.CodeError{
+						"allocations": {Code: "divisions_changed", Message: message},
+					},
+				}
+			}
 
 			// A no-op must not change the division rows or invalidate a pending review.
 			if allocationOnly && !allocationsChanged {

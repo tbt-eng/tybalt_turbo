@@ -405,3 +405,41 @@ func TestDivisionProposalKeepsUsers(t *testing.T) {
 		}
 	}
 }
+
+// A job editor form that loaded before a proposal was accepted cannot remove
+// the accepted division: its save replaces the whole list, so it is refused
+// when the stored divisions differ from the divisions it loaded.
+func TestDivisionProposalSurvivesStaleJobEditorSave(t *testing.T) {
+	app := newDivisionProposalTestApp(t)
+	// The manager's form loaded with MD only. Then procurement accepts E.
+	divisionProposalRequest(t, app, http.MethodPost, "/api/division_proposals/"+dpOpenProposal+"/accept", dpProcurement, nil, http.StatusOK)
+
+	save := func(loaded []string, status int, divisions ...string) map[string]any {
+		rows := []map[string]any{}
+		for _, division := range divisions {
+			rows = append(rows, map[string]any{"division": division})
+		}
+		return divisionProposalRequest(t, app, http.MethodPut, "/api/jobs/"+dpActiveJob, dpManager,
+			map[string]any{"allocations": rows, "loaded_divisions": loaded}, status)
+	}
+
+	// The old form adds CI to what it loaded; its list has no E.
+	body := save([]string{dpDivisionMD}, http.StatusConflict, dpDivisionMD, dpDivisionCI)
+	data, _ := body["data"].(map[string]any)
+	field, _ := data["allocations"].(map[string]any)
+	if field["code"] != "divisions_changed" {
+		t.Fatalf("stale save: %#v", body)
+	}
+	if divisionOnJobCount(t, app, dpActiveJob, dpDivisionE) != 1 || divisionOnJobCount(t, app, dpActiveJob, dpDivisionCI) != 0 {
+		t.Fatal("a refused stale save changed the divisions")
+	}
+
+	// A stale form that asks for what is already stored changes nothing and passes.
+	save([]string{dpDivisionMD}, http.StatusOK, dpDivisionMD, dpDivisionE)
+
+	// The reloaded form saves, in any order of the loaded list.
+	save([]string{dpDivisionE, dpDivisionMD}, http.StatusOK, dpDivisionMD, dpDivisionE, dpDivisionCI)
+	if divisionOnJobCount(t, app, dpActiveJob, dpDivisionE) != 1 || divisionOnJobCount(t, app, dpActiveJob, dpDivisionCI) != 1 {
+		t.Fatal("a current save did not change the divisions")
+	}
+}
