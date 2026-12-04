@@ -20,6 +20,8 @@
   import DsAutoComplete from "./DSAutoComplete.svelte";
   import DsActionButton from "./DSActionButton.svelte";
   import DsEditingDisabledBanner from "./DsEditingDisabledBanner.svelte";
+  import DivisionProposalAction from "./jobs/DivisionProposalAction.svelte";
+  import { divisionErrorCodes } from "$lib/divisionProposals";
   import { authStore } from "$lib/stores/auth";
   import { goto } from "$app/navigation";
   import type { TimeAmendmentsPageData } from "$lib/svelte-types";
@@ -223,6 +225,9 @@
   <!-- FIELDS VISIBLE ONLY FOR R or RT TimeTypes -->
   <!----------------------------------------------->
   {#if isWorkTime}
+    {#snippet proposeDivision()}
+      <DivisionProposalAction job={item.job as string} division={item.division as string} />
+    {/snippet}
     {#if $divisions.index !== null}
       <DsAutoComplete
         bind:value={item.division as string}
@@ -230,6 +235,9 @@
         {errors}
         fieldName="division"
         uiName="Division"
+        errorAction={errors.division?.code === divisionErrorCodes.division
+          ? proposeDivision
+          : undefined}
       >
         {#snippet resultTemplate(item)}{item.code} - {item.name}{/snippet}
       </DsAutoComplete>
@@ -241,6 +249,7 @@
         {errors}
         fieldName="job"
         uiName="Job"
+        errorAction={errors.job?.code === divisionErrorCodes.job ? proposeDivision : undefined}
       >
         {#snippet resultTemplate(item)}{formatJobLabel(item)}{/snippet}
       </DsAutoComplete>

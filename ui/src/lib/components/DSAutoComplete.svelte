@@ -31,6 +31,7 @@
     placeholder, // the hint in the empty search box, defaults to uiName
     help, // field help (DSHelp) at the far right of the field row
     required = false, // a red asterisk after the label; the server still validates
+    errorAction, // an action beside the field's error, such as a button that fixes it
   }: {
     value: string;
     index: MiniSearch<T>;
@@ -48,6 +49,7 @@
     placeholder?: string;
     help?: Snippet;
     required?: boolean;
+    errorAction?: Snippet;
   } = $props();
 
   let results = $state([] as SearchResult[]);
@@ -219,7 +221,12 @@
       {/if}
     </span>
 
-    {#if errors[fieldName] !== undefined}
+    {#if errors[fieldName] !== undefined && errorAction}
+      <span class="flex flex-wrap items-center gap-2">
+        <span class="text-red-600">{errors[fieldName].message}</span>
+        {@render errorAction()}
+      </span>
+    {:else if errors[fieldName] !== undefined}
       <span class="text-red-600">{errors[fieldName].message}</span>
     {/if}
     {#if helperText}

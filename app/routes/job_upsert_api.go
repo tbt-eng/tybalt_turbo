@@ -179,6 +179,7 @@ func createUpsertJobHandler(app core.App) func(e *core.RequestEvent) error {
 		}
 
 		var httpResponseStatusCode = http.StatusOK
+		var noticeIDs []string
 
 		err := app.RunInTransaction(func(txApp core.App) error {
 			// Load the job
@@ -192,16 +193,15 @@ func createUpsertJobHandler(app core.App) func(e *core.RequestEvent) error {
 			}
 
 			// Read the current assignment inside the save transaction.
-			hasJobClaim, claimErr := utilities.HasClaim(txApp, authRecord, "job")
+			canEditDivisions, hasJobClaim, claimErr := jobDivisionEditor(txApp, authRecord, jobRec)
 			if claimErr != nil {
 				httpResponseStatusCode = http.StatusInternalServerError
 				return &CodeError{Code: "claim_check_failed", Message: claimErr.Error()}
 			}
-			isManager := jobRec.GetString("manager") == authRecord.Id || jobRec.GetString("alternate_manager") == authRecord.Id
 			isProposal := strings.HasPrefix(jobRec.GetString("number"), "P")
 			// An empty job object is still a full job save and must keep its validation.
 			allocationOnly := req.Job == nil
-			if !hasJobClaim && (!isManager || (!allocationOnly && !isProposal)) {
+			if !canEditDivisions || (!hasJobClaim && !allocationOnly && !isProposal) {
 				httpResponseStatusCode = http.StatusForbidden
 				return &CodeError{Code: "job_edit_forbidden", Message: "only job claim holders may change project fields; assigned managers may save divisions only"}
 			}
@@ -212,18 +212,9 @@ func createUpsertJobHandler(app core.App) func(e *core.RequestEvent) error {
 			// Keep the editing switch and terminal proposal rule in this path because
 			// ProcessJobCore normally checks them during a full job edit.
 			if allocationOnly {
-				enabled, err := utilities.IsJobsEditingEnabled(txApp)
-				if err != nil {
-					httpResponseStatusCode = http.StatusInternalServerError
+				if status, err := checkDivisionOnlyEdit(txApp, jobRec); err != nil {
+					httpResponseStatusCode = status
 					return err
-				}
-				if !enabled {
-					httpResponseStatusCode = utilities.ErrJobsEditingDisabled.Status
-					return utilities.ErrJobsEditingDisabled
-				}
-				if isProposal && jobRec.GetString("status") == "Cancelled" {
-					httpResponseStatusCode = http.StatusBadRequest
-					return &CodeError{Code: "cancelled_proposal_immutable", Message: "cancelled proposals cannot be modified"}
 				}
 			}
 
@@ -369,6 +360,26 @@ func createUpsertJobHandler(app core.App) func(e *core.RequestEvent) error {
 				}
 			}
 
+			// A division added here settles its open proposal, as an
+			// acceptance would (issue 226).
+			stored := make(map[string]bool, len(existingRows))
+			for _, division := range rowDivisions(existingRows) {
+				stored[division] = true
+			}
+			added := []string{}
+			for _, a := range req.Allocations {
+				if !stored[a.Division] {
+					added = append(added, a.Division)
+				}
+			}
+			if noticeIDs, err = settleDivisionProposals(txApp, jobRec, added, authRecord.Id); err != nil {
+				httpResponseStatusCode = http.StatusInternalServerError
+				return &CodeError{
+					Code:    "error_settling_division_proposals",
+					Message: fmt.Sprintf("error settling division proposals: %v", err),
+				}
+			}
+
 			return nil
 		})
 
@@ -388,8 +399,41 @@ func createUpsertJobHandler(app core.App) func(e *core.RequestEvent) error {
 			return e.JSON(httpResponseStatusCode, map[string]string{"error": err.Error()})
 		}
 
+		sendWorkflowNotices(app, noticeIDs)
 		return e.JSON(http.StatusOK, map[string]any{"id": jobID})
 	}
+}
+
+// jobDivisionEditor reports whether auth may change the divisions of job: a
+// holder of the job claim (procurement), or the job's manager or alternate
+// manager. It also reports whether auth holds the job claim, which a full job
+// save needs. The job editor and division proposals (issue 226) both use it:
+// whoever may add a division decides its proposals.
+func jobDivisionEditor(app core.App, auth, job *core.Record) (canEdit bool, hasJobClaim bool, err error) {
+	hasJobClaim, err = utilities.HasClaim(app, auth, "job")
+	if err != nil {
+		return false, false, err
+	}
+	isManager := job.GetString("manager") == auth.Id || job.GetString("alternate_manager") == auth.Id
+	return hasJobClaim || isManager, hasJobClaim, nil
+}
+
+// checkDivisionOnlyEdit refuses a change to a job's divisions that does not
+// save the job itself, while job editing is turned off or the job is a
+// cancelled proposal. A full job save gets these checks from ProcessJobCore.
+// It returns the HTTP status that goes with the error.
+func checkDivisionOnlyEdit(app core.App, job *core.Record) (int, error) {
+	enabled, err := utilities.IsJobsEditingEnabled(app)
+	if err != nil {
+		return http.StatusInternalServerError, err
+	}
+	if !enabled {
+		return utilities.ErrJobsEditingDisabled.Status, utilities.ErrJobsEditingDisabled
+	}
+	if strings.HasPrefix(job.GetString("number"), "P") && job.GetString("status") == "Cancelled" {
+		return http.StatusBadRequest, &CodeError{Code: "cancelled_proposal_immutable", Message: "cancelled proposals cannot be modified"}
+	}
+	return http.StatusOK, nil
 }
 
 // createCreateJobHandler returns a handler that creates a job and its divisions in a single transaction.

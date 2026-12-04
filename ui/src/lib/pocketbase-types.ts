@@ -6,6 +6,7 @@ import type PocketBase from "pocketbase";
 import type { RecordService } from "pocketbase";
 
 export enum Collections {
+  JobDivisionProposals = "job_division_proposals",
   JobRequestAllocations = "job_request_allocations",
   JobAttachments = "job_attachments",
   JobRequests = "job_requests",
@@ -1361,6 +1362,7 @@ export type ZipCacheResponse<Tfilenames = unknown, Thashes = unknown, Texpand = 
 // Types containing all Records and Responses, useful for creating typing helper functions
 
 export type CollectionRecords = {
+  job_division_proposals: JobDivisionProposalsRecord;
   job_request_allocations: JobRequestAllocationsRecord;
   job_attachments: JobAttachmentsRecord;
   job_requests: JobRequestsRecord;
@@ -1428,6 +1430,7 @@ export type CollectionRecords = {
 };
 
 export type CollectionResponses = {
+  job_division_proposals: JobDivisionProposalsResponse;
   job_request_allocations: JobRequestAllocationsResponse;
   job_attachments: JobAttachmentsResponse;
   job_requests: JobRequestsResponse;
@@ -1506,6 +1509,7 @@ export type TypedPocketBase = PocketBase & {
   collection(idOrName: "_otps"): RecordService<OtpsResponse>;
   collection(idOrName: "_superusers"): RecordService<SuperusersResponse>;
   collection(idOrName: "absorb_actions"): RecordService<AbsorbActionsResponse>;
+  collection(idOrName: "job_division_proposals"): RecordService<JobDivisionProposalsResponse>;
   collection(idOrName: "admin_profiles"): RecordService<AdminProfilesResponse>;
   collection(idOrName: "admin_profiles_augmented"): RecordService<AdminProfilesAugmentedResponse>;
   collection(idOrName: "app_config"): RecordService<AppConfigResponse>;
@@ -1712,6 +1716,27 @@ export type JobAttachmentsRecord = {
   fn_agreement_set: IsoDateString;
 };
 export type JobAttachmentsResponse<Texpand = unknown> = JobAttachmentsRecord &
+  BaseSystemFields<Texpand>;
+
+export enum JobDivisionProposalsStatusOptions {
+  Open = "Open",
+  Declined = "Declined",
+}
+/** A proposal to add a division to a job (issue 226). Only the server routes write it. */
+export type JobDivisionProposalsRecord = {
+  id: string;
+  created: IsoDateString;
+  updated: IsoDateString;
+  job: RecordIdString;
+  division: RecordIdString;
+  proposer: RecordIdString;
+  status: JobDivisionProposalsStatusOptions;
+  /** Blank while open. */
+  decider?: RecordIdString;
+  decided?: IsoDateString;
+  decline_reason?: string;
+};
+export type JobDivisionProposalsResponse<Texpand = unknown> = JobDivisionProposalsRecord &
   BaseSystemFields<Texpand>;
 
 export type JobRequestAllocationsRecord = {

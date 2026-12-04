@@ -21,6 +21,8 @@
   import DsSelector from "$lib/components/DSSelector.svelte";
   import DsFileSelect from "$lib/components/DsFileSelect.svelte";
   import DsAutoComplete from "$lib/components/DSAutoComplete.svelte";
+  import DivisionProposalAction from "$lib/components/jobs/DivisionProposalAction.svelte";
+  import { divisionErrorCodes } from "$lib/divisionProposals";
   import { authStore } from "$lib/stores/auth";
   import { divisions } from "$lib/stores/divisions";
   import { goto } from "$app/navigation";
@@ -609,6 +611,9 @@
     {/if}
   </div>
 
+  {#snippet proposeDivision()}
+    <DivisionProposalAction job={item.job as string} division={item.division as string} />
+  {/snippet}
   {#if $divisions.index !== null}
     <DsAutoComplete
       bind:value={item.division as string}
@@ -617,6 +622,9 @@
       fieldName="division"
       uiName="Division"
       required
+      errorAction={errors.division?.code === divisionErrorCodes.division
+        ? proposeDivision
+        : undefined}
     >
       {#snippet resultTemplate(item)}{item.code} - {item.name}{/snippet}
     </DsAutoComplete>
@@ -656,6 +664,7 @@
       {errors}
       fieldName="job"
       uiName="Job"
+      errorAction={errors.job?.code === divisionErrorCodes.job ? proposeDivision : undefined}
       disabled={item.purchase_order !== "" ||
         !(
           item.payment_type === "Allowance" ||

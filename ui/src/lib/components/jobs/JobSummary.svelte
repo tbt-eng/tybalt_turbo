@@ -8,6 +8,7 @@
   import DSLocationPicker from "$lib/components/DSLocationPicker.svelte";
   import DsLabel from "$lib/components/DsLabel.svelte";
   import JobInvoicingCard from "$lib/components/jobs/JobInvoicingCard.svelte";
+  import JobDivisionProposals from "$lib/components/jobs/JobDivisionProposals.svelte";
   import JobValueLine from "$lib/components/jobs/JobValueLine.svelte";
   import RateSheetLabel from "$lib/components/rateSheets/RateSheetLabel.svelte";
   import { clientLabel } from "$lib/clientWorkspace";
@@ -15,10 +16,23 @@
   import { formatCurrency, shortDate } from "$lib/utilities";
   import { resolve } from "$app/paths";
   import type { JobDetails, JobDetailsPerson, JobRef } from "./types";
+  import type { JobDivisionProposals as DivisionProposals } from "$lib/divisionProposals";
 
   // The job's facts as a grid of cards. On phones the cards sit in a
   // collapsed "Job details" block so the tabs stay near the top.
-  let { job, jobValue }: { job: JobDetails; jobValue: JobValue | null } = $props();
+  // divisionProposals, when given, shows the job's open division proposals
+  // beside its divisions, with the action that proposes one (issue 226).
+  let {
+    job,
+    jobValue,
+    divisionProposals = null,
+    ondivisionschange = () => {},
+  }: {
+    job: JobDetails;
+    jobValue: JobValue | null;
+    divisionProposals?: DivisionProposals | null;
+    ondivisionschange?: () => void | Promise<void>;
+  } = $props();
 
   const wide = new MediaQuery("min-width: 768px");
   const isProposal = $derived(job.number?.startsWith("P") ?? false);
@@ -42,8 +56,17 @@
   const children = $derived(Array.isArray(job.children) ? job.children : []);
   const projects = $derived(Array.isArray(job.projects) ? job.projects : []);
   const categories = $derived(Array.isArray(job.categories) ? job.categories : []);
+  const hasProposals = $derived(
+    divisionProposals !== null &&
+      (divisionProposals.items.length > 0 ||
+        (divisionProposals.can_add && divisionProposals.divisions.length > 0)),
+  );
   const hasStructure = $derived(
-    allocations.length > 0 || children.length > 0 || projects.length > 0 || categories.length > 0,
+    allocations.length > 0 ||
+      hasProposals ||
+      children.length > 0 ||
+      projects.length > 0 ||
+      categories.length > 0,
   );
   const hasDates = $derived(
     isProposal
@@ -127,14 +150,25 @@
           {#if children.length > 0}
             <DSField label="Subjobs">{@render jobLinks(children)}</DSField>
           {/if}
-          {#if allocations.length > 0}
+          {#if allocations.length > 0 || hasProposals}
             <DSField label="Divisions">
-              <div class="flex flex-wrap gap-1">
-                {#each allocations as a, i (a.division?.id ?? i)}
-                  <DsLabel color="blue" size="sm" title={a.division?.code}
-                    >{a.division?.name}</DsLabel
-                  >
-                {/each}
+              <div class="flex flex-col gap-2">
+                {#if allocations.length > 0}
+                  <div class="flex flex-wrap gap-1">
+                    {#each allocations as a, i (a.division?.id ?? i)}
+                      <DsLabel color="blue" size="sm" title={a.division?.code}
+                        >{a.division?.name}</DsLabel
+                      >
+                    {/each}
+                  </div>
+                {/if}
+                {#if divisionProposals && hasProposals}
+                  <JobDivisionProposals
+                    job={job.id}
+                    proposals={divisionProposals}
+                    onchange={ondivisionschange}
+                  />
+                {/if}
               </div>
             </DSField>
           {/if}

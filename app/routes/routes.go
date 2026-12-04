@@ -303,6 +303,7 @@ func AddRoutes(app core.App) {
 		vendorsGroup.POST("/undo_absorb", CreateUndoAbsorbHandler(app, "vendors"))
 
 		registerJobRequestRoutes(se, app)
+		registerDivisionProposalRoutes(se, app)
 
 		// Jobs endpoints – provide aggregated data in a single query to avoid PocketBase's N+1 expand problem
 		jobsGroup := se.Router.Group("/api/jobs")

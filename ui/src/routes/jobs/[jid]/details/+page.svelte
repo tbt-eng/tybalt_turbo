@@ -235,7 +235,12 @@
   {#key data.job.id}
     <JobHeader job={data.job} />
     {#if jobValue}<JobValueStatus value={jobValue} />{/if}
-    <JobSummary job={data.job} {jobValue} />
+    <JobSummary
+      job={data.job}
+      {jobValue}
+      divisionProposals={data.divisionProposals}
+      ondivisionschange={invalidateAll}
+    />
     {#if !data.job.number?.startsWith("P")}
       <RateSheetHistory jobId={data.job.id} onchanged={invalidateAll} />
     {/if}

@@ -311,8 +311,9 @@ func TestClientsApi_JobOwnerCountsAndBalances(t *testing.T) {
 				"cwclient0000002": {1, 0, true},
 				// Billed for cjf0kt0defhq480 among its 42 jobs.
 				"lb0fnenkeyitsny": {42, 100, true},
-				// Both billed for and owns fcprojimpauto01.
-				"pqpd90fqd5ohjcs": {34, 50, true},
+				// Both billed for and owns fcprojimpauto01. Two of its jobs are
+				// the division proposal fixtures (jdpactive000001, jdpclosed000001).
+				"pqpd90fqd5ohjcs": {36, 50, true},
 			}
 			for _, row := range rows {
 				w, ok := want[row.ID]

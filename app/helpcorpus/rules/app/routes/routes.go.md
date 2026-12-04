@@ -1,100 +1,100 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/routes.go","sha256":"d684c0a20c942b95a592ff7130f7b60ce4bbdb958c9fcbf59282b6ddc872b726","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/routes.go","sha256":"45a687ff2fc8b2cd5cda98a5c786028bbb3c6a67016673fb43b35bb77277fbc9","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/routes.go
 
-## Expenses, purchase orders and vendors need the expenses editing flag
+## Purchase order, expense and vendor edits blocked when expenses editing is off
 
 Lines 14-31
 
-Asked as: can't edit expenses; expenses locked; purchase order edits blocked; vendor changes refused; expenses editing disabled
+Asked as: can't edit expense; purchase order locked; vendor edit blocked; expenses editing off; editing disabled expenses
 
-When the expenses editing feature flag is off, Turbo refuses changes to expenses, purchase orders and vendors with the message from ErrExpensesEditingDisabled. Other collections are not affected by this check. The check is requireExpensesEditing.
+When the expenses editing feature flag is off, Turbo refuses edits to expenses, purchase orders and vendors. The refusal message is the one in ErrExpensesEditingDisabled. Other collections are not checked by this rule.
 
-## Time editing flag blocks time changes when off
+## Time editing refused when time feature flag is off
 
 Lines 33-43
 
-Asked as: can't change my time; time entries locked; timesheet edit refused; time editing off; can't update hours
+Asked as: can't edit time; time entries locked; time editing disabled; timesheet edit refused; time changes not allowed
 
-When the time editing feature flag is off, Turbo refuses the action with the message from ErrTimeEditingDisabled. This check is requireTimeEditing. This file does not show which routes call it.
+When the time editing feature flag is off, Turbo refuses time editing actions. The refusal message is the one in ErrTimeEditingDisabled.
 
 ## Reports need the report claim
 
 Lines 45-54
 
-Asked as: can't open reports; report access denied; reports not showing; no permission for reports; payroll report forbidden
+Asked as: report access denied; can't open report; not authorized report; missing report permission; payroll report forbidden
 
-A person without the report claim cannot open the report routes. Turbo refuses them with 'you are not authorized to view this report'. This applies to every route under /api/reports: payroll, weekly, receipts, payables spreadsheets, branch mismatch and active jobs reports.
+A person without the report claim cannot open the reports under /api/reports. Turbo answers 'you are not authorized to view this report'. Time sheet tracking, payroll, expense, receipts and payables reports are in this group.
 
 ## KPI reports need the kpi claim
 
 Lines 56-65
 
-Asked as: KPI report blocked; can't see KPIs; KPI access denied; branch hours report forbidden; kpi permission missing
+Asked as: KPI report locked; can't see KPI; kpi permission; branch hours KPI denied; KPI access missing
 
-A person without the kpi claim cannot open KPI reports. Turbo refuses them with 'you are not authorized to view KPI reports'. The employee branch hours report is under this check.
-
-## Turbo checks expenditure kinds configuration at startup
-
-Lines 89-91
-
-Asked as: server won't start; startup config error; expenditure kinds invalid; app fails to boot; server crashes on launch
-
-When the server starts, Turbo validates the expenditure kinds configuration (ValidateExpenditureKindsConfig). If it is invalid, the server does not start.
+A person without the kpi claim cannot open the KPI reports, such as the employee branch hours report. Turbo answers 'you are not authorized to view KPI reports'.
 
 ## Version endpoint is public
 
 Lines 93-105
 
-Asked as: what version is turbo; build number; git commit info; app version check; version without login
+Asked as: app version number; which build is running; git commit of app; turbo version info; build time check
 
-The /api/version route needs no sign-in. It returns the app name, version, build, full version, git commit, git branch and build time.
+The version endpoint /api/version needs no sign-in. It returns the name, version, build, git commit, git branch and build time of the app.
 
-## Most Turbo API routes need a signed-in user
+## Most API routes need a signed-in user
 
-Lines 107-456
+Lines 107-457
 
-Asked as: api says not signed in; unauthorized api call; need to log in api; session required error; token rejected by turbo
+Asked as: api needs login; unauthorized api call; can't reach timesheet api; sign in required api; user session api error
 
-Time sheet, expense, expense uncommit request, absorb, time amendment, time entry, user, nav, admin profile, purchase order, client, vendor, job, WIP, report, stats, machine secret, attachment audit, currency, rate sheet, claims and work record routes all require a signed-in user from the users collection.
+Time sheet, expense, expense uncommit request, absorb, time amendment, time entry, user, admin profile, purchase order, client, vendor, job, rate sheet, claim, WIP, work record and currency routes need a signed-in user (users collection). Who may do each action is decided inside each handler, which is not in this file.
 
-## Time sheets can be committed through time sheet, expense and time amendment routes
+## Recall and submit routes exist for expenses; time sheets use bundle and unbundle
+
+Lines 109-110
+
+Asked as: submit my expense; recall expense; send expense for approval; pull back expense; bundle timesheet week
+
+An expense is submitted and recalled through its submit and recall routes. A time sheet is bundled by week ending and unbundled by id. Time sheets have no submit or recall route here.
+
+## Time sheet commit and uncommit routes
 
 Lines 115-117
 
-Asked as: commit my timesheet; how to commit expense; undo commit; uncommit timesheet; approve amendment commit
+Asked as: commit timesheet; uncommit timesheet; lock time sheet; undo commit expense; approve time amendment commit
 
-Committers commit time sheets, expenses and time amendments through their commit routes. Time sheets and expenses also have an uncommit route. Time amendments have only commit.
+Committers commit time sheets, expenses and time amendments through their commit routes. Time sheets and expenses also have an uncommit route. Time amendments have a commit route only, with no uncommit route here.
 
-## Time sheet tallies come in four views
+## Legacy export routes use machine secrets, not user sign-in
 
-Lines 120-123
+Lines 133-136
 
-Asked as: timesheet totals; pending sheets count; approver tallies; shared sheets totals; my own tally
+Asked as: legacy export failing; export api secret; machine secret export; export without login; old export endpoint
 
-Time sheet tallies exist for the person's own sheets (uid), for pending sheets as approver, for approved sheets as approver, and for shared sheets as reviewer.
+The legacy export routes for time sheets, jobs and expenses do not use user sign-in. They use custom authentication with machine secrets.
 
-## Legacy export and radiator routes use machine secrets, not user sign-in
-
-Lines 133-139
-
-Asked as: legacy export failing; radiator login report; machine secret export; export without login; radiator access
-
-The legacy export routes for time sheets, jobs and expenses use machine-secret authentication, not user sign-in. The radiator login report routes do too, with the radiator role.
-
-## Purchase order approve, reject, cancel, close, convert, revise and group changes need expenses editing
+## Purchase order status changes need expenses editing on
 
 Lines 254-270
 
-Asked as: can't approve purchase order; PO reject greyed out; cannot close PO; revise PO blocked; group purchase orders fail
+Asked as: approve purchase order; reject PO; close purchase order; cancel PO; revise PO blocked; create PO group fails
 
-These purchase order actions go through the expenses editing check, so Turbo refuses them when the flag is off: approve, reject, cancel, close, make cumulative, revise, group preview and group create. Viewing purchase orders (pending, visible, search, approvers, groups) does not go through this check.
+Approving, rejecting, cancelling, closing, converting to cumulative and revising a purchase order, and creating or previewing a PO group, are refused when expenses editing is off. A signed-in user is also required. The other purchase order routes (lists, details, search, approvers, legacy create and update) do not have this flag check in these lines.
 
-## Branch hours report checks access by branch
+## Branch hours report checks branch access
 
-Lines 381-389
+Lines 382-390
 
-Asked as: branch hours report denied; can't see branch hours; branch report access; hours by branch blocked; branch permission error
+Asked as: branch hours report access; can't run branch hours; branch report denied; branch query parameter error; hours report branch permission
 
-Before the branch hours report, Turbo checks access with requireBranchHoursAccess using the branch query parameter. This file does not show who passes that check.
+The branch hours report needs a signed-in user. Turbo also checks access (requireBranchHoursAccess) against the branch given in the 'branch' query parameter before it runs the report.
+
+## Machine secrets and admin-only areas
+
+Lines 397-447
+
+Asked as: machine secret admin; delete rate sheet denied; claim detail forbidden; stats dashboard access; attachment audit permission
+
+Machine secret list and create routes, the stats dashboard, attachment audit, and currency, rate sheet and claim management are signed-in routes. The code comments say that machine secrets are admin only and that deleting a rate sheet is admin only. The claim detail route requires the admin claim. The checks themselves are in the handlers.

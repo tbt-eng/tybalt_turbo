@@ -305,6 +305,9 @@ export const navSections: NavSection[] = [
         canView: jobRequests(anyClaim("time", "job", "project_authorization")),
         buttons: [],
       },
+      // Every signed-in user sees every proposal. The count is the open
+      // proposals the user can decide.
+      { label: "Division Proposals", href: "/division-proposals", buttons: [] },
       {
         label: "Request Approvals",
         href: "/job-requests?queue=approval",

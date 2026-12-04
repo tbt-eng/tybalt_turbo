@@ -261,3 +261,27 @@ func expectedExpenseSettlementCount(t *testing.T, app *tests.TestApp) int {
 		  AND COALESCE(e.settled, '') = ''
 	`, dbx.Params{})
 }
+
+// Division proposals (issue 226): the count is the open proposals the user can
+// decide. The fixtures have two, on jobs that Tier Two manages and Tier TwoB
+// is the alternate manager of.
+func TestNavBadgesCountDecidableDivisionProposals(t *testing.T) {
+	app := testseed.NewSeededTestApp(t)
+	t.Cleanup(app.Cleanup)
+	hooks.AddHooks(app)
+	AddRoutes(app)
+
+	for email, want := range map[string]int{
+		"author@soup.com":       2, // procurement decides every proposal
+		"tier2@poapprover.com":  2, // manager
+		"tier2b@poapprover.com": 2, // alternate manager
+		"time@test.com":         0,
+		"noclaims@example.com":  0, // the proposer
+	} {
+		rec := performClaimsJSONRequest(t, app, http.MethodGet, "/api/nav/badges", authTokenForEmail(t, app, email), nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status %d; body=%s", email, rec.Code, rec.Body.String())
+		}
+		assertNavBadgeCount(t, decodeNavBadgeCounts(t, rec.Body.Bytes()), navDivisionProposalsHref, want)
+	}
+}

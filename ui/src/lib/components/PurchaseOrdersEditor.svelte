@@ -22,6 +22,8 @@
   import DSToggle from "$lib/components/DSToggle.svelte";
   import DsFileSelect from "$lib/components/DsFileSelect.svelte";
   import DsAutoComplete from "$lib/components/DSAutoComplete.svelte";
+  import DivisionProposalAction from "$lib/components/jobs/DivisionProposalAction.svelte";
+  import { divisionErrorCodes } from "$lib/divisionProposals";
   import { authStore } from "$lib/stores/auth";
   import { goto, invalidateAll } from "$app/navigation";
   import { resolve } from "$app/paths";
@@ -1174,6 +1176,10 @@
 </script>
 
 <!-- The editor and the revision form share these fields. -->
+{#snippet proposeDivision()}
+  <DivisionProposalAction job={item.job as string} division={item.division as string} />
+{/snippet}
+
 {#snippet divisionField()}
   {#if $divisions.index !== null}
     <DsAutoComplete
@@ -1183,6 +1189,9 @@
       fieldName="division"
       uiName="Division"
       required
+      errorAction={errors.division?.code === divisionErrorCodes.division
+        ? proposeDivision
+        : undefined}
     >
       {#snippet resultTemplate(item)}{item.code} - {item.name}{/snippet}
     </DsAutoComplete>
@@ -1199,6 +1208,7 @@
       uiName="Job"
       disabled={isChildPO}
       required={jobRequired}
+      errorAction={errors.job?.code === divisionErrorCodes.job ? proposeDivision : undefined}
     >
       {#snippet resultTemplate(item)}{formatJobLabel(item)}{/snippet}
     </DsAutoComplete>

@@ -17,6 +17,7 @@ const (
 	navExpenseSettlementHref     = "/expenses/settlement"
 	navExpenseUncommitQueueHref  = "/expenses/uncommit-requests"
 	navAbsorbProposalsHref       = "/absorb/proposals"
+	navDivisionProposalsHref     = "/division-proposals"
 )
 
 var navPendingPurchaseOrdersCountQuery string
@@ -160,6 +161,25 @@ func createGetNavBadgesHandler(app core.App) func(e *core.RequestEvent) error {
 			}
 			counts[navAbsorbProposalsHref] = absorbProposalsCount
 		}
+
+		// Open division proposals this user can decide: every one for
+		// procurement, else those on the jobs they manage or are the alternate
+		// manager of.
+		hasJob, err := utilities.HasClaim(app, e.Auth, "job")
+		if err != nil {
+			return e.Error(http.StatusInternalServerError, "failed to check job claim", err)
+		}
+		divisionProposalsCount, err := countNavRows(app, `
+			SELECT COUNT(*)
+			FROM job_division_proposals p
+			JOIN jobs j ON j.id = p.job
+			WHERE p.status = 'Open'
+			  AND ({:all} OR j.manager = {:uid} OR j.alternate_manager = {:uid})
+		`, dbx.Params{"all": hasJob, "uid": userID})
+		if err != nil {
+			return e.Error(http.StatusInternalServerError, "failed to count division proposals", err)
+		}
+		counts[navDivisionProposalsHref] = divisionProposalsCount
 
 		return e.JSON(http.StatusOK, counts)
 	}

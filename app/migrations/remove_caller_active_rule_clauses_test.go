@@ -157,7 +157,30 @@ func TestRemoveCallerActiveRuleClauses(t *testing.T) {
 	if _, err := core.NewMigrationsRunner(app, later).Up(); err != nil {
 		t.Fatal(err)
 	}
-	if got := allRules(t, app); !reflect.DeepEqual(got, after) {
+	// A later migration may add a collection with its own rules (issue 226
+	// adds job_division_proposals). Those rules are left out below; a rule of
+	// a collection that was already there must not change.
+	existing := map[string]bool{}
+	for key := range before {
+		existing[strings.SplitN(key, ".", 2)[0]] = true
+	}
+	added := map[string]bool{}
+	for key := range allRules(t, app) {
+		if _, ok := after[key]; !ok {
+			if existing[strings.SplitN(key, ".", 2)[0]] {
+				t.Fatalf("a later migration set %s", key)
+			}
+			added[key] = true
+		}
+	}
+	current := func() map[string]string {
+		rules := allRules(t, app)
+		for key := range added {
+			delete(rules, key)
+		}
+		return rules
+	}
+	if got := current(); !reflect.DeepEqual(got, after) {
 		t.Fatal("a later migration changed a rule")
 	}
 	names := make([]string, 0, len(callerActiveClauseCounts))
@@ -171,13 +194,13 @@ func TestRemoveCallerActiveRuleClauses(t *testing.T) {
 	if err := migration.Down(app); err != nil {
 		t.Fatal(err)
 	}
-	if got := allRules(t, app); !reflect.DeepEqual(got, before) {
+	if got := current(); !reflect.DeepEqual(got, before) {
 		t.Fatal("down did not restore the old rules")
 	}
 	if err := migration.Up(app); err != nil {
 		t.Fatal(err)
 	}
-	if got := allRules(t, app); !reflect.DeepEqual(got, after) {
+	if got := current(); !reflect.DeepEqual(got, after) {
 		t.Fatal("up after down did not give the new rules")
 	}
 }

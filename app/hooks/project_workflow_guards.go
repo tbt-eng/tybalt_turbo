@@ -154,6 +154,17 @@ func AddProjectWorkflowHooks(app core.App) {
 				return workflowError("user identity is retained in project authorization records")
 			}
 		}
+		// A division proposal keeps who proposed it and who declined it
+		// (issue 226). proposer is required, so PocketBase would refuse the
+		// delete anyway; decider is optional, so PocketBase would blank it on
+		// a declined proposal. Refuse both with one clear message.
+		count, err := e.App.CountRecords("job_division_proposals", dbx.Or(dbx.HashExp{"proposer": e.Record.Id}, dbx.HashExp{"decider": e.Record.Id}))
+		if err != nil {
+			return err
+		}
+		if count > 0 {
+			return workflowError("user identity is retained in division proposals")
+		}
 		// Refuse to delete a user who is the manager of any job.
 		//
 		// When a deleted record is referenced by a relation field without
@@ -184,7 +195,7 @@ func AddProjectWorkflowHooks(app core.App) {
 		//
 		// jobs.contact needs no equivalent here: recordInUse (client_setup.go)
 		// already refuses to delete a client contact that any job references.
-		count, err := e.App.CountRecords("jobs", dbx.HashExp{"manager": e.Record.Id})
+		count, err = e.App.CountRecords("jobs", dbx.HashExp{"manager": e.Record.Id})
 		if err != nil {
 			return err
 		}

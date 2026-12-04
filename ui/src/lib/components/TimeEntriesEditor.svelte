@@ -23,6 +23,8 @@
   import DsAutoComplete from "./DSAutoComplete.svelte";
   import DsActionButton from "./DSActionButton.svelte";
   import DsEditingDisabledBanner from "./DsEditingDisabledBanner.svelte";
+  import DivisionProposalAction from "./jobs/DivisionProposalAction.svelte";
+  import { divisionErrorCodes } from "$lib/divisionProposals";
   import Icon from "@iconify/svelte";
   import { globalStore } from "$lib/stores/global";
   import { authStore } from "$lib/stores/auth";
@@ -134,7 +136,9 @@
   let item = $state(untrack(() => data.item));
   const dateInputMax = dateInputMaxMonthsAhead(15);
 
-  // Track allowed division IDs for the selected job (null = show all divisions, empty Set = job has no allocations)
+  // The division IDs on the selected job (null = no job or not loaded, empty
+  // Set = job has no allocations). The picker still offers every division: one
+  // that is not on the job is marked, and choosing it offers to propose it.
   let jobDivisionIds = $state<Set<string> | null>(null);
   let jobHasNoAllocations = $derived(jobDivisionIds !== null && jobDivisionIds.size === 0);
   const associatedJobDivisionCodes = $derived.by(() => {
@@ -149,6 +153,12 @@
       .filter((code): code is string => !!code)
       .sort((a, b) => a.localeCompare(b));
   });
+  const divisionOffJob = $derived(
+    !!item.job && !!item.division && jobDivisionIds !== null && !jobDivisionIds.has(item.division),
+  );
+  const offJobDivisionCode = $derived(
+    divisionOffJob ? ($divisions.items.find((d) => d.id === item.division)?.code ?? "") : "",
+  );
   let jobAllocationsRequestId = 0;
 
   // Fetch job divisions when job changes
@@ -157,7 +167,7 @@
     if (!jobId || jobId === "") {
       // Invalidate any in-flight allocation request so stale responses are ignored.
       jobAllocationsRequestId++;
-      jobDivisionIds = null; // No job = show all divisions
+      jobDivisionIds = null; // No job = nothing to mark
       return;
     }
 
@@ -182,7 +192,7 @@
         if (allocationDivisionIds.length > 0) {
           jobDivisionIds = new Set(allocationDivisionIds);
         } else {
-          jobDivisionIds = new Set(); // Job has no allocations = empty set (will show no divisions)
+          jobDivisionIds = new Set(); // Job has no allocations = empty set
         }
       })
       .catch(() => {
@@ -490,6 +500,9 @@
   <!-- FIELDS VISIBLE ONLY FOR R or RT TimeTypes -->
   <!----------------------------------------------->
   {#if isWorkTime}
+    {#snippet proposeDivision()}
+      <DivisionProposalAction job={item.job as string} division={item.division as string} />
+    {/snippet}
     {#if $divisions.index !== null}
       <DsAutoComplete
         bind:value={item.division as string}
@@ -498,9 +511,14 @@
         fieldName="division"
         uiName="Division"
         required={requiredFields.has("division")}
-        filter={jobDivisionIds ? (div) => jobDivisionIds!.has(div.id) : undefined}
+        errorAction={errors.division?.code === divisionErrorCodes.division
+          ? proposeDivision
+          : undefined}
       >
-        {#snippet resultTemplate(item)}{item.code} - {item.name}{/snippet}
+        {#snippet resultTemplate(item)}{item.code} - {item.name}{jobDivisionIds &&
+          !jobDivisionIds.has(item.id)
+            ? " (not on this job)"
+            : ""}{/snippet}
       </DsAutoComplete>
     {/if}
     {#if $jobs.index !== null}
@@ -511,6 +529,7 @@
         fieldName="job"
         uiName="Job"
         required={requiredFields.has("job")}
+        errorAction={errors.job?.code === divisionErrorCodes.job ? proposeDivision : undefined}
       >
         {#snippet resultTemplate(item)}{formatJobLabel(item)}{/snippet}
       </DsAutoComplete>
@@ -520,9 +539,14 @@
         Associated divisions: {associatedJobDivisionCodes.join(", ")}
       </span>
     {/if}
-    {#if jobHasNoAllocations}
-      <span class="flex w-full gap-2 bg-red-200 text-red-600">
-        This job has no divisions. Contact an administrator.
+    {#if (jobHasNoAllocations || divisionOffJob) && errors.job?.code !== divisionErrorCodes.job && errors.division?.code !== divisionErrorCodes.division}
+      <span class="flex w-full flex-wrap items-center gap-2 bg-red-200">
+        <span class="text-red-600"
+          >{jobHasNoAllocations
+            ? "This job has no divisions."
+            : `Division ${offJobDivisionCode} is not on this job.`}</span
+        >
+        {#if item.division}{@render proposeDivision()}{/if}
       </span>
     {/if}
     {#if item.job && item.job !== "" && $rateRoles.index !== null}

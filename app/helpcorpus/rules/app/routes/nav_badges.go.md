@@ -1,100 +1,84 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/nav_badges.go","sha256":"a66034d28989d00a26af41c3dd4cc44f4a8417bd9a5d4781ce55d2229482f0d0","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/nav_badges.go","sha256":"c14b981c60d024e8984ac63adfa958c834a7ed810c1720e6ca6063e2826e1cd0","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/nav_badges.go
 
-## Pending purchase orders badge counts unapproved actionable POs
+## Nav badges require a signed-in user
 
-Lines 22-33
+Lines 44-46
 
-Asked as: pending PO count; unapproved purchase orders badge; POs waiting on me; purchase order badge number
+Asked as: unauthorized error nav badge; badges not loading when logged out; nav counts need sign in; navigation numbers missing signed out
 
-The pending purchase orders badge counts purchase orders that are unapproved and actionable by you now (is_unapproved_actionable_now = 1). It uses the shared purchase order visibility query with the "all" view for the signed-in user.
+Turbo refuses the navigation badge counts to anyone who is not signed in. The error message is "unauthorized".
 
-## Nav badges require sign-in
+## Pending time sheets badge counts sheets waiting on you
 
-Lines 43-45
+Lines 54-68
 
-Asked as: badge not loading logged out; nav counts without sign in; unauthorized badge error; badge request not signed in
+Asked as: time sheets waiting for my approval; timesheet count in menu; how many timesheets to approve; timesheet badge number wrong; sheets awaiting my sign off
 
-Turbo refuses a navigation badge request from a person who is not signed in. The message is "unauthorized".
+The pending time sheets badge counts time sheets where you are the approver (approver) and that are not yet approved (approved is empty). Each sheet counts once, and only sheets that have at least one time entry count.
 
-## Project workflow badges are added for every signed-in user
+## Pending expenses badge uses the pending-expenses filter
 
-Lines 48-50
+Lines 70-78
 
-Asked as: project badges missing; project workflow count showing; why do I see project numbers; project counts in nav
+Asked as: expense count in nav; how many expenses to review; pending expenses number wrong; expenses waiting on me; expense badge showing
 
-Turbo adds project workflow badge counts for every signed-in person before the other counts. Another function (addProjectWorkflowBadges) decides what they count, and this file does not show it.
+The pending expenses badge counts the expenses that the shared pending filter (wherePending) finds for you as the signed-in user. The filter itself is defined in another file.
 
-## Pending time sheets badge counts sheets awaiting you
+## Pending purchase orders badge counts actionable unapproved POs
 
-Lines 53-67
+Lines 80-88
 
-Asked as: timesheet approval count; sheets waiting for my approval; pending timesheets number; timesheet badge showing wrong count
+Asked as: PO badge number; purchase orders to approve count; why PO count is off; unapproved POs I can act on; PO menu number
 
-The pending time sheets badge counts time sheets where you are the approver and that are not yet approved (approved is empty). A time sheet counts only if it has at least one time entry, and it counts once however many entries it has.
+The pending purchase orders badge counts the purchase orders that are unapproved and that you can act on now (is_unapproved_actionable_now = 1). It uses the "all" purchase order visibility for you. The visibility rules are defined in another file.
 
-## Pending expenses badge uses the pending filter
+## Expense commit queue badge is for committers only
 
-Lines 69-77
+Lines 90-113
 
-Asked as: pending expense count; expenses waiting on me badge; expense badge number; why expense count is high
+Asked as: commit queue badge missing; why can't I see commit count; expenses to commit number; committer badge not showing; commit count in menu
 
-The pending expenses badge counts the expenses that match Turbo's pending-expense filter (wherePending) for you as the signed-in user. This file does not show what that filter contains.
+Only a committer (the commit claim) gets an expense commit queue badge. It counts expenses that are submitted, approved, not rejected and not committed.
 
-## Pending purchase orders badge is shown to every signed-in user
+## Commit queue skips unsettled foreign-currency account expenses
 
-Lines 79-87
+Lines 103-107
 
-Asked as: why I see PO count; purchase order number in menu; PO badge for everyone; badge showing POs without permission
+Asked as: foreign currency expense not counted; USD expense missing from commit count; on account expense not in badge; credit card expense not showing to commit; unsettled expense left out
 
-Every signed-in person gets the pending purchase orders count, with no claim needed. The count comes from the same visibility rules as the purchase order list.
+The commit queue badge leaves out an expense that is not in CAD, has payment type OnAccount or CorporateCreditCard, and is not yet settled. An expense with no currency counts as CAD. Such an expense enters the count once it is settled.
 
-## Expense commit queue badge only for committers
+## Expense settlement badge is for payables admins only
 
-Lines 89-93
+Lines 115-131
 
-Asked as: no commit queue badge; can't see commit count; commit badge missing; who sees commit queue number
+Asked as: settlement badge missing; payables expense count not showing; expenses to settle number; no settlement count for me; payables badge empty
 
-Only a committer (the commit claim) gets the expense commit queue badge. People without the claim get no count for it.
+Only payables admins (the payables_admin claim) get an expense settlement badge. It counts expenses that match the settlement queue condition (expenseSettlementQueueCondition, defined in another file) and are not yet settled.
 
-## Commit queue counts approved, uncommitted, submitted expenses
+## Uncommit requests badge is for admins only
 
-Lines 94-101
+Lines 133-147
 
-Asked as: expenses to commit count; commit queue total; approved expenses not committed; count of expenses to post
+Asked as: uncommit request count; uncommit badge not showing; how many uncommit requests; admin requests badge missing; uncommit notifications count
 
-The commit queue badge counts expenses that are submitted, approved, not committed and not rejected. It counts expenses from all staff, not only your own.
+Only admins (the admin claim) get an expense uncommit requests badge. It counts the uncommit requests with status 'pending'.
 
-## Commit queue excludes unsettled foreign-currency card and on-account expenses
+## Absorb proposals badge is for absorb staff only
 
-Lines 102-106
+Lines 149-163
 
-Asked as: foreign currency expense missing from commit; USD expense not in queue; on account expense hidden; corporate card expense not counted
+Asked as: absorb badge missing; absorb count not showing; absorb proposal number in menu; no absorb notification; absorb requests waiting
 
-The commit queue badge leaves out an expense when its currency is not CAD, its payment type is OnAccount or CorporateCreditCard, and it is not yet settled. An expense with no currency counts as CAD, so it stays in the queue. Once the expense is settled, it counts.
+Only staff with absorb access (the absorb claim) get an absorb proposals badge. It counts the absorb proposals with status 'pending'.
 
-## Expense settlement badge only for payables admins
+## Division proposals badge depends on procurement or job manager role
 
-Lines 114-130
+Lines 165-182
 
-Asked as: settlement badge missing; payables admin count; expenses to settle number; no settlement count showing
+Asked as: proposals badge number wrong; open proposals count; why I see proposal count; proposal badge for my jobs; procurement proposal count not showing
 
-Only a person with the payables_admin claim gets the expense settlement badge. It counts expenses that meet the settlement queue condition (expenseSettlementQueueCondition) and are not yet settled.
-
-## Uncommit requests badge only for admins
-
-Lines 132-146
-
-Asked as: uncommit request count; uncommit badge missing; pending uncommit requests; admin uncommit number
-
-Only an admin (the admin claim) gets the expense uncommit requests badge. It counts the requests whose status is 'pending'.
-
-## Absorb proposals badge only for staff with absorb access
-
-Lines 148-162
-
-Asked as: absorb badge missing; absorb proposal count; pending absorb requests; no absorb count in nav
-
-Only staff with absorb access (the absorb claim) get the absorb proposals badge. It counts the absorb proposals whose status is 'pending'.
+The division proposals badge counts the proposals with status 'Open'. Procurement (the job claim) sees every open proposal. Anyone else sees only the open proposals on jobs where they are the manager or the alternate manager. Every signed-in user gets this badge.

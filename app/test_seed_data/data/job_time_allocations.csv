@@ -31,3 +31,5 @@ created,division,hours,id,job,updated
 ,0vqgq5fktoen3rr,10,alwiprpt0000013,jobwiprpt000013,
 2026-09-30 00:00:00.000Z,fy4i9poneukvq9u,10,pawflegacyalloc,pawflegacy00001,2026-09-30 00:00:00.000Z
 2026-11-30 00:00:00.000Z,vccd5fo56ctbigh,0,zerohoursalloc1,test_job_w_rs,2026-11-30 00:00:00.000Z
+2026-12-01 00:00:00.000Z,fy4i9poneukvq9u,0,jdpalloc0000001,jdpactive000001,2026-12-01 00:00:00.000Z
+2026-12-01 00:00:00.000Z,fy4i9poneukvq9u,0,jdpalloc0000002,jdpclosed000001,2026-12-01 00:00:00.000Z

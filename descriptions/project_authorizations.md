@@ -1539,6 +1539,51 @@ and submission required it. Since issue 220 the approver answers it instead.
 - Project-value changes on existing jobs never involved the answer and still
   don't. The printed Project Authorization does not show it.
 
+### Division proposals (issue 226)
+
+Time entries, time amendments, expenses and POs are refused when their
+division is not on their job (`validateDivisionAllocatedToJob`). Any signed-in
+user may now propose the division instead of asking outside Turbo.
+
+- **Who decides:** whoever may change the job's divisions:
+  `jobDivisionEditor` (app/routes/job_upsert_api.go), the job's manager, its
+  alternate manager and holders of `job`. The job editor uses the same check.
+  For them the editor button reads **Add this division** and adds it at once,
+  with no proposal and no email.
+- **Proposing:** `POST /api/division_proposals` with `job` and `division`. It
+  is refused when the job is Closed or Cancelled, the division is inactive or
+  already on the job, or an open proposal exists. The last is a 409 whose
+  `data.proposal.data` is the open proposal, and its message names who asked
+  and who can decide; the partial unique index turns a race into the same
+  refusal. Nothing holds the refused entry: the user saves it again.
+- **Accepting:** `/accept` runs in one transaction: the proposal is still
+  open, the user may decide, the job-editing switch is on, the job is not
+  Closed or Cancelled and the division is active; then it inserts the
+  `job_time_allocations` row with 0 hours if missing, marks the job for
+  writeback and deletes the proposal. A second accept or decline gets 404
+  `proposal_settled`. Nothing records who proposed or accepted.
+- **Declining:** `/decline` requires a reason and keeps the row as
+  `Declined` with `decider`, `decided` and `decline_reason`. A declined
+  division can be proposed again.
+- **Other routes:** `settleDivisionProposals` deletes the open proposal of a
+  division that the job editor adds and sends the proposer the accepted email,
+  in the editor's transaction. Job create and request creation make new jobs,
+  which have no proposals. Closing or cancelling a job leaves its proposals
+  for a decider to decline.
+- **Emails:** `job_division_proposed` to the manager and alternate manager,
+  never to procurement, whose queue is the list and its count;
+  `job_division_accepted` and `job_division_declined` to the proposer. The
+  migration switches them on in `app_config.notifications`, like the other
+  workflow emails.
+- **Reading:** the collection's list and view rules allow every signed-in
+  user; create, update and delete have no rule. `GET /api/division_proposals`
+  (`?status=open|declined`), `/check` (for the editors) and `/for_job` (for
+  the job page) add names, `can_decide` and the message. The nav count
+  (`/division-proposals`) is the open proposals the user can decide: all of
+  them for procurement.
+- **Users:** `proposer` and `decider` have no cascade, so the user-delete
+  guard refuses to delete a user that a proposal names.
+
 ### New Table: `job_request_allocations`
 
 This table stores proposed hours by division before a job exists. The existing

@@ -4361,6 +4361,70 @@
       "x-groups": [
         "test-full"
       ]
+    },
+    {
+      "name": "job_division_proposals",
+      "path": "data/job_division_proposals.csv",
+      "schema": {
+        "fields": [
+          {
+            "name": "created",
+            "type": "string",
+            "x-sqlite-type": "TEXT"
+          },
+          {
+            "name": "decided",
+            "type": "string",
+            "x-sqlite-type": "TEXT"
+          },
+          {
+            "name": "decider",
+            "type": "string",
+            "x-sqlite-type": "TEXT"
+          },
+          {
+            "name": "decline_reason",
+            "type": "string",
+            "x-sqlite-type": "TEXT"
+          },
+          {
+            "name": "division",
+            "type": "string",
+            "x-sqlite-type": "TEXT"
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "x-sqlite-type": "TEXT"
+          },
+          {
+            "name": "job",
+            "type": "string",
+            "x-sqlite-type": "TEXT"
+          },
+          {
+            "name": "proposer",
+            "type": "string",
+            "x-sqlite-type": "TEXT"
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "x-sqlite-type": "TEXT"
+          },
+          {
+            "name": "updated",
+            "type": "string",
+            "x-sqlite-type": "TEXT"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ]
+      },
+      "x-groups": [
+        "test-full"
+      ]
     }
   ]
 }

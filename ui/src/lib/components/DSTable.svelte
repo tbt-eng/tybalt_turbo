@@ -14,6 +14,8 @@
     // The order of the first click. Defaults to ascending; amounts usually
     // start largest first.
     firstSort?: "ascending" | "descending";
+    // False for a column that the table is not sorted by, such as actions.
+    sortable?: boolean;
   }
 </script>
 
@@ -90,15 +92,19 @@
       <thead class="bg-neutral-100">
         <tr>
           {#each columns as column (column.id)}
-            <th scope="col" class={headerClass(column)} aria-sort={ariaSort(column)}>
-              <button
-                type="button"
-                onclick={() => sort(column)}
-                class={column.rowHeader ? "whitespace-nowrap hover:underline" : "hover:underline"}
-                >{column.label}
-                {column.id === sortColumn ? (ascending ? "↑" : "↓") : ""}</button
-              >
-            </th>
+            {#if column.sortable === false}
+              <th scope="col" class={headerClass(column)}>{column.label}</th>
+            {:else}
+              <th scope="col" class={headerClass(column)} aria-sort={ariaSort(column)}>
+                <button
+                  type="button"
+                  onclick={() => sort(column)}
+                  class={column.rowHeader ? "whitespace-nowrap hover:underline" : "hover:underline"}
+                  >{column.label}
+                  {column.id === sortColumn ? (ascending ? "↑" : "↓") : ""}</button
+                >
+              </th>
+            {/if}
           {/each}
         </tr>
       </thead>

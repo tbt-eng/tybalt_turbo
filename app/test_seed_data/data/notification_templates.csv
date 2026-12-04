@@ -252,3 +252,29 @@ Records: {{.Records}}
 {{.Comment}}
 
 {{.ActionURL}}",2026-11-24 16:00:00.000Z
+job_division_accepted,2026-12-04 00:00:00.000Z,Tells the proposer that their division is now on the job,,jdivaccepted000,Division added: {{.DivisionCode}} on job {{.JobNumber}},"Hello {{.RecipientName}},
+
+{{.UserName}} added division {{.DivisionCode}} ({{.DivisionName}}) to job {{.JobNumber}}, as you proposed. You can now save your entry again.
+
+View the job here:
+
+{{.ActionURL}}",2026-12-04 00:00:00.000Z
+job_division_declined,2026-12-04 00:00:00.000Z,Tells the proposer that their division proposal was declined and why,,jdivdeclined000,Division declined: {{.DivisionCode}} on job {{.JobNumber}},"Hello {{.RecipientName}},
+
+{{.UserName}} declined your proposal to add division {{.DivisionCode}} ({{.DivisionName}}) to job {{.JobNumber}} for the following reason:
+
+{{.DeclineReason}}
+
+View your declined proposals here:
+
+{{.ActionURL}}",2026-12-04 00:00:00.000Z
+job_division_proposed,2026-12-04 00:00:00.000Z,Asks a job's manager and alternate manager to add a proposed division,,jdivproposed000,Division proposed: {{.DivisionCode}} on job {{.JobNumber}},"Hello {{.RecipientName}},
+
+{{.UserName}} has asked for division {{.DivisionCode}} ({{.DivisionName}}) to be added to job {{.JobNumber}}. Until it is added, they cannot record time, expenses or purchase orders on this job with that division.
+
+Job: {{.JobNumber}}
+Description: {{.JobDescription}}
+
+Accept or decline the proposal here:
+
+{{.ActionURL}}",2026-12-04 00:00:00.000Z
