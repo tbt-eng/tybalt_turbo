@@ -143,6 +143,7 @@ export type ExpenseCommitQueueRow = {
   settler_name: string;
   date: string;
   description: string;
+  payment_type: string;
   attachment: string;
   allowance_str: string;
   job_number: string;

@@ -18,6 +18,7 @@
   import DSCard from "$lib/components/DSCard.svelte";
   import DSCardGrid from "$lib/components/DSCardGrid.svelte";
   import DSCollapsible from "$lib/components/DSCollapsible.svelte";
+  import DSFilterChips from "$lib/components/DSFilterChips.svelte";
   import DSCurrencyInput from "$lib/components/DSCurrencyInput.svelte";
   import DSDateInput from "$lib/components/DSDateInput.svelte";
   import DSDefaultPin from "$lib/components/DSDefaultPin.svelte";
@@ -109,6 +110,13 @@
   let rateChoice = $state("choose");
   let tokens = $state(["civil", "survey"]);
   let pickedIds = $state(["1"]);
+  // DSFilterChips: Fuel Card has no items, so hideEmpty hides it until selected.
+  const filterChipOptions = [
+    { id: "expense", label: "Expense", count: 14 },
+    { id: "mileage", label: "Mileage", count: 3 },
+    { id: "fuel", label: "Fuel Card", count: 0 },
+  ];
+  let filterChipsSelected = $state<string[]>(["mileage"]);
   let amount = $state<number | string>(1250);
   let currency = $state("");
   let pinned = $state(false);
@@ -816,6 +824,14 @@
           >
             {#snippet label(item)}{item.name}{/snippet}
           </DSChipPicker>
+        </DSCard>
+        <DSCard title="DSFilterChips (hideEmpty)">
+          <DSFilterChips
+            options={filterChipOptions}
+            bind:selected={filterChipsSelected}
+            label="Sample type filter"
+            hideEmpty
+          />
         </DSCard>
         <DSCard title="DSCurrencyInput" span={2}>
           <DSCurrencyInput bind:amount bind:currency {errors} />

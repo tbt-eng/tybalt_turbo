@@ -37,6 +37,7 @@ Full rationale and component APIs: ../descriptions/ui_design_system.md.
 | Large search or question bar        | DSLargeInput                                                                                                                           |
 | Tabs                                | DSTabBar                                                                                                                               |
 | Lists of records                    | DSList / DSSearchList                                                                                                                  |
+| Filter a list by kind (multi)       | DSFilterChips in DSList's `filters` snippet (a chip with a count for each kind)                                                        |
 | Sortable table of records           | DSTable (title bar, sortable headers, sticky name column, striped rows)                                                                |
 | Inputs                              | DSTextInput, DSSelector, DSAutoComplete, DSDateInput, DSCurrencyInput, DSToggle, DsCheck, DsFileSelect, DSLocationPicker, DSTokenInput |
 | Mark a required field               | `required` on the DS input; DSRequiredMark in a hand-written label; DSRequiredLegend at the top of the form                            |

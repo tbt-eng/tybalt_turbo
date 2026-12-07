@@ -39,6 +39,17 @@ Committers see **Commit Queue**. It lists each approved expense that is ready.
 
 Turbo commits the expense at once. A commit is final.
 
+## Filter the queue by payment type
+
+The chips under the search box on **Commit Queue** show how many expenses of each payment type wait.
+
+- Select a chip to show only that payment type.
+- Select more chips to add their types.
+- Select a selected chip to remove its type.
+- Select **Clear** to show all expenses.
+
+Turbo keeps your selection after each commit.
+
 ## Close the PO after a commit
 
 After a commit, Turbo can offer to close the expense's PO. It must be an Active Recurring or Cumulative PO that you can close, with no other expense waiting for approval or commitment.

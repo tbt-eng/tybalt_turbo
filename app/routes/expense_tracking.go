@@ -271,6 +271,7 @@ func createExpenseCommitQueueHandler(app core.App) func(e *core.RequestEvent) er
                 END AS phase,
                 e.date,
                 e.description,
+                e.payment_type,
                 COALESCE(ed.attachment, '') AS attachment,
                 TRIM(
                     (CASE WHEN e.allowance_types LIKE '%"Breakfast"%' THEN 'Breakfast ' ELSE '' END) ||

@@ -2658,6 +2658,7 @@ type expenseCommitQueueRow struct {
 	Rejected    string `json:"rejected"`
 	Committed   string `json:"committed"`
 	Description string `json:"description"`
+	PaymentType string `json:"payment_type"`
 	Attachment  string `json:"attachment"`
 }
 
@@ -2802,6 +2803,50 @@ func TestExpenseCommitQueue_ReturnsDescriptionAndAttachment(t *testing.T) {
 			}
 			if row.Approved == "" {
 				t.Fatalf("approved unexpectedly empty for row %q", row.ID)
+			}
+		},
+	}
+
+	scenario.Test(t)
+}
+
+// The commit queue page filters its rows by payment type, so each row must
+// carry it.
+func TestExpenseCommitQueue_ReturnsPaymentType(t *testing.T) {
+	commitToken, err := testutils.GenerateRecordToken("users", "fakemanager@fakesite.xyz")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	scenario := tests.ApiScenario{
+		Name:   "commit queue includes payment type",
+		Method: http.MethodGet,
+		URL:    "/api/expenses/commit_queue",
+		Headers: map[string]string{
+			"Authorization": commitToken,
+		},
+		ExpectedStatus: http.StatusOK,
+		ExpectedContent: []string{
+			`"payment_type":"OnAccount"`,
+		},
+		TestAppFactory: testutils.SetupTestApp,
+		AfterTestFunc: func(t testing.TB, _ *tests.TestApp, res *http.Response) {
+			rows := decodeExpenseCommitQueueRows(t, res)
+
+			for id, want := range map[string]string{
+				"eqhozipupteogp8": "OnAccount",
+				"b4o6xph4ngwx4nw": "CorporateCreditCard",
+				"payvisfxexp0001": "Expense",
+			} {
+				row := expenseCommitQueueRowByID(t, rows, id)
+				if row.PaymentType != want {
+					t.Fatalf("payment_type of %q = %q, want %q", id, row.PaymentType, want)
+				}
+			}
+			for _, row := range rows {
+				if row.PaymentType == "" {
+					t.Fatalf("queue row %q has an empty payment_type", row.ID)
+				}
 			}
 		},
 	}

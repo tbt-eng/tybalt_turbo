@@ -1,172 +1,100 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/expense_tracking.go","sha256":"9a66cedfaece15a246f920d40b973bf5ce331111ad4075b48ee86ee647911a68","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/expense_tracking.go","sha256":"5d285cd3ef15ceb88285e160c9dc0ba8d9f82abe3bc798e1363a10895538ceab","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/expense_tracking.go
+
+## Week-ending counts include placeholder payroll ID expense count
+
+Lines 13-17
+
+Asked as: placeholder payroll id count; generated payroll id; week ending count wrong; placeholder staff expenses
+
+Each committed week-ending row in the expense tracking counts shows how many committed expenses it has (committed_count). It also shows how many of those expenses belong to staff whose admin profile payroll ID is a generated placeholder (placeholder_payroll_id_expense_count). Turbo decides what counts as a placeholder with the GeneratedPayrollPlaceholderSQLCondition function in another file.
 
 ## Who can view expense tracking
 
 Lines 19-54
 
-Asked as: who can see expense tracking; no access to expense tracking; expense tracking permission denied; cannot open expense tracking page
+Asked as: can't see expense tracking; not authorized expense tracking; no access to expense report; expense tracking permission
 
-Staff with the report claim, the commit claim (committers) or the admin claim can view expense tracking. Everyone else gets the message "you are not authorized to view expense tracking".
+Staff with the report claim, the commit claim (a committer) or the admin claim can view expense tracking. Everyone else gets the message "you are not authorized to view expense tracking". This check applies to both the weekly counts and the weekly expense list.
 
 ## Only committers can view the expense commit queue
 
 Lines 56-75
 
-Asked as: expense commit queue not allowed; cannot open commit queue; commit queue access denied; who can commit expenses
+Asked as: commit queue access denied; can't see commit queue; not authorized commit queue; who can commit expenses
 
-Only a committer (the commit claim) can view the expense commit queue. Report holders and admins without the commit claim get the message "you are not authorized to view the expense commit queue".
+Only a committer (the commit claim) can view the expense commit queue. Report-claim and admin-claim holders without the commit claim get "you are not authorized to view the expense commit queue".
 
 ## Committed expense counts by committed week ending
 
-Lines 84-94
+Lines 84-101
 
-Asked as: committed expenses by week; expense totals per week; weekly expense counts; week ending expense summary
+Asked as: committed expenses by week; weekly expense totals; expenses per week ending; newest week expenses
 
-Expense tracking counts committed expenses for each committed week ending (committed_week_ending), newest week first. It skips expenses that have no committed value or no committed week ending.
+Expense tracking counts committed expenses for each committed week ending, newest week first. It counts only expenses with a committed value and a committed week ending. Each week also shows how many of those expenses belong to staff whose admin profile payroll ID is a generated placeholder (judged by GeneratedPayrollPlaceholderSQLCondition).
 
-## Count of expenses with placeholder payroll ID
+## Committed week-ending list leaves settler name blank
 
-Lines 88-90
+Lines 105-148
 
-Asked as: placeholder payroll ID; fake payroll number; generated payroll id count; staff missing real payroll number
+Asked as: settler name blank; who settled expense missing; settled by empty; no settler on week list
 
-Each week's count also gives how many of its expenses belong to staff whose payroll ID in the admin profile is a generated placeholder (placeholder_payroll_id_expense_count). The test is GeneratedPayrollPlaceholderSQLCondition, defined in another file.
+The committed expense list for a week ending does not look up who settled an expense. Its settler name (settler_name) is always empty there. Only the commit queue fills in the settler name.
 
-## Expense tracking counts fail with a query error
+## Committed expense list for a week ending needs report, commit or admin access
 
-Lines 96-101
+Lines 150-155
 
-Asked as: expense tracking error; expense counts not loading; failed to execute query expenses; expense report query failed
+Asked as: week ending expenses forbidden; can't fetch committed expenses; weekly expense list denied; week list not authorized
 
-When the query for committed expense counts fails, Turbo returns the error "failed to execute query". Otherwise it returns one row per committed week ending, each with the committed count and the placeholder payroll ID count.
+Only staff with the report, commit or admin claim can fetch the committed expenses for one committed week ending. Turbo runs this check before it checks the date. Anyone else gets 'you are not authorized to view expense tracking'.
 
-## Weekly committed expense list is for report, commit or admin holders
-
-Lines 152-155
-
-Asked as: weekly committed list access; who can view weekly expenses; weekly expense list not authorized; committed list permission
-
-The weekly list of committed expenses runs the same viewer check as expense tracking. A person without the report, commit or admin claim gets "you are not authorized to view expense tracking" and no list.
-
-## Weekly expense list needs a valid date
+## Committed expense list for one week ending needs a valid date
 
 Lines 157-163
 
-Asked as: week ending date missing; wrong date format expenses; committedWeekEnding required; expense week date error
+Asked as: committedWeekEnding required; bad week ending date; date format error expenses; week ending missing
 
-The list of committed expenses for a week requires a committed week ending in the form YYYY-MM-DD. If it is missing, Turbo says "committedWeekEnding is required". If the format is wrong, Turbo says "invalid date format (YYYY-MM-DD)".
+The list of committed expenses for a week requires a committedWeekEnding value in the path. An empty value gives "committedWeekEnding is required". A value that is not a YYYY-MM-DD date gives "invalid date format (YYYY-MM-DD)".
 
-## Weekly expense list contents and order
+## Committed expense list contents and order
 
 Lines 165-229
 
-Asked as: expenses for the whole week; weekly list everyone's expenses; expense list sort order; all staff expenses for week
+Asked as: committed expense list order; expenses for a week sorted; week list approver committer; allowance shows breakfast lunch
 
-The weekly list shows every committed expense in the organization with that committed week ending, not only the viewer's own. It sorts by staff surname, given name, then expense date.
+The list for a committed week ending returns every committed expense with that committed week ending, across the whole organization. Rows are sorted by the employee's surname, given name, then expense date. Each row shows the names of the approver, committer and rejector, the job, client, division, vendor, category, PO number and attachment. Allowance types show as a text of Breakfast, Lunch, Dinner and Lodging.
 
-## Allowance types shown as text
-
-Lines 187-192
-
-Asked as: allowance text order; meals listed on expense; breakfast lunch dinner text; which allowances show
-
-Turbo builds the allowance text (allowance_str) from the expense's allowance types. It lists Breakfast, Lunch, Dinner and Lodging in that fixed order, separated by spaces.
-
-## Currency defaults to CAD when missing
+## Currency defaults to CAD in expense lists
 
 Lines 205-211
 
-Asked as: currency missing on expense; expense shows CAD by default; zero settled total; no exchange rate expense
+Asked as: expense shows CAD; missing currency expense; no currency on expense; settled total zero
 
-When an expense has no matching currency, Turbo reports currency code CAD, symbol CAD and rate 1. The settled total shows 0 when it is empty.
+When an expense has no currency record, the list shows currency code CAD, symbol CAD and rate 1. Settled total shows 0 when the expense has no settled total.
 
-## Weekly committed expense list fails with a query error
+## Expense commit queue contents
 
-Lines 231-238
+Lines 250-308
 
-Asked as: weekly expense list error; committed expenses won't load; week expenses query failed; weekly list not loading
+Asked as: what goes in commit queue; expenses to commit list; approved expenses waiting to commit; why expense not in queue
 
-When the query for the weekly list of committed expenses fails, Turbo returns the error "failed to execute query". Otherwise it returns the matching committed expenses for the requested week ending.
-
-## Commit queue needs the commit claim, not report or admin
-
-Lines 245-248
-
-Asked as: report user cannot commit; admin cannot open commit queue; need commit permission; commit queue not authorized
-
-Before it builds the expense commit queue, Turbo checks for the commit claim (committer). A report or admin holder without the commit claim gets "you are not authorized to view the expense commit queue".
-
-## Commit queue shows blank names when a person is missing
-
-Lines 254-265
-
-Asked as: blank name in commit queue; missing approver name; no name shown on expense; empty committer field
-
-In the expense commit queue, a missing submitter name (given_name, surname) shows as blank. A missing approver, committer, rejector or settler name also shows as blank. Missing approver and committer IDs show as an empty string.
-
-## Commit queue shows who settled the expense
-
-Lines 265-265
-
-Asked as: who settled expense; settler name missing; settled by which person; who paid the expense queue
-
-Each commit queue row names the person who settled the expense (settler_name). The weekly committed list does not include that name.
-
-## Commit queue rows carry a phase label
-
-Lines 266-271
-
-Asked as: expense status label; approved or submitted status; what phase is expense; expense stage in queue
-
-Each commit queue row gets a phase (phase). It is 'Committed' when the expense has a committed value. Otherwise it is 'Approved' when approved is set, 'Submitted' when it is submitted but not approved, and 'Unsubmitted' in every other case. The queue only selects approved, uncommitted expenses, so its rows show 'Approved'.
-
-## Commit queue shows allowances as text
-
-Lines 274-280
-
-Asked as: allowances in commit queue; meal allowance text queue; attachment blank in queue; allowance column empty
-
-Each commit queue row lists the expense's allowance types as one text (allowance_str). It joins Breakfast, Lunch, Dinner and Lodging in that order, separated by spaces. A type the expense does not have is left out. The attachment shows blank when the expense has no attachment document.
-
-## Commit queue defaults for job, client and purchase order
-
-Lines 281-283
-
-Asked as: blank job number queue; no client shown on expense; missing PO number; job description empty
-
-In the commit queue, the job number, job description, client name and PO number show as blank when the expense has none. The client comes from the expense's job.
-
-## Commit queue currency and settled total defaults
-
-Lines 284-292
-
-Asked as: no currency symbol queue; rate shows 1; settled total zero queue; PO blank on expense
-
-In the commit queue, a missing currency shows as code 'CAD' and symbol 'CAD'. Its icon and rate date are blank, and its rate is 1. A missing settled total (settled_total) shows as 0. The PO number shows blank when the expense has no purchase order.
-
-## Commit queue lists approved, uncommitted expenses
-
-Lines 304-307
-
-Asked as: why expense not in queue; expenses missing from commit queue; which expenses appear to commit; approved expenses list
-
-The expense commit queue lists only expenses that are submitted and approved, and not committed or rejected.
+The commit queue lists expenses that are submitted, approved, not rejected and not yet committed. Rejected expenses and unapproved expenses are left out.
 
 ## Foreign-currency card and on-account expenses wait for settlement
 
-Lines 308-312
+Lines 309-313
 
-Asked as: foreign currency expense missing; on account expense not showing; credit card expense hidden; waiting for settlement expense
+Asked as: foreign currency expense missing from queue; credit card expense not showing; on account expense not in queue; unsettled expense hidden
 
-The commit queue leaves out expenses in a currency other than CAD, with payment type OnAccount or CorporateCreditCard, that have no settlement yet. They appear after they are settled. An expense with no currency counts as CAD, so it is not held back.
+An expense is left out of the commit queue when its currency is not CAD, its payment type is OnAccount or CorporateCreditCard, and it has no settlement (settled is empty). It appears in the queue once it is settled. Expenses with no currency count as CAD and are not held back.
 
 ## Commit queue sort order
 
-Lines 313-320
+Lines 314-320
 
-Asked as: commit queue order; queue sorted by name; expense list sorting; who shows first in queue
+Asked as: commit queue order; queue sorted by name; commit list sorting; employee name order queue
 
-The commit queue sorts by staff surname, then given name. The sort also has a phase ordering, but the filter leaves only approved expenses.
+The commit queue sorts by surname and then given name of the employee. The phase ordering in the sort puts approved expenses first, and every expense in the queue is in that phase.

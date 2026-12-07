@@ -379,6 +379,20 @@ page's main action for the group, once for each press.
 
 Picks several records from a search index. Each chosen record is a `DsLabel` chip with a remove button, and one `DSAutoComplete` under the chips adds more; a chosen record leaves the search results. The caller owns the list: it gives `ids`, `add` and `remove`, and a `label` snippet for the chip and the result text. `filter` limits what the search offers. The job editor and the project request form use it for the divisions on a job. Use it for a set of records, not rows of single pickers with a remove button each, which put a Clear and a Remove side by side.
 
+#### `DSFilterChips`
+
+A row of pill chips that narrows a list to some kinds of item, such as the payment types on the expense commit queue. Each chip shows its label and a count that the caller computes. Nothing selected means no filter. Selecting a chip adds its kind; selecting it again removes it. A selected chip is blue with a check and has `aria-pressed="true"`. **Clear** shows while any chip is selected. `hideEmpty` hides a chip whose count is 0 unless it is selected, so it can still be unselected. `onchange` fires only on the person's change, so a page can keep the selection in the URL. Put it in `DSList`'s `filters` snippet, a full-width line under the search box. `DSList`'s `empty` snippet replaces `emptyMessage` when a message needs a control, such as one that clears the filter.
+
+```ts
+{
+  options: { id: string; label: string; count: number }[];
+  selected?: string[];               // $bindable, in the order of options
+  label: string;                     // the group's accessible name
+  hideEmpty?: boolean;
+  onchange?: (selected: string[]) => void;
+}
+```
+
 #### `DSCodeBlock`
 
 Preformatted text, such as JSON, in a bordered box that scrolls past 24rem, with a `DSCopyButton` at the top right. It renders the text as text, never as HTML, so it is safe for data that came from outside Turbo, such as a rejected radiator report.

@@ -32,6 +32,8 @@
     line3,
     actions,
     searchBarExtra,
+    filters,
+    empty,
     inListHeaderExtra,
   }: {
     items: T[];
@@ -68,6 +70,12 @@
     actions?: Snippet<[T]>;
     stripeKey?: (item: T) => string;
     searchBarExtra?: Snippet;
+    // A full-width line under the search box and searchBarExtra, for filter
+    // controls such as DSFilterChips. Shown only with the search bar.
+    filters?: Snippet;
+    // Shown in place of emptyMessage when nothing matches, for a message
+    // that needs a control, such as one that clears a filter.
+    empty?: Snippet;
     // Sits at the far right of the inListHeader row. Use it for page help on a
     // list that has no search bar.
     inListHeaderExtra?: Snippet;
@@ -222,6 +230,8 @@
     <li
       data-listbar
       class="col-span-3 flex items-center gap-x-2 p-2 max-[639px]:flex-wrap max-[639px]:gap-2"
+      class:flex-wrap={filters !== undefined}
+      class:gap-y-2={filters !== undefined}
       class:bg-neutral-200={!!stripeMap}
     >
       <input
@@ -245,6 +255,9 @@
       {/if}
       {#if searchBarExtra}
         {@render searchBarExtra()}
+      {/if}
+      {#if filters}
+        <div class="basis-full">{@render filters()}</div>
       {/if}
     </li>
   {/if}
@@ -297,6 +310,16 @@
     {/each}
   {/snippet}
 
+  {#snippet emptyRow()}
+    <li class="col-span-3 p-3 text-neutral-600">
+      {#if empty}
+        {@render empty()}
+      {:else}
+        {emptyMessage ?? "No matching items."}
+      {/if}
+    </li>
+  {/snippet}
+
   {#if groupField !== undefined}
     {#each groupKeys as group}
       {#if groupHeader !== undefined}
@@ -316,13 +339,13 @@
         </li>
       {/if}
     {/each}
-    {#if groupKeys.length === 0 && emptyMessage !== undefined}
-      <li class="col-span-3 p-3 text-neutral-600">{emptyMessage}</li>
+    {#if groupKeys.length === 0 && (emptyMessage !== undefined || empty !== undefined)}
+      {@render emptyRow()}
     {/if}
   {:else}
     {@render itemList(visibleItems)}
-    {#if processedItems.length === 0 && (canPaginate || emptyMessage !== undefined)}
-      <li class="col-span-3 p-3 text-neutral-600">{emptyMessage ?? "No matching items."}</li>
+    {#if processedItems.length === 0 && (canPaginate || emptyMessage !== undefined || empty !== undefined)}
+      {@render emptyRow()}
     {/if}
   {/if}
 </ul>
