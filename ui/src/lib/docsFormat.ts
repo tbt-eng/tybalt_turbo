@@ -178,6 +178,7 @@ const childDocPages: Record<string, { parent: string; label: string }> = {
   "rate-sheet-periods": { parent: "rate-sheets", label: "Periods" },
   "rate-sheet-absorb": { parent: "rate-sheets", label: "Duplicates" },
   "rate-sheet-codes": { parent: "rate-sheets", label: "Codes and names" },
+  "rate-sheet-activation": { parent: "rate-sheets", label: "Activate" },
   "rate-sheet-delete": { parent: "rate-sheets", label: "Delete" },
   "absorb-suggestions": { parent: "absorb-proposals", label: "Suggestions" },
   "absorb-history": { parent: "absorb-proposals", label: "History" },

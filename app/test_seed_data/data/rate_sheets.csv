@@ -66,3 +66,5 @@ active,based_on,code,created,effective_date,id,name,reason,request,revision,upda
 0,rsdelbased00001,2026-11-00033,2026-11-20 00:00:00.000Z,2026-01-01,rsdelchild00001,Delete Child,,,0,2026-11-20 00:00:00.000Z
 0,,2026-11-00035,2026-11-20 00:00:00.000Z,2026-01-01,rsdelnamechg001,Delete Name History,,,0,2026-11-20 00:00:00.000Z
 0,,2026-11-00034,2026-11-20 00:00:00.000Z,2026-01-01,rsdelcodechg001,Delete Code History,,,0,2026-11-20 00:00:00.000Z
+1,,2026-11-00040,2026-11-21 00:00:00.000Z,2026-01-01,rsdeactwait0001,Deactivate Waiting Requests,,,0,2026-11-21 00:00:00.000Z
+1,,2026-11-00039,2026-11-21 00:00:00.000Z,2026-01-01,rsdeactidle0001,Deactivate Idle Requests,,,0,2026-11-21 00:00:00.000Z

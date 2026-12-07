@@ -99,8 +99,61 @@ func createActivateRateSheetHandler(app core.App) func(e *core.RequestEvent) err
 	}
 }
 
+// rateSheetWaitingStatuses are the statuses of a project request whose next
+// step checks, with no action from the requester, that its rate sheet is
+// active: approval (Awaiting approval) and job creation (Awaiting creation).
+// A Draft, Recalled or Rejected request is checked again when it is
+// submitted, so it does not stop a deactivation.
+var rateSheetWaitingStatuses = []any{"Awaiting approval", "Awaiting creation"}
+
+// rateSheetWaitingRequest is a project request that stops a deactivation.
+type rateSheetWaitingRequest struct {
+	ID          string `db:"id" json:"id"`
+	Description string `db:"description" json:"description"`
+	Status      string `db:"status" json:"status"`
+}
+
+// rateSheetWaitingRequests returns the requests that use the sheet and wait
+// for approval or job creation, oldest submission first.
+func rateSheetWaitingRequests(app core.App, sheetID string) ([]rateSheetWaitingRequest, error) {
+	requests := []rateSheetWaitingRequest{}
+	err := app.DB().
+		Select("id", "description", "status").
+		From("job_requests").
+		Where(dbx.HashExp{"rate_sheet": sheetID}).
+		AndWhere(dbx.In("status", rateSheetWaitingStatuses...)).
+		OrderBy("submitted", "id").
+		All(&requests)
+	return requests, err
+}
+
+// rateSheetWaitingRequestsError refuses a deactivation and names the
+// requests in the way. It is keyed by active, as the activation errors are.
+func rateSheetWaitingRequestsError(requests []rateSheetWaitingRequest) *errs.HookError {
+	message := "A project request that uses this rate sheet is waiting for approval or job creation, so the sheet can't be deactivated."
+	if len(requests) > 1 {
+		message = fmt.Sprintf("%d project requests that use this rate sheet are waiting for approval or job creation, so the sheet can't be deactivated.", len(requests))
+	}
+	return &errs.HookError{
+		Status:  http.StatusConflict,
+		Message: message,
+		Data: map[string]errs.CodeError{
+			"active": {
+				Code:    "rate_sheet_requests_waiting",
+				Message: message,
+				Data: map[string]any{
+					"count":    len(requests),
+					"requests": requests,
+				},
+			},
+		},
+	}
+}
+
 // createDeactivateRateSheetHandler creates a handler that deactivates a rate sheet.
-// Only users with the 'job' claim can deactivate rate sheets.
+// Only users with the 'job' claim can deactivate rate sheets. A sheet that a
+// project request waiting for approval or job creation uses stays active,
+// because that next step would refuse an inactive sheet.
 func createDeactivateRateSheetHandler(app core.App) func(e *core.RequestEvent) error {
 	return func(e *core.RequestEvent) error {
 		id := e.Request.PathValue("id")
@@ -114,29 +167,44 @@ func createDeactivateRateSheetHandler(app core.App) func(e *core.RequestEvent) e
 			return e.Error(http.StatusForbidden, "you do not have permission to deactivate rate sheets", nil)
 		}
 
-		// Get the rate sheet
-		record, err := app.FindRecordById("rate_sheets", id)
+		// Check and save in one transaction. Request submission, approval and
+		// job creation read the sheet in their own transactions, and
+		// PocketBase runs write transactions one at a time, so a request
+		// can't be submitted on this sheet between the check and the save.
+		wasActive := false
+		err = app.RunInTransaction(func(txApp core.App) error {
+			record, err := txApp.FindRecordById("rate_sheets", id)
+			if err != nil {
+				return rateSheetRouteError(http.StatusNotFound, "global", "rate_sheet_not_found", "rate sheet not found")
+			}
+			if !record.GetBool("active") {
+				return nil
+			}
+			wasActive = true
+			waiting, err := rateSheetWaitingRequests(txApp, id)
+			if err != nil {
+				return err
+			}
+			if len(waiting) > 0 {
+				return rateSheetWaitingRequestsError(waiting)
+			}
+			record.Set("active", false)
+			return txApp.Save(record)
+		})
 		if err != nil {
-			return e.Error(http.StatusNotFound, "rate sheet not found", err)
-		}
-
-		// Check if already inactive
-		if !record.GetBool("active") {
-			return e.JSON(http.StatusOK, map[string]any{
-				"message": "rate sheet is already inactive",
-				"id":      id,
-				"active":  false,
-			})
-		}
-
-		// Update the record
-		record.Set("active", false)
-		if err := app.Save(record); err != nil {
+			var hookErr *errs.HookError
+			if errors.As(err, &hookErr) {
+				return e.JSON(hookErr.Status, hookErr)
+			}
 			return e.Error(http.StatusInternalServerError, "failed to deactivate rate sheet", err)
 		}
 
+		message := "rate sheet deactivated"
+		if !wasActive {
+			message = "rate sheet is already inactive"
+		}
 		return e.JSON(http.StatusOK, map[string]any{
-			"message": "rate sheet deactivated",
+			"message": message,
 			"id":      id,
 			"active":  false,
 		})

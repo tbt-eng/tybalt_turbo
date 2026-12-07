@@ -47,21 +47,6 @@ Rates are whole numbers. The new sheet gets a [code](/docs/rate-sheet-codes). It
 
 Turbo sets each overtime rate to the rate times the multiplier. Check the overtime rates before you save.
 
-## Activate a rate sheet
-
-1. Open the sheet.
-2. Select **Active**.
-
-Only procurement can do this. A sheet needs a rate for every role. If roles are missing, select the **Role**, enter the rates and select **Add Entry** for each one.
-
-The rates can't match another active sheet.
-
-## Deactivate a rate sheet
-
-Select **Inactive** on the sheet. Only procurement can do this.
-
-New projects can't select an inactive sheet. Jobs on the sheet keep it and its rates.
-
 ## Revise a rate sheet
 
 A revision is a new version of an active sheet. It has the same code and name, and the next revision number. Only admins and staff with revision access can revise.

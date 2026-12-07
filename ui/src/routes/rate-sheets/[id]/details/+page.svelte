@@ -9,9 +9,14 @@
   import DsToggle from "$lib/components/DSToggle.svelte";
   import DSHelp from "$lib/components/DSHelp.svelte";
   import RateSheetMatchCallout from "$lib/components/rateSheets/RateSheetMatchCallout.svelte";
+  import RateSheetWaitingRequestsCallout from "$lib/components/rateSheets/RateSheetWaitingRequestsCallout.svelte";
   import RateSheetRollout from "$lib/components/rateSheets/RateSheetRollout.svelte";
   import RateSheetJobs from "$lib/components/rateSheets/RateSheetJobs.svelte";
   import { duplicateRateSheetMatches, type RateSheetMatch } from "$lib/rateSheetMatches";
+  import {
+    rateSheetWaitingRequests,
+    type RateSheetWaitingRequest,
+  } from "$lib/rateSheetWaitingRequests";
   import DSPopover from "$lib/components/DSPopover.svelte";
   import DSTextInput from "$lib/components/DSTextInput.svelte";
   import DSPageHeader from "$lib/components/DSPageHeader.svelte";
@@ -179,6 +184,10 @@
   let toggleError = $state("");
   // Active sheets with the same rates, when they blocked activation.
   let activationMatches = $state<RateSheetMatch[] | null>(null);
+  // Project requests waiting for approval or job creation, when they blocked
+  // deactivation, with the server's message.
+  let waitingRequests = $state<RateSheetWaitingRequest[] | null>(null);
+  let waitingMessage = $state("");
 
   // Check if an entry has been modified (values differ from original)
   function isEntryModified(entry: any): boolean {
@@ -324,6 +333,7 @@
       isToggling = true;
       toggleError = "";
       activationMatches = null;
+      waitingRequests = null;
 
       const endpoint = shouldBeActive
         ? `/api/rate_sheets/${rateSheet.id}/activate`
@@ -336,7 +346,9 @@
         .catch((error: any) => {
           console.error("Failed to update active status:", error);
           activationMatches = duplicateRateSheetMatches(error, "active");
-          if (!activationMatches?.length) {
+          waitingRequests = rateSheetWaitingRequests(error);
+          waitingMessage = error.data?.message ?? "";
+          if (!activationMatches?.length && !waitingRequests?.length) {
             toggleError = error.data?.message ?? "Failed to update status";
           }
           // Revert toggle value on error
@@ -418,7 +430,7 @@
           title="Download CSV"
           color="gray"
         />
-        <DSHelp doc="rate-sheets#activate-a-rate-sheet" label="Help" />
+        <DSHelp doc="rate-sheet-activation#activate-a-rate-sheet" label="Help" />
       {/snippet}
     </DSPageHeader>
   </div>
@@ -479,6 +491,11 @@
         intro="An active sheet has the same rates. Use that sheet instead."
         matches={activationMatches}
       />
+    </div>
+  {/if}
+  {#if waitingRequests && waitingRequests.length > 0}
+    <div class="mb-6">
+      <RateSheetWaitingRequestsCallout message={waitingMessage} requests={waitingRequests} />
     </div>
   {/if}
   <!-- Mounts when an admin activates the revision, so the move is offered then. -->
