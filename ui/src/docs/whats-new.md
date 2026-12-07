@@ -2,6 +2,43 @@
 
 This page is for people who already know Turbo and want a high-level view of recent changes. For details, or to learn how to use Turbo, see the [other Help pages](/docs/start-here).
 
+## November 29 to December 5, 2026 (to b02f6f82)
+
+### Purchase orders
+
+- You can approve your own small PO: a Capital PO with no job, or a Project PO with a job, below the no-PO limit. Turbo sets you as its **Approver**. (v0.3.261, v0.3.265, v0.3.266)
+- A PO has an optional **Scope of Services**. The vendor sees it on the printed PO, and a revision can change it. (v0.3.261)
+- A printed PO shows no amount unless you tick **Show authorized amount**. (v0.3.275)
+- A vendor can have a default currency. Turbo fills it in on a new PO or expense. Select the pin beside **Total** to set it. (v0.3.271)
+
+### Expenses
+
+- After a commit, Turbo can offer to close the expense's Recurring or Cumulative PO. Select **Close PO** or **Keep open**. (v0.3.264)
+
+### Jobs
+
+- If your division isn't on a job, select **Propose this division**. The job's manager, its alternate manager or procurement decides in **Division Proposals**. (v0.3.273)
+- Jobs and project requests now list their divisions without hours. (v0.3.267)
+
+### Project requests
+
+- **Project Approvers** under **Business** shows everyone each project approver and their limit. (v0.3.259, v0.3.262)
+- Admins can set the **Project Approval Limit** in a person's admin profile. (v0.3.263)
+- A project request has an optional **Scope of Services**, which prints on the Project Authorization. Notes are now **Internal notes** and don't print. (v0.3.261)
+- The approver, not the requester, now answers **First Nations agreement**. Procurement can correct the answer when it creates the job. (v0.3.272)
+
+### Clients
+
+- The **Jobs** tab of a client has a **Filter jobs** box. It searches as the jobs list does. (v0.3.260)
+
+### Absorb
+
+- The **Reason** on an absorb proposal is now optional. (v0.3.268)
+
+### Printed documents
+
+- Printed POs, rate sheets and Project Authorizations now have one look and need fewer pages. (v0.3.269)
+
 ## November 22 to 28, 2026 (to 4ef4103e)
 
 ### Forms
@@ -179,7 +216,3 @@ This page is for people who already know Turbo and want a high-level view of rec
 - A Recurring PO now closes when a committer commits its last permitted expense. (v0.3.107)
 - Payables staff can't close a PO while its submitted expenses wait for approval or commit. (v0.3.108)
 - The payroll report now lists the newest periods first. (v0.3.106)
-
-## September 6 to 12, 2026 (to 8d0cb207)
-
-- The **Commit Queue** no longer shows rejected expenses. (v0.3.105)
