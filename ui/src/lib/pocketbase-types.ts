@@ -500,6 +500,7 @@ export type ExpensesAugmentedRecord = {
   committed: IsoDateString;
   committed_week_ending: string;
   committer: RecordIdString;
+  committer_name: string;
   creator: RecordIdString;
   creator_name: string;
   currency: RecordIdString;

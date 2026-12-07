@@ -219,6 +219,7 @@ type ExpensesAugmentedRow struct {
 	UIDName                 string  `db:"uid_name" json:"uid_name"`
 	CreatorName             string  `db:"creator_name" json:"creator_name"`
 	ApproverName            string  `db:"approver_name" json:"approver_name"`
+	CommitterName           string  `db:"committer_name" json:"committer_name"`
 	RejectorName            string  `db:"rejector_name" json:"rejector_name"`
 	BranchName              string  `db:"branch_name" json:"branch_name"`
 }

@@ -3767,6 +3767,65 @@ func setupClosedPurchaseOrderForUncommit(t testing.TB, poID string) *tests.TestA
 	return app
 }
 
+// TestExpenseRoutesReturnCommitterName checks that the routes behind the
+// expense details page, the expense lists and the tracking week page name the
+// person who committed the expense. Fixture xg2yeucklhgbs3n is owned by
+// time@test.com and was committed by wegviunlyr2jjjv (Fakesy Manjor).
+func TestExpenseRoutesReturnCommitterName(t *testing.T) {
+	ownerToken, err := testutils.GenerateRecordToken("users", "time@test.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	adminToken, err := testutils.GenerateRecordToken("users", "admin.only@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	scenarios := []tests.ApiScenario{
+		{
+			Name:           "owner sees the committer name in expense details",
+			Method:         http.MethodGet,
+			URL:            "/api/expenses/details/xg2yeucklhgbs3n",
+			Headers:        map[string]string{"Authorization": ownerToken},
+			ExpectedStatus: http.StatusOK,
+			ExpectedContent: []string{
+				`"id":"xg2yeucklhgbs3n"`,
+				`"committer":"wegviunlyr2jjjv"`,
+				`"committer_name":"Fakesy Manjor"`,
+			},
+			TestAppFactory: testutils.SetupTestApp,
+		},
+		{
+			Name:           "owner sees the committer name in their expenses list",
+			Method:         http.MethodGet,
+			URL:            "/api/expenses/list",
+			Headers:        map[string]string{"Authorization": ownerToken},
+			ExpectedStatus: http.StatusOK,
+			ExpectedContent: []string{
+				`"id":"xg2yeucklhgbs3n"`,
+				`"committer_name":"Fakesy Manjor"`,
+			},
+			TestAppFactory: testutils.SetupTestApp,
+		},
+		{
+			Name:           "tracking week list names the committer",
+			Method:         http.MethodGet,
+			URL:            "/api/expenses/tracking/2024-09-21",
+			Headers:        map[string]string{"Authorization": adminToken},
+			ExpectedStatus: http.StatusOK,
+			ExpectedContent: []string{
+				`"id":"xg2yeucklhgbs3n"`,
+				`"committer_name":"Fakesy Manjor"`,
+			},
+			TestAppFactory: testutils.SetupTestApp,
+		},
+	}
+
+	for _, scenario := range scenarios {
+		scenario.Test(t)
+	}
+}
+
 func TestExpenseDetailsAndUncommitRoutes(t *testing.T) {
 	adminToken, err := testutils.GenerateRecordToken("users", "admin.only@example.com")
 	if err != nil {

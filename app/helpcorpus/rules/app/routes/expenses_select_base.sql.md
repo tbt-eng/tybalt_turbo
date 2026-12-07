@@ -1,108 +1,100 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/expenses_select_base.sql","sha256":"fd3af9c32d54a4537c3ed5b753c9fd6f7a44801a043730812551aa8d210c4a88","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/expenses_select_base.sql","sha256":"4ba5fe0fb1168e16cbebb976db8bc350a0ef4d28d0a7a5de38ab7fe0046b8767","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/expenses_select_base.sql
 
-## Expense total and distance are read as numbers
+## Expense total and distance are returned as numbers
 
 Lines 9-9
 
-Asked as: expense total as number; distance decimal value; expense amount type; distance shows as text
+Asked as: expense total as number; distance shows as text; expense amount numeric value; mileage not a number
 
-Turbo reads the expense total and the distance as decimal numbers.
+Turbo converts the expense total and distance to numeric values (REAL) in this list.
 
 ## Expense attachment comes from the linked expense document
 
 Lines 11-16
 
-Asked as: receipt file missing on expense; attachment not showing on expense; linked document attachment name; expense receipt file name
+Asked as: receipt missing on expense; attachment not showing; expense has no receipt file; receipt link empty; where is expense attachment
 
-Turbo takes the attachment file name and hash from the expense document that the expense links to (attachment_document). When no document is linked, both are empty. The attachment collection ID is 'pbc_2089657321' when a document is linked, and empty otherwise. The attachment record ID is the document's ID, or empty.
+Turbo takes the attachment file and its hash from the expense document that the expense links to (attachment_document). Without a linked document, both are blank. Turbo then reports the attachment collection and record IDs as blank. With a document, it reports the document's ID and the collection ID 'pbc_2089657321'.
 
-## Missing-attachment reason and card digits default to empty
+## Missing-attachment reason and card digits are blank when unset
 
 Lines 14-14
 
-Asked as: blank missing attachment reason; empty card digits on expense; no reason for missing receipt; card last four blank
+Asked as: why no missing receipt reason; card digits empty; blank missing attachment reason; no card number on expense
 
-When an expense has no reason for a missing attachment (attachment_missing_reason), no last 4 card digits (cc_last_4_digits) or no currency value, Turbo shows empty text.
+When an expense has no reason for a missing attachment (attachment_missing_reason), Turbo reports a blank value. It does the same for the last 4 card digits (cc_last_4_digits).
 
-## Expense workflow fields are shown as stored
+## Expense query returns the approval, rejection and commit fields as stored
 
-Lines 17-30
+Lines 17-29
 
-Asked as: expense rejection reason stored; who rejected my expense; expense approval details; expense commit week ending
+Asked as: expense not approved yet; who approved my expense; expense rejection reason blank; expense not submitted status
 
-Turbo returns the expense's rejection (rejector, rejected, rejection_reason), approval (approver, approved), submission (submitted) and commit (committer, committed, committed_week_ending) fields as stored. It also returns pay_period_ending, allowance_types, job, category and kind as stored. It does not default or change them.
+The expense query returns the approver, approved, rejector, rejected, rejection_reason, submitted, committer, committed and committed_week_ending fields exactly as saved, with no default. A blank value means that step has not happened.
 
-## Expense distance is read as a number
+## Expense currency is blank when not set
 
-Lines 31-31
+Lines 33-33
 
-Asked as: expense distance as number; distance wrong type on expense; kilometres value on expense
+Asked as: expense currency empty; currency shows CAD; expense has no currency; wrong currency on expense
 
-Turbo casts the expense distance to a real number (distance) when it reads the expense.
+The expense query returns the expense's own currency (currency) as an empty text when it is not set. The currency code, symbol and rate then show CAD at rate 1, as a separate default.
 
-## Missing card digits and currency show as empty text
-
-Lines 32-33
-
-Asked as: expense currency blank; no card digits on expense; empty currency on expense; missing currency for expense
-
-When an expense has no last 4 card digits (cc_last_4_digits), Turbo shows empty text. When an expense has no currency (currency), Turbo shows an empty currency value.
-
-## Unsettled expense shows settled total of 0
+## Unsettled expense shows a settled total of 0
 
 Lines 34-36
 
-Asked as: unsettled expense total zero; expense settled total 0; who settled expense blank; expense not settled amount
+Asked as: settled total showing zero; expense settled amount 0; unpaid expense total zero; expense not paid yet
 
-When an expense has no settled total (settled_total), Turbo shows 0. When it has no settler or settled date, Turbo shows them as empty text.
+When an expense has no settled total (settled_total), Turbo reports 0. When it has no settler (settler) or settled date (settled), Turbo reports a blank value.
 
-## Expense lookups show empty text when the record is missing
+## Expense settler and settled date are blank when not settled
 
-Lines 39-59
+Lines 35-36
 
-Asked as: expense client blank; expense job missing; expense vendor not showing; expense shows no PO number; broken link on expense
+Asked as: who settled expense missing; settled date empty; expense settler blank; when was expense paid
 
-For an expense, Turbo shows empty text for the client, category, kind, job number, job description, division, vendor, PO number and branch names when the linked record is missing. The client name comes through the expense's job. The PO number (purchase_order_number) comes from the linked purchase order.
+The expense query returns an empty text for the settler (settler) and the settled date (settled) when they are not set.
+
+## Expense names are blank when the linked record is missing
+
+Lines 39-60
+
+Asked as: job name missing on expense; client blank on expense; expense shows no vendor; expense category empty; expense with no job
+
+Turbo shows the job number and description, client, category, kind, division, vendor, PO number and branch from the linked records. When a link is empty or the record is missing, it shows a blank value. The client comes from the job's client, so an expense with no job has a blank client name.
 
 ## Expense with no currency shows as CAD at rate 1
 
 Lines 40-44
 
-Asked as: expense currency defaults to CAD; expense exchange rate 1; unknown currency on expense; currency symbol CAD expense
+Asked as: currency icon missing; exchange rate is 1; expense currency defaulted; rate date blank
 
-When an expense has no matching currency record (currency), Turbo shows the currency code (currency_code) as 'CAD', the symbol (currency_symbol) as 'CAD' and the rate (currency_rate) as 1. The icon and the rate date are empty.
+When an expense has no currency record (currency), Turbo reports its currency code (currency_code) and symbol (currency_symbol) as 'CAD'. The currency rate (currency_rate) is 1. The currency icon and the rate date are blank.
 
 ## Person names on an expense are given name plus surname
 
-Lines 54-58
+Lines 54-59
 
-Asked as: expense owner name wrong; approver name on expense; expense name shows blank; who created expense name
+Asked as: person name blank on expense; approver name missing; owner name not showing; committer name empty; full name wrong on expense
 
-Turbo shows the expense owner (uid_name), approver, rejector, settler and creator as given name, a space, then surname. When there is no matching profile, the name is empty.
+Turbo builds the names of the expense owner (uid), creator, approver, rejector, committer and settler as given name, a space, and surname. Each name comes from the person's profile. When the profile is missing, or the field is empty, the name is blank.
 
-## Expense list keeps expenses with missing linked records
+## Expense list shows the branch name from the expense's own branch
 
-Lines 60-75
+Lines 60-73
 
-Asked as: expense missing from list; expense disappears from list; expense gone after job deleted; orphan expense not listed
+Asked as: expense branch wrong; branch name missing on expense; which branch is expense in; expense shows job branch
 
-Turbo reads an expense with left joins to its job, client, vendor, division, category, kind, people, purchase order, currency, branch and attachment document. An expense still appears when any of these links is empty or points to a record that is gone.
+The expense query takes the branch name (branch_name) from the branch set on the expense itself (e.branch), not from the job or the PO. The name is blank when the expense has no branch.
 
-## Expense client comes only through its job
+## Expense query lists every expense, even without job, vendor or PO
 
-Lines 61-62
+Lines 61-77
 
-Asked as: expense client not shown; client missing on expense; expense shows no client; which client is expense for
+Asked as: expense missing from list; expense vanished from report; expense not showing in query; expense disappeared without job; expense gone from list
 
-Turbo finds an expense's client from the client of the expense's job (j.client). An expense with no job shows an empty client name.
-
-## Expense people are matched by user ID
-
-Lines 67-74
-
-Asked as: expense wrong person name; expense owner profile mismatch; expense user name incorrect; people on expense wrong
-
-Turbo matches the expense owner (uid), approver, rejector, settler and creator to profiles by user ID (uid). The names it shows come from those profiles.
+The expense query starts from the expenses table and uses only left joins for job, client, vendor, division, category, kind, PO, currency, branch, people and document. An expense is never dropped from the result because a linked record is missing.

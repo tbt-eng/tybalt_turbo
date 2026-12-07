@@ -1,68 +1,76 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/expense_details.sql","sha256":"3f5d0df5916c82a9af4db6b4d9724c6af703658b1d5b6b527725df45cb0dd462","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/expense_details.sql","sha256":"bf90287a243005188869dd09676cf603668e7ceb6d9172d7a075cac28e625605","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/expense_details.sql
 
-## Missing attachment reason, card digits and distance in expense details
+## Expense details look up one expense by its ID
 
-Lines 9-32
+Lines 9-113
 
-Asked as: blank attachment reason; missing card digits; expense shows empty card number; distance shows wrong format
+Asked as: open one expense; look up expense by id; show expense record; single expense details
 
-The reason for a missing attachment (attachment_missing_reason) and the last 4 card digits (cc_last_4_digits) show blank when not set. The total and distance are returned as numbers.
+The query returns the single expense whose ID matches the requested ID. The total and distance are returned as numbers.
 
-## Expense attachment details come from the linked expense document
+## Expense attachment comes from its linked expense document
 
 Lines 11-16
 
-Asked as: attachment not showing on expense; receipt file missing; no file on expense; attachment hash blank
+Asked as: receipt file missing; expense attachment name; attached receipt file; no attachment on expense
 
-The attachment file and its hash come from the expense's attachment document (ed) and show blank when there is none. The attachment collection id is 'pbc_2089657321' and the record id is the document's id only when a document is linked. Otherwise both are blank.
+The attachment file name and hash come from the expense document that the expense links to (attachment_document). When there is no such document, they are blank, and so are the attachment collection ID and record ID. A linked document gives the collection ID 'pbc_2089657321'.
+
+## Expense details show a missing-attachment reason or blank
+
+Lines 14-32
+
+Asked as: why no attachment; missing receipt reason; card last four digits; blank card digits
+
+The reason an attachment is missing (attachment_missing_reason) is blank when the expense has none. The card's last 4 digits (cc_last_4_digits) are also blank when not set.
 
 ## Expense details show CAD when the expense has no currency
 
 Lines 33-44
 
-Asked as: expense currency blank; no currency on expense; expense shows CAD; currency symbol missing
+Asked as: expense shows CAD; no currency on expense; default currency CAD; currency blank on expense
 
-When an expense has no currency or the currency is not found, the expense details show the currency code 'CAD', the symbol 'CAD' and a rate of 1. The currency icon and rate date are blank.
+When an expense has no currency record, the expense details show the currency code 'CAD', the symbol 'CAD' and a rate of 1. The icon and the rate date are blank. The expense's own currency (currency) is blank in that case.
 
-## Expense details show the settled total as 0 when unsettled
+## Expense settlement fields default when not settled
 
 Lines 34-36
 
-Asked as: settled amount shows zero; expense not settled total; who settled expense; settled date empty
+Asked as: expense not settled; settled total zero; who settled expense; settlement date empty
 
-When an expense has no settled total (settled_total), the details show 0. When it has no settler (settler) or settled date (settled), they show blank text.
+An expense that is not settled shows a settled total (settled_total) of 0. Its settler and settled date are blank.
 
-## Expense details include linked purchase order information
+## Expense details include the linked purchase order's data
 
-Lines 37-85
+Lines 39-86
 
-Asked as: purchase order details missing; PO info not on expense; expense linked PO blank; PO vendor not showing
+Asked as: purchase order details on expense; PO info missing; linked PO vendor; PO total showing zero
 
-When an expense links to a purchase order, the details include the PO number, vendor, job, division, category, description, payment type, branch, kind, total, currency and owner. All of these show blank when there is no purchase order, except the total, which shows 0.
+When an expense has a purchase order, the details also show that PO's number, vendor, job, division, category, description, payment type, branch, kind, total, currency and owner. Without a PO, text fields are blank and the PO total is 0.
 
-## Expense details show people by full name
+## Expense details show linked names, blank when a link is missing
 
-Lines 54-58
+Lines 45-60
 
-Asked as: name missing on expense; owner shows blank; approver name not showing; expense shows no person name
+Asked as: expense job name blank; client not showing on expense; missing link on expense; expense branch empty
 
-The expense's owner (uid), approver, rejector, settler and creator, and the purchase order's owner, appear as given name plus surname. A person who is not set or not found shows as blank. This blank applies even when the name parts are missing.
+The expense details show the job number and description, the client, division, category, kind, vendor, branch and branch names for the expense. Each shows blank when the expense has no such link. Turbo does not refuse the lookup for a missing link.
 
-## Purchase order currency falls back to CAD in expense details
+## Expense details name people from their profiles
 
-Lines 78-83
+Lines 54-59
 
-Asked as: PO currency blank; purchase order no currency; PO shows CAD rate; PO currency symbol missing
+Asked as: who approved expense name; owner name blank; expense rejector name; committer name not showing
 
-When the linked purchase order has no currency, the expense details show the purchase order's currency code as 'CAD', the symbol as 'CAD' and the rate as 1. The icon and rate date are blank.
+The names of the expense's owner (uid), approver, rejector, settler, creator and committer come from their profiles as 'given name surname'. A name is blank when the profile is not found.
 
-## Expense details look up one expense by its id
+## Expense details show CAD when the linked PO has no currency
 
-Lines 86-111
+Lines 79-84
 
-Asked as: expense details not loading; expense missing from details; job name blank on expense; expense hidden when link missing
+Asked as: PO shows CAD; purchase order no currency; PO currency default; PO rate of one
 
-The details return a single expense that matches the requested id. Related records (job, client, vendor, division, category, kind, branch) are joined optionally, so missing links show blank names instead of hiding the expense.
+When the purchase order linked to an expense has no currency record, the details show the PO currency code 'CAD', the symbol 'CAD' and a rate of 1. The PO currency icon and rate date are blank.

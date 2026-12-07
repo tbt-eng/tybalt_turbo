@@ -68,7 +68,7 @@ A foreign-currency expense that payables staff must settle is not in the queue u
 
 Staff who can view reports see **Tracking**. It lists each week that has committed expenses. Turbo puts an expense in the week of its commit, not the week of its date. A week ends on Saturday.
 
-Select a week-ending date to see its expenses for each person.
+Select a week-ending date to see its expenses for each person. Each expense shows who committed it and when.
 
 ## Download the expenses of a week
 

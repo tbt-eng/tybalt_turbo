@@ -284,12 +284,26 @@
       </span>
     {/if}
   {/snippet}
-  {#snippet line3({ approved, approver_name, attachment, id }: ExpensesAugmentedResponse)}
-    <span class="flex items-center gap-1 text-sm">
+  {#snippet line3({
+    approved,
+    approver_name,
+    committed,
+    committer_name,
+    attachment,
+    id,
+  }: ExpensesAugmentedResponse)}
+    <span class="flex items-center gap-2 text-sm">
       {#if approved !== ""}
-        <Icon icon="material-symbols:order-approve-outline" width="20px" class="inline-block" />
-        {approver_name}
-        ({shortDate(approved)})
+        <span class="flex items-center gap-1">
+          <Icon icon="material-symbols:order-approve-outline" width="20px" class="inline-block" />
+          {approver_name}
+          ({shortDate(approved)})
+        </span>
+      {/if}
+      {#if committed !== ""}
+        <span
+          >Committed{committer_name ? ` by ${committer_name}` : ""} on {shortDate(committed)}</span
+        >
       {/if}
       {#if attachment}
         <button

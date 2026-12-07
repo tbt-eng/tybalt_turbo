@@ -163,11 +163,21 @@
     {/if}
   {/snippet}
   {#snippet line3(r: GroupedRow)}
-    <span class="flex items-center gap-1 text-sm">
+    <span class="flex items-center gap-2 text-sm">
       {#if r.approved !== ""}
-        <Icon icon="material-symbols:order-approve-outline" width="20px" class="inline-block" />
-        {r.approver_name}
-        ({shortDate(r.approved.split("T")[0], true)})
+        <span class="flex items-center gap-1">
+          <Icon icon="material-symbols:order-approve-outline" width="20px" class="inline-block" />
+          {r.approver_name}
+          ({shortDate(r.approved.split("T")[0], true)})
+        </span>
+      {/if}
+      {#if r.committed !== ""}
+        <span>
+          Committed{r.committer_name ? ` by ${r.committer_name}` : ""} on {shortDate(
+            r.committed.split("T")[0],
+            true,
+          )}
+        </span>
       {/if}
       {#if r.attachment}
         <button

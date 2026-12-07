@@ -93,4 +93,6 @@ Select **Recall** to change a submitted expense before approval, or a rejected e
 
 Payables staff must settle a foreign-currency On Account or Corporate Credit Card expense before commit.
 
+A committed expense shows who committed it and when.
+
 **My Reimbursements** shows committed expenses that payroll repaid to you.

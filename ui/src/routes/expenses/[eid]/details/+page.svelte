@@ -706,6 +706,9 @@
       <div>
         <span class="font-semibold">Committed:</span>
         {shortDate(expense.committed)}
+        {#if expense.committer_name}
+          by {expense.committer_name}
+        {/if}
         {#if expense.committed_week_ending}
           (Week ending {shortDate(expense.committed_week_ending)})
         {/if}
