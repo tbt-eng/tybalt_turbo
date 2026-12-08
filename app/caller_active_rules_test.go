@@ -102,8 +102,8 @@ func callerActiveRuleCases() []callerActiveRuleCase {
 			denied:  http.StatusNotFound,
 		},
 
-		// project_authorization_props: admin only, for every rule that had the
-		// clause. Delete has no rule.
+		// project_authorization_props: list and view admin only. Create and
+		// update are null now, and delete has no rule.
 		{
 			name: "project_authorization_props list", method: http.MethodGet, list: true,
 			path:    one("project_authorization_props", "paprops00000001"),
@@ -117,19 +117,22 @@ func callerActiveRuleCases() []callerActiveRuleCase {
 			ok: http.StatusOK, denied: http.StatusNotFound,
 		},
 		{
-			// paucnolimit0001 is a project_authorization claim with no limit yet.
+			// paucnolimit0001 is a project_authorization claim with no limit
+			// yet. Since migration 1796770672 the create and update rules are
+			// null: HR sets limits through routes/approver_limits.go, so even
+			// an admin is refused here.
 			name: "project_authorization_props create", method: http.MethodPost,
 			path:    records("project_authorization_props"),
 			body:    map[string]any{"user_claim": "paucnolimit0001", "max_value": 250000},
-			allowed: []string{adminOnly}, refused: []string{jobHolder, requestAppr, signedOut},
-			ok: http.StatusOK, denied: http.StatusBadRequest,
+			refused: []string{adminOnly, jobHolder, requestAppr, signedOut},
+			denied:  http.StatusForbidden,
 		},
 		{
 			name: "project_authorization_props update", method: http.MethodPatch,
 			path:    records("project_authorization_props") + "/paprops00000001",
 			body:    map[string]any{"max_value": 900000},
-			allowed: []string{adminOnly}, refused: []string{jobHolder, requestAppr, signedOut},
-			ok: http.StatusOK, denied: http.StatusNotFound,
+			refused: []string{adminOnly, jobHolder, requestAppr, signedOut},
+			denied:  http.StatusForbidden,
 		},
 
 		// clients: job writes; delete only a client nothing refers to.

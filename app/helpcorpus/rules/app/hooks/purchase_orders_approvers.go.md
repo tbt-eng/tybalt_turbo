@@ -1,44 +1,52 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/hooks/purchase_orders_approvers.go","sha256":"edc02e854ce90065d28a16f0cbdf22289c56de2e883667dc908b95a7e486996b","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/hooks/purchase_orders_approvers.go","sha256":"0abe5d3340f90949b9c5de0dee02f4a76417c761e7c69088cb9e40c0a7974e4c","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/hooks/purchase_orders_approvers.go
 
-## Approver divisions must be a JSON array of strings
+## PO approver divisions must be a list of text values
 
-Lines 22-63
+Lines 24-67
 
-Asked as: divisions must be an array; division validation error; po approver divisions format; approver divisions not a list; divisions must be a JSON array
+Asked as: divisions not an array; division validation error; approver divisions wrong format; numbers in divisions list; divisions list invalid
 
-When a purchase order approver's settings (po_approver_props) are saved, the divisions list must be an array of strings. Otherwise Turbo refuses with "division validation error" and says "divisions must be an array of strings". A value that is not an array at all is refused with "divisions must be a JSON array".
+When a purchase order approver's limits record (po_approver_props) is saved, its divisions (divisions) must be an array of strings. Turbo refuses an invalid JSON value or a non-string item with "division validation error" and the detail "divisions must be an array of strings". Turbo refuses any other type with "divisions must be a JSON array".
 
-## Empty or missing divisions accepted for approver settings
+## Empty or missing divisions list is allowed
 
-Lines 25-35
+Lines 29-58
 
-Asked as: save approver without divisions; empty divisions approver; approver no divisions; leave divisions blank; missing divisions approver
+Asked as: empty divisions list; no divisions on approver; approver without divisions; blank divisions allowed; leave divisions empty
 
-A purchase order approver's settings (po_approver_props) can be saved with no divisions. Turbo treats a missing divisions value as an empty list. An empty JSON value is also treated as an empty list.
+When a PO approver's limits record has no divisions (null or empty), Turbo treats the list as empty and does not refuse the record for that reason.
 
-## Each approver division must be active
+## Each PO approver division must be active
 
-Lines 65-69
+Lines 69-73
 
-Asked as: approver division inactive; division not active approver; approver settings division error; cannot save approver division; closed division approver
+Asked as: inactive division approver; division not active; approver division disabled; closed division on approver; division check failed save
 
-Turbo checks every division in a purchase order approver's settings (po_approver_props) with EnsureActiveDivision. If a check fails, Turbo returns that error and does not save the settings. The rules for an active division are in another file.
+Turbo checks every division on a PO approver's limits record with EnsureActiveDivision. The first division that fails stops the save and Turbo returns that check's error. This file does not show what makes a division count as active.
 
-## Approver settings require a user
+## PO approver limits need a user claim
 
-Lines 71-80
+Lines 75-84
 
-Asked as: approver user required; po approver no user; user_claim is required; approver settings blank user; save approver without user
+Asked as: po approver missing user claim; approver limits blank claim; user claim empty error; no claim on approver limits; approver needs user claim
 
-A purchase order approver's settings (po_approver_props) must name a user (user_claim). A blank value or one with only spaces is refused with "po_approver_props validation error" and "user_claim is required".
+A PO approver's limits record (po_approver_props) must link to a claim assignment (user_claim). A blank value, or one with only spaces, gets "po_approver_props validation error" with the detail "user_claim is required".
 
-## One approver settings record per user
+## Only one limits record per claim assignment
 
-Lines 82-110
+Lines 86-114
 
-Asked as: duplicate approver settings; second approver record; already has approver settings; po approver already exists; two approver records same user
+Asked as: duplicate approver limits; limits already exist for claim; second approver limits record; claim already has approver; po approver exists for user
 
-Each user (user_claim) can have only one purchase order approver settings record (po_approver_props). Saving a second record for the same user is refused with "po_approver_props validation error" and "po_approver_props already exists for this user_claim". Editing the user's own existing record is allowed.
+Each claim assignment (user_claim) can have only one PO approver limits record. If another record already uses the same user_claim, Turbo refuses the save with "po_approver_props validation error" and the detail "po_approver_props already exists for this user_claim". Saving the existing record again is allowed.
+
+## Uniqueness check failure blocks the save
+
+Lines 86-102
+
+Asked as: unable to validate user claim; po approver validation failed; claim uniqueness check error; approver limits lookup failed; can't check approver claim
+
+If Turbo cannot run the lookup that checks whether a limits record already exists for the user_claim, it refuses the save with "po_approver_props validation failed" and the detail "unable to validate user_claim uniqueness". A lookup that simply finds no record is not an error.

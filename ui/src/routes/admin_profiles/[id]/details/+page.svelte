@@ -178,7 +178,7 @@
       </section>
     {/if}
 
-    {#if isAdmin && hasPoApproverDetails()}
+    {#if (isAdmin || hasHrClaim) && hasPoApproverDetails()}
       <section class="space-y-2">
         <h2 class="text-lg font-semibold">PO Approver Limits</h2>
         <div class="grid grid-cols-1 gap-2 md:grid-cols-2">

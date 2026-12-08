@@ -1,76 +1,68 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/claims_api.go","sha256":"565ef6d8e71ff2803fbc2656cc870783bde6647ebc605f0fc0d871c172404ddd","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/claims_api.go","sha256":"31a61ef034ccec96f6d2282ee954cc2903a844a46cba16a979a89e6ea20523c4","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/claims_api.go
 
-## Only admins can use claim detail and assignment actions
+## Only admins can view claim details, assignable users or bulk assign
 
-Lines 69-78
+Lines 70-79
 
-Asked as: you do not have permission; admin claim required; not allowed to view claim details; no access to bulk assign; non-admin cannot assign claims
+Asked as: permission denied claim details; can't view claim details; non-admin claim access; why can't I see claim; not allowed to view claim
 
-Turbo checks for the admin claim before it shows claim details, shows assignable users or bulk assigns a claim. A person without the admin claim gets "you do not have permission to " plus the action: "view claim details", "view claim assignment details" or "bulk assign claims".
+Viewing a claim's details, viewing who can be assigned a claim, and bulk assigning a claim all need an admin (the admin claim). Anyone else gets the message "you do not have permission to view claim details", "you do not have permission to view claim assignment details" or "you do not have permission to bulk assign claims", depending on the action.
 
-## Viewing claim details needs an admin and an existing claim
+## Claim details list the claim and the users who hold it
 
-Lines 80-109
+Lines 81-110
 
-Asked as: claim not found; view claim details; who holds this claim; claim holders list; claim description missing
+Asked as: who holds a claim; claim holders list; see users with claim; claim not found; view claim description
 
-An admin can view a claim's name, description and holders. Turbo shows "claim not found" when the claim id does not exist. The holders come from the claim details query (claimDetailsQuery).
+An admin who views a claim sees its name, its description and the list of users who hold it. If the claim does not exist, Turbo says "claim not found".
 
-## Viewing assignable users for a claim
+## Assignable users view shows who can receive a claim
 
-Lines 111-137
+Lines 112-138
 
-Asked as: who can be assigned a claim; list assignable users; users available for claim; claim assignment candidates; assignable people for claim
+Asked as: who can be assigned claim; assignable users list; claim assignment options; which users can get claim; claim assignment permission denied
 
-An admin can list the users who can be assigned a claim. The list comes from the assignable users query (claimAssignableUsersQuery), and the result shows the claim's name and description. Turbo shows "claim not found" when the claim does not exist.
+An admin who views a claim's assignment details sees the claim's name and description and the users who can be assigned it. If the claim does not exist, Turbo says "claim not found". Which users count as assignable comes from the claim_assignable_users.sql query, which is not in this file.
 
-## Bulk assigning a claim: checks and result
+## Bulk assign refuses claims that come with an approval limit
 
-Lines 139-172
+Lines 151-158
 
-Asked as: assign claim to many users; bulk assign result; assigned_count skipped_count; invalid request body; claim assignment response counts
+Asked as: bulk assign po approver; can't bulk assign limit claim; project authorization bulk assign; approval limit claim refused; HR set limit claim
 
-An admin can assign one claim to many users at once. Turbo checks the claim first and shows "claim not found" if it is missing. A body that Turbo cannot read gives "invalid request body". On success Turbo returns the number of users assigned (assigned_count) and the number skipped (skipped_count).
+Bulk assign refuses a claim for which utilities.IsLimitDrivenClaim returns true. The code comment names po_approver and project_authorization as these claims, because they come only with a limit that HR sets. The refusal message comes from limitDrivenClaimError, which is defined in another file.
 
-## Bulk assign removes duplicate user ids
+## Bulk assign gives a claim to many users and skips holders
 
-Lines 158-158
+Lines 160-227
 
-Asked as: duplicate user ids; remove duplicate users; same user twice in list; repeated user ids in assign; dedupe users when assigning
+Asked as: give claim to many users; skipped users bulk assign; assigned count skipped count; duplicate users bulk assignment; mass assign claim users
 
-Turbo cleans the list of user ids with normalizeDistinctRecordIDs before it assigns. The rules for the cleaning are in another file.
+An admin sends a list of user IDs, and Turbo gives the claim to each user. A user who already holds the claim is skipped, not given it twice. The response reports assigned_count and skipped_count. Turbo removes duplicate IDs from the list first, using normalizeDistinctRecordIDs (defined in another file). An empty list assigns nothing and returns 0 and 0.
+
+## Bulk assign rejects an unreadable request body
+
+Lines 160-166
+
+Asked as: invalid request body; bulk assign body error; request body unreadable; bad json bulk assign; invalid_request_body error
+
+If the request body cannot be read, bulk assign answers with the message "invalid request body" (code invalid_request_body). This check runs after the check for limit-driven claims.
 
 ## Bulk assign is all or nothing
 
-Lines 159-168
+Lines 168-197
 
-Asked as: failed to bulk assign claim; bulk assign rolled back; one user id missing assign; partial claim assignment; nobody got the claim
+Asked as: bulk assign failed nothing assigned; partial bulk assignment; user not found bulk assign; bulk assign rollback; failed to bulk assign claim
 
-Turbo runs the bulk assign in one transaction. If any user id does not exist or any save fails, Turbo shows "failed to bulk assign claim" and the transaction rolls back, so no user in that request gets the claim.
+Bulk assign runs in one transaction. If any user ID is not found or any save fails, Turbo gives no claim to anyone and shows "failed to bulk assign claim".
 
-## Empty user list assigns nothing
+## Claims list has no permission check in this file
 
-Lines 175-177
+Lines 229-237
 
-Asked as: empty user list; assign zero users; no users selected for claim; bulk assign nothing selected; zero assigned zero skipped
+Asked as: list all claims; claims list no permission; who can see claims list; claim count per claim; every claim listed
 
-When the list of user ids is empty, Turbo assigns no claims and skips none. It returns zero for both counts and shows no error.
-
-## Bulk assign skips users who already hold the claim
-
-Lines 186-214
-
-Asked as: user already has claim; already assigned claim; skipped users claim; duplicate claim record; claim assigned twice
-
-Turbo skips a user who already holds the claim, counts them as skipped and creates no second copy. Turbo creates a new user claim record for every other user and counts them as assigned.
-
-## Any signed-in request can list claims without an admin check
-
-Lines 219-227
-
-Asked as: list all claims; claims without admin check; holder count of claims; show every claim; claims list no permission
-
-The claims list handler runs no admin check. It returns every claim with its id, name, description and holder count (holder_count). Whether a person must sign in to reach it depends on the route setup in another file.
+The claims list handler returns every claim with its id, name, description and holder count. It does not check the caller's claims. Any restriction would come from how the route is registered, which is in another file.

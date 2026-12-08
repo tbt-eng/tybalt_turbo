@@ -75,7 +75,11 @@ func TestProjectAuthorizationLimitsData(t *testing.T) {
 	}
 
 	rec := performClaimsJSONRequest(t, app, http.MethodGet, projectAuthorizationLimitsPath, token, nil)
-	for _, privateField := range []string{"uid", "email", "payroll_id", "salary", "user_claim"} {
+	// uid is sent: HR saves and removes a limit by the person's uid.
+	if set.UID != limitHolderUID {
+		t.Fatalf("holder uid = %q", set.UID)
+	}
+	for _, privateField := range []string{"email", "payroll_id", "salary", "user_claim"} {
 		if strings.Contains(rec.Body.String(), `"`+privateField+`"`) {
 			t.Fatalf("response contains unrelated field %s", privateField)
 		}

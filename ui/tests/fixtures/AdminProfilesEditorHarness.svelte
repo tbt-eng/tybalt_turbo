@@ -6,11 +6,15 @@
 
   // The browser harness replaces the application store with a writable stub.
   // The editor reads the claims when it mounts, so they are set first.
-  (globalStore as unknown as Writable<{ claims: string[] }>).set({ claims: ["admin"] });
+  // ?as=hr (or admin,hr) signs in with those claims; admin by default.
+  const params = new URLSearchParams(location.search);
+  (globalStore as unknown as Writable<{ claims: string[] }>).set({
+    claims: (params.get("as") ?? "admin").split(","),
+  });
 
-  // ?person=holder opens a holder of project_authorization; otherwise a person
-  // without it.
-  const holder = new URLSearchParams(location.search).get("person") === "holder";
+  // ?person=holder opens a project approver; otherwise a person who is no
+  // kind of approver.
+  const holder = params.get("person") === "holder";
   const data = {
     editing: true,
     id: holder ? "ap_holder" : "ap_new",

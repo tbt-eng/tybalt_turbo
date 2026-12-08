@@ -1,6 +1,8 @@
 <script lang="ts">
   import { goto, invalidateAll } from "$app/navigation";
   import DsList from "$lib/components/DSList.svelte";
+  import DSCallout from "$lib/components/DSCallout.svelte";
+  import { isLimitDrivenClaim } from "$lib/approverLimits";
   import { pb } from "$lib/pocketbase";
   import type { ClaimAssignableUser } from "$lib/svelte-types";
 
@@ -54,6 +56,12 @@
 
 {#if data.error}
   <div class="p-4 text-red-600">{data.error}</div>
+{:else if data.item && isLimitDrivenClaim(data.item.name)}
+  <!-- The server refuses these claims here: they follow the limits that HR
+       sets (descriptions/approver_claims_and_limits.md). -->
+  <div class="p-4">
+    <DSCallout tone="info">HR gives and removes this claim by setting approval limits.</DSCallout>
+  </div>
 {:else if data.item}
   <div class="bg-neutral-100 px-3 py-2 text-sm text-neutral-600">
     {data.item.description}

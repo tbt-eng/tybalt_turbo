@@ -1,252 +1,220 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/hooks/hooks.go","sha256":"e1edf0214a17813649f5ea7a23f0c8ae970fdf965c488706c8f65edaf3f2e750","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/hooks/hooks.go","sha256":"ca245dd332b641d476b0b6f53f0b5de3460ad865fed6a1e8334df546d91f2555","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/hooks/hooks.go
 
-## Purchase order notification is sent only after save
+## Purchase order notification sent only after save succeeds
 
 Lines 27-72
 
-Asked as: purchase order notification sent too early; PO notification after failed save; notification for unsaved PO; cron sending PO alert
+Asked as: po email sent though save failed; no notification after po save; purchase order alert went out wrongly; po notification failed to send
 
-When a PO create or update creates a notification, Turbo sends it right after the save succeeds. If the save fails, Turbo deletes that pending notification so cron never sends it for a PO that was not saved. A send failure is logged and does not undo the save.
+When a purchase order is created or updated, Turbo may queue a notification during the checks. It sends the notification right after the save succeeds. If the save fails, Turbo deletes the queued notification so it is never delivered for a PO write that did not persist. A failed send does not undo the save.
 
-## Deleting expenses, POs and vendors needs expenses editing enabled
+## Deleting expenses, POs and vendors needs expenses editing on
 
 Lines 81-92
 
-Asked as: cannot delete expense; delete button not working; expenses editing disabled; can't remove a PO or vendor
+Asked as: cannot delete expense; delete button not working; expenses editing disabled error; can't delete purchase order; can't delete vendor
 
-Turbo refuses to delete an expense, a purchase order or a vendor when the expenses editing flag is off. It returns the expenses-editing-disabled error (ErrExpensesEditingDisabled).
+Turbo refuses to delete an expense, a purchase order or a vendor when the expenses editing feature flag is off. It gives the expenses-editing-disabled error (ErrExpensesEditingDisabled).
 
-## Only Microsoft logins get the custom onboarding
+## Microsoft first login builds name, email and username
 
-Lines 127-129
+Lines 126-224
 
-Asked as: Microsoft onboarding not showing; Google login onboarding; other provider sign-up flow; OAuth provider setup screen
+Asked as: new microsoft user blank name; username looks like users123456; first microsoft sign in email missing; microsoft login duplicate account
 
-Turbo applies this onboarding only when the OAuth provider is Microsoft. Other providers use the normal PocketBase flow.
+When a new user signs in with Microsoft, Turbo fills in any blank email, name and username. Email is the Microsoft mail, or userPrincipalName if mail is blank. Name is built from the Microsoft name data. Username is built to be unique from the email, not the PocketBase default usersNNNNNN. If a user with the same Microsoft identity already exists, Turbo relinks that user instead of creating one.
 
-## Microsoft first sign-in is all or nothing
-
-Lines 135-140
-
-Asked as: half onboarded user; Microsoft sign-in partly failed; account stuck after first login; rollback first Microsoft sign-in
-
-Turbo runs a Microsoft sign-in for the users collection as a single transaction. If a later step fails, such as creating the admin profile or updating the user after save, Turbo rolls back the whole sign-in. A user is never left half onboarded.
-
-## Microsoft login relinks an existing user
-
-Lines 150-177
-
-Asked as: existing user Microsoft login; linking Microsoft account; account already exists on Microsoft login; can't connect my Microsoft account
-
-If PocketBase finds no user by provider id, Turbo looks for an existing user to relink. When it finds one, it relinks the Microsoft account to that user and treats the login as a returning login, not a new user. Failures show "failed to look up existing Microsoft user" or "failed to relink Microsoft account".
-
-## New Microsoft users get email, name and username filled in
-
-Lines 179-224
-
-Asked as: blank email after Microsoft login; username generated automatically; missing name from Microsoft; user123456 username
-
-On the first Microsoft login, Turbo fills a blank email from Microsoft (mail, else userPrincipalName fallback) and a blank name from the Microsoft full name. It builds a unique username when none is given, and does not use PocketBase's generated usersNNNNNN.
-
-## Microsoft login syncs identity and sets up new users
+## Microsoft login syncs identity, time claim and admin profile
 
 Lines 226-280
 
-Asked as: Microsoft login profile missing; new user missing manager profile; first login time claim; identity not updated after Microsoft sign-in
+Asked as: name not updating after microsoft login; no admin profile after microsoft sign in; microsoft login new user setup; microsoft sign in time claim missing
 
-After a Microsoft login Turbo syncs the user's identity (name and email) and creates an admin profile if one is missing. A first-time user also gets an initial time claim. Turbo does not create a profile record, because the manager must be collected later in the app. Everything runs in one transaction, so a failure leaves no half-onboarded user.
+After each Microsoft login Turbo syncs the user's name and email from Microsoft. The username is not renamed on later logins. For a brand-new user Turbo also assigns the initial time claim. Every successful Microsoft login leaves the user with an admin profile (admin_profiles). Turbo does not create a profile (profiles) here. The whole flow runs in one transaction, so a failure leaves no half-onboarded user.
 
 ## Inactive accounts cannot sign in
 
 Lines 304-316
 
-Asked as: cannot log in valid password; account disabled sign-in; deactivated user can't sign in; locked out of account
+Asked as: inactive account can't log in; account is inactive message; valid password but login refused; deactivated user sign in
 
-When a user signs in, Turbo checks the admin profile (admin_profiles) for the user. If the profile is not active, Turbo refuses the sign-in with "this account is inactive", even when the credentials are valid.
+On every login Turbo checks the user's admin profile. If the profile is not active, Turbo refuses with 'this account is inactive' and issues no token, even when the credentials are valid.
 
-## Password sign-in without an admin profile is refused
+## Missing admin profile at login
 
-Lines 317-323
+Lines 317-329
 
-Asked as: account setup incomplete; login refused no profile; password login not working for new user; missing admin profile on sign-in
+Asked as: account setup incomplete; login refused no profile; failed to complete user onboarding; onboarding error at login
 
-A user who signs in by a method other than Microsoft/OAuth2 and has no admin profile gets "account setup incomplete". Turbo does not create the admin profile for them.
+If a user has no admin profile, a non-OAuth login is refused with 'account setup incomplete'. An OAuth2 login instead has the missing admin profile created, and the login continues. If that creation fails, Turbo says 'failed to complete user onboarding'.
 
-## OAuth2 sign-in repairs a missing admin profile
+## Time entry create and update run time entry checks
 
-Lines 321-330
+Lines 333-344
 
-Asked as: OAuth2 login onboarding failed; user onboarding error on login; missing profile after Google sign-in; fix profile on sign-in
+Asked as: time entry won't save; timesheet entry rejected on save; time entry validation error; time entry update fails
 
-A user who signs in with OAuth2 and has no admin profile gets one created, then the sign-in continues. If the creation fails, Turbo shows "failed to complete user onboarding".
+Turbo runs ProcessTimeEntry on every create and every update of a time entry before it saves the record. If that check returns an error, Turbo refuses the save and returns the error. The file does not show which checks ProcessTimeEntry applies.
 
-## Time entry saves run Turbo's time entry checks
-
-Lines 332-344
-
-Asked as: time entry not saving; timesheet entry refused; time entry blocked by checks; entry rejected on save
-
-Before Turbo creates or updates a time entry, it runs ProcessTimeEntry. If that function refuses, Turbo returns its error and does not save the entry. This file does not show the checks themselves.
-
-## Deleting time entries or amendments needs time editing enabled
+## Deleting time entries or amendments needs time editing on
 
 Lines 345-379
 
-Asked as: cannot delete timesheet entry; can't remove time amendment; time editing disabled; delete hours locked
+Asked as: can't delete time entry; delete timesheet amendment fails; time editing disabled error; remove time entry not allowed
 
-Turbo refuses to delete a time entry or a time amendment when the time editing setting is off. It returns the time-editing-disabled error (ErrTimeEditingDisabled).
+Turbo refuses to delete a time entry or a time amendment when the time editing feature flag is off. It gives the time-editing-disabled error (ErrTimeEditingDisabled). Creating and updating run the time entry and time amendment checks (ProcessTimeEntry, ProcessTimeAmendment).
 
-## Time amendment saves run Turbo's amendment checks
+## Purchase order create and update run purchase order checks
 
-Lines 356-368
+Lines 381-404
 
-Asked as: amendment not saving; time amendment refused; amendment rejected; correction won't save
+Asked as: purchase order won't save; po save validation error; po create rejected; po update fails checks
 
-Before Turbo creates or updates a time amendment, it runs ProcessTimeAmendment. If that function refuses, Turbo returns its error and does not save the amendment. This file does not show the checks themselves.
+Turbo runs ProcessPurchaseOrder on every create and every update of a purchase order before it saves the record. If that check fails, Turbo refuses the save and returns the error. The file does not show which checks ProcessPurchaseOrder applies.
 
-## Purchase order saves run PO checks
+## Job create and update run job checks
 
-Lines 380-404
+Lines 412-423
 
-Asked as: PO won't save; purchase order rejected; PO save error; order validation failed
+Asked as: job save error; can't save job changes; job validation failed; job update rejected
 
-Before Turbo creates or updates a purchase order, it runs ProcessPurchaseOrder. If that function refuses, Turbo returns its error and does not save the PO.
+Turbo runs ProcessJob on every create and every update of a job before it saves the record. If that check fails, Turbo refuses the save and returns the error.
 
-## Project, rate sheet and notification hooks are registered
+## Profile create and update run profile checks
 
-Lines 405-411
+Lines 425-436
 
-Asked as: which hooks run for projects; rate sheet hooks registered; notification setup hooks; where are project rules
+Asked as: profile won't save; profile update rejected; error saving user profile; profile create fails
 
-Turbo registers separate hook sets for client setup, project workflow, job rate sheets, rate sheet drafts, codes and entries. Their rules are in other files.
+Turbo runs ProcessProfile on every create and every update of a profile before it saves the record. If that check fails, Turbo refuses the save and returns the error.
 
-## Job, profile, currency, client and approver-limit saves run their own checks
+## Currency create and update run currency checks
 
-Lines 412-501
+Lines 438-449
 
-Asked as: job save refused; profile save blocked; currency not saving; approver limit won't save
+Asked as: currency won't save; currency create error; currency update rejected; currency save fails
 
-Creating or updating a job (ProcessJob), a profile (ProcessProfile), a currency (ProcessCurrency), a client (ProcessClient) or a PO approver limit record (ProcessPOApproverProps) first runs that record's checks. Creating a client note also runs ProcessClientNote. A refusal stops the save. This file does not show the checks.
+Turbo runs ProcessCurrency on every create and every update of a currency before it saves the record. If that check fails, Turbo refuses the save and returns the error.
 
-## Admin profile creation has an extra permission check
+## Admin profile creation checks permissions first
 
-Lines 450-465
+Lines 451-465
 
-Asked as: cannot create admin profile; permission to add admin profile; new admin profile refused; profile creation denied
+Asked as: can't create admin profile; admin profile permission denied; who can make admin profiles; admin profile creation blocked
 
-Creating an admin profile first runs EnforceAdminProfileRequestPermissions, then ProcessAdminProfile. Updating one runs only ProcessAdminProfile. Both checks can refuse the save; this file does not show their rules.
+When someone creates an admin profile, Turbo first runs EnforceAdminProfileRequestPermissions and returns its error if it fails. Then it runs ProcessAdminProfile. An admin profile update runs ProcessAdminProfile only and has no separate permission check in this file.
 
-## Admin profile changes revoke sign-in tokens
+## Admin profile changes revoke the user's sign-in tokens
 
 Lines 466-468
 
-Asked as: user logged out after profile change; tokens revoked deactivation; deactivated user still logged in; session ended when profile deleted
+Asked as: logged out after deactivating user; sessions ended when profile deactivated; tokens revoked on user deletion; kicked out after admin change
 
-Turbo revokes the user's tokens when an admin profile is created inactive, when an existing one is deactivated, and when it is deleted. The details sit in other functions (RevokeTokensOnInactiveProfileCreate, RevokeTokensOnDeactivation, RevokeTokensOnProfileDelete).
+Turbo runs a token revocation when an admin profile is created as inactive, when an admin profile is deactivated, and when an admin profile is deleted. The functions are RevokeTokensOnInactiveProfileCreate, RevokeTokensOnDeactivation and RevokeTokensOnProfileDelete.
 
-## Expense saves run expense checks
+## Client create and update run client checks
 
-Lines 502-534
+Lines 470-481
 
-Asked as: expense not saving; expense upload removed; receipt deleted after failed save; expense save error
+Asked as: client won't save; client update error; client create rejected; client changes not saving
 
-Creating or updating an expense runs ProcessExpense inside a transaction. If it fails, Turbo cleans up the uploaded expense documents.
+Turbo runs ProcessClient on every create and every update of a client before it saves the record. If that check fails, Turbo refuses the save and returns the error.
+
+## Client notes are checked on create only
+
+Lines 483-488
+
+Asked as: client note edit not allowed; can't edit client note; client note update fails; change existing client note
+
+Turbo runs ProcessClientNote when someone creates a client note. This file has no matching check on client note updates.
+
+## Approver claims follow the limits that HR sets
+
+Lines 489-491
+
+Asked as: approver claim not set; can't give po approver claim; project authorization claim manually; approver claims not updating
+
+The po_approver and project_authorization claim assignments follow the approval limits that HR sets. The collection API cannot write these claims. Turbo sets them through addLimitDrivenClaimGuards.
+
+## PO approver limits cannot be written through the collection API
+
+Lines 492-506
+
+Asked as: approver limits can't edit; po approver props api error; change approval limit; approval limit not saving
+
+The collection API cannot create or update po_approver_props records. These hooks run ProcessPOApproverProps only for a superuser. The approver limits route calls ProcessPOApproverProps itself.
 
 ## Expense saves run in one transaction with upload cleanup
 
-Lines 503-534
+Lines 508-539
 
-Asked as: expense half saved; attachments gone after failure; expense receipt cleanup; partial expense save
+Asked as: expense save failed uploads; receipt uploads left behind; expense attachments deleted on error; expense request failed cleanup
 
-Turbo creates and updates expenses in one transaction. If it fails, Turbo cleans up the uploaded expense documents.
+Creating or updating an expense runs its checks (ProcessExpense) and the save in one transaction. If the request fails, Turbo cleans up the uploaded expense documents.
 
-## Vendor changes need expenses editing enabled
+## Vendor create and update need expenses editing on
 
-Lines 545-556
+Lines 551-561
 
-Asked as: vendor can't be saved; vendor edit blocked; default currency change not recorded; vendor update refused
+Asked as: cannot edit vendor; vendor default currency changed by; vendor save blocked; vendor update refused expenses editing
 
-Creating or updating a vendor is refused when the expenses editing flag is off. Turbo also runs ProcessVendorDefaultCurrency to record who changed the default currency.
+Turbo refuses to create or update a vendor when expenses editing is off. When it is on, Turbo also records who changed the vendor's default currency (ProcessVendorDefaultCurrency).
 
-## Rate sheet updates run checks, creation also checks effective date
+## New rate sheet must pass effective date check
 
-Lines 558-574
+Lines 564-579
 
-Asked as: rate sheet won't update; rate sheet save error; rate sheet code missing; rate sheet name taken
+Asked as: rate sheet effective date error; can't create rate sheet; rate sheet date rejected; rate sheet effective date check
 
-Updating a rate sheet runs ProcessRateSheet. Creating one first runs ValidateRateSheetEffectiveDate, then ProcessRateSheet. Turbo gives the sheet its code and checks its name in model hooks.
+Creating a rate sheet runs the effective date check (ValidateRateSheetEffectiveDate) before the other rate sheet checks. Updating a rate sheet skips the effective date check and runs only the other rate sheet checks (ProcessRateSheet).
 
-## New rate sheets must pass the effective date check
+## Job writeback marked not imported on related changes
 
-Lines 559-574
+Lines 582-618
 
-Asked as: new rate sheet refused; effective date error; rate sheet date rejected; start date not accepted
+Asked as: job marked not imported; job not imported after client change; category change resets job import; contact edit job not imported
 
-On creating a rate sheet, Turbo first validates the effective date (ValidateRateSheetEffectiveDate), then runs ProcessRateSheet. Updates skip the effective date check and run only ProcessRateSheet.
+Creating or deleting a category marks its job as not imported. Updating a client marks the jobs that use it as client or as job owner not imported. Updating a client contact marks the jobs that use it as contact not imported. For clients and contacts this happens only when something other than the _imported field changed.
 
-## Changes to categories, clients and contacts mark jobs not imported
+## Notification records update their status on every save
 
-Lines 576-613
+Lines 620-634
 
-Asked as: job marked not imported; jobs need reimport after edit; client change resets import; job import status changed
+Asked as: notification status update error; notification save fails; notification record error; notification status not updating
 
-Creating or deleting a category marks its job as not imported. Updating a client marks the jobs of that client, and the jobs it owns, as not imported. Updating a contact marks the jobs that name it. Turbo ignores a change that touches only the _imported field.
-
-## Notification records update their status on save
-
-Lines 614-629
-
-Asked as: notification status not updating; notification record API access; notification status wrong; can't reach notifications
-
-When a notification record is created or updated, Turbo runs WriteStatusUpdated first. Notifications are not reachable through the API.
+Turbo runs WriteStatusUpdated on every create and every update of a notification record, and returns its error if it fails. Notifications are not exposed to the API, so these are internal record events.
 
 ## Time sheet reviewer must be an active user
 
-Lines 631-663
+Lines 636-806
 
-Asked as: cannot share timesheet; reviewer not active; share with inactive user; reviewer rejected
+Asked as: reviewer not active; can't share time sheet; share timesheet with reviewer fails; reviewer inactive error
 
-When an approver shares a time sheet, the reviewer must be active. Otherwise Turbo refuses with "reviewer must be an active user" ("the selected reviewer is not an active user" on the reviewer field).
+When a time sheet is shared with a reviewer, Turbo refuses if the reviewer is not active. The message is 'reviewer must be an active user' (reviewer_not_active: 'the selected reviewer is not an active user'). Only the time sheet's approver can share it. After a share is created, Turbo queues a notification to the reviewer naming the approver as the sharer. A failure to queue does not fail the share.
 
-## Absorb commit blocked while a parent absorb exists
+## Committing an absorb is blocked by a parent absorb
 
-Lines 665-696
+Lines 670-701
 
-Asked as: cannot commit absorb; absorb blocked by another absorb; commit refused parent absorb; undo other absorb first
+Asked as: cannot commit absorb; absorb blocked by parent; vendor absorb commit refused; commit absorb error parent
 
-Committing an absorb is refused while an absorb exists for a parent collection that blocks it. The message is "cannot commit X absorb while Y absorb exists; commit or undo the Y absorb first".
-
-## Vendor absorb commit needs expenses editing enabled
-
-Lines 670-675
-
-Asked as: vendor absorb won't commit; commit vendor absorb blocked; absorb vendor refused; expenses editing off absorb
-
-Committing a vendor absorb is refused when the expenses editing flag is off.
+Turbo refuses to commit an absorb while an absorb for a parent collection exists. The message is 'cannot commit X absorb while Y absorb exists; commit or undo the Y absorb first'. Which collections are parents comes from absorb.GetCommitBlockers. A vendor absorb commit is also refused when expenses editing is off.
 
 ## Absorb commit needs the collection's claims
 
-Lines 698-718
+Lines 703-723
 
-Asked as: no permission to commit absorb; absorb commit access denied; can't commit absorb; missing claims for absorb
+Asked as: no permission to commit absorb; absorb commit permission denied; commit absorb claim missing; can't commit absorb access
 
-For a collection that has its own claim sets, the committer must hold the required claims. Otherwise Turbo refuses with "you do not have permission to commit a X absorb" (X is the collection name).
+When the collection has its own claim sets, committing its absorb requires those claims (checked by absorb.HasRequiredClaims). Without them Turbo says 'you do not have permission to commit a X absorb'. Collections without claim sets rely on the collection rule, which needs the absorb claim.
 
-## Absorb commit saves history and settles proposals
+## Committing an absorb records history and settles proposals
 
-Lines 720-763
+Lines 725-768
 
-Asked as: absorb history missing; absorb proposal not closed; delete did not happen after commit; absorb outcome notification
+Asked as: absorb history not recorded; proposal closed after absorb; absorb commit outcome notifications; absorb commit left partial changes
 
-Committing an absorb runs in one transaction. It first copies the action into absorb history with who absorbed and who committed, then runs the collection's commit step. For collections whose absorb can be proposed, it also accepts and closes the related absorb proposals. If any step fails, the delete does not happen. After the commit, Turbo queues outcome notifications for the settled proposals.
-
-## Sharing a time sheet notifies the reviewer
-
-Lines 765-801
-
-Asked as: reviewer not notified; share timesheet no alert; sharing notification missing; reviewer alert on share
-
-When a reviewer is added to a time sheet, Turbo queues a notification to that reviewer. The time sheet's approver counts as the sharer. A notification failure does not block the share.
+A commit runs in one transaction. Turbo copies the action into absorb history with who absorbed and who committed. It then runs the collection's commit step and deletes the action. For collections whose absorb can be proposed, the commit also accepts the proposal it carries out and closes proposals that name an absorbed record. Turbo then queues outcome notifications for those proposals. Any failure leaves nothing behind.

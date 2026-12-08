@@ -14,6 +14,10 @@ import (
 )
 
 // ProcessPOApproverProps enforces rules for po_approver_props updates.
+// routes/approver_limits.go calls it before it saves, because request hooks do
+// not fire on app.Save. A props record hangs off a po_approver claim
+// assignment, which that route creates with the first limit: a somewhat
+// circuitous pairing; see descriptions/approver_claims_and_limits.md.
 func ProcessPOApproverProps(app core.App, e *core.RecordRequestEvent) error {
 	record := e.Record
 

@@ -13,9 +13,9 @@
     AdminProfilesAugmentedResponse,
     DivisionsResponse,
     ManagersResponse,
-    UserClaimsResponse,
   } from "$lib/pocketbase-types";
   import type { SearchResult } from "minisearch";
+  import { removePOApprover, savePOApproverLimits } from "$lib/approverLimits";
   import type { PageData } from "./$types";
   import { onMount, untrack } from "svelte";
 
@@ -23,7 +23,11 @@
 
   let items = $state(untrack(() => data.items as AdminProfilesAugmentedResponse[]));
 
-  const isAdmin = $derived($globalStore.claims.includes("admin"));
+  // HR sets PO approver limits; admin does not. Saving and removing go
+  // through /api/approver_limits, which keeps the po_approver claim with the
+  // limits: a somewhat circuitous design, see
+  // descriptions/approver_claims_and_limits.md.
+  const canEdit = $derived($globalStore.claims.includes("hr"));
 
   // Divisions store
   const divisions = $derived.by(() => $divisionsStore.items as DivisionsResponse[]);
@@ -110,7 +114,7 @@
   let pendingDelete = $state<{
     itemId: string;
     propsId: string;
-    userClaimId: string;
+    uid: string;
     fullName: string;
   } | null>(null);
   let taprCandidates = $state<ManagersResponse[]>([]);
@@ -330,7 +334,7 @@
     entryErrors = { ...entryErrors };
 
     try {
-      const response = await pb.collection("po_approver_props").update(propsId, {
+      const saved = await savePOApproverLimits(item.uid, {
         max_amount: edits.max_amount,
         project_max: edits.project_max,
         sponsorship_max: edits.sponsorship_max,
@@ -339,6 +343,7 @@
         computer_max: edits.computer_max,
         divisions: edits.divisions,
       });
+      const response = saved.po_approver ?? edits;
 
       // Update local items with saved values
       items = items.map((i) => {
@@ -364,7 +369,7 @@
         divisionEditRowId = null;
       }
     } catch (error: unknown) {
-      console.error("Failed to update po_approver_props:", error);
+      console.error("Failed to save PO approver limits:", error);
       const msg =
         error && typeof error === "object" && "data" in error
           ? ((error as { data?: { message?: string } }).data?.message ?? "Failed to update")
@@ -407,19 +412,12 @@
 
   function openDeleteConfirm(item: AdminProfilesAugmentedResponse) {
     const propsId = item.po_approver_props_id!;
-    const userClaimId = item.po_approver_user_claim_id;
-    if (typeof userClaimId !== "string" || userClaimId.trim() === "") {
-      entryErrors[propsId] = "No user claim is linked to this approver record.";
-      entryErrors = { ...entryErrors };
-      return;
-    }
-
     delete entryErrors[propsId];
     entryErrors = { ...entryErrors };
     pendingDelete = {
       itemId: item.id,
       propsId,
-      userClaimId,
+      uid: item.uid,
       fullName: `${item.given_name} ${item.surname}`.trim(),
     };
     deleteConfirmError = null;
@@ -428,21 +426,22 @@
 
   async function deleteEntry() {
     if (!pendingDelete) return;
-    const { propsId, userClaimId, itemId } = pendingDelete;
+    const { propsId, uid, itemId } = pendingDelete;
     deletingEntryId = propsId;
     delete entryErrors[propsId];
     entryErrors = { ...entryErrors };
     deleteConfirmError = null;
 
     try {
-      await pb.collection("user_claims").delete(userClaimId);
+      // Removes the po_approver claim; its limits go with it.
+      await removePOApprover(uid);
 
       items = items.filter((i) => i.id !== itemId);
       clearRowState(propsId);
       showDeleteConfirm = false;
       pendingDelete = null;
     } catch (error: unknown) {
-      console.error("Failed to delete po_approver user_claim:", error);
+      console.error("Failed to remove PO approver:", error);
       const msg =
         error && typeof error === "object" && "data" in error
           ? ((error as { data?: { message?: string } }).data?.message ?? "Failed to delete")
@@ -462,12 +461,15 @@
     taprCandidatesError = null;
 
     try {
+      // HR cannot list other people's claims, so the approvers come from the
+      // admin profiles, which show each po_approver assignment.
       const [taprUsers, poApproverClaims] = await Promise.all([
         pb.collection("managers").getFullList<ManagersResponse>({
           sort: "surname,given_name",
         }),
-        pb.collection("user_claims").getFullList<UserClaimsResponse>({
-          filter: "cid.name = 'po_approver'",
+        pb.collection("admin_profiles_augmented").getFullList<AdminProfilesAugmentedResponse>({
+          filter: "po_approver_user_claim_id != null",
+          fields: "uid",
         }),
       ]);
 
@@ -508,9 +510,9 @@
   const noErrors: Record<string, { message: string }> = {};
 </script>
 
-{#if !isAdmin}
+{#if !canEdit}
   <div class="p-4">
-    <p class="text-red-600">Access denied. You must be an admin to view this page.</p>
+    <p class="text-red-600">Access denied. HR sets PO approver limits.</p>
   </div>
 {:else}
   <div class="p-4">
@@ -741,7 +743,7 @@
     bind:show={showDeleteConfirm}
     title="Remove PO Approver"
     subtitle={pendingDelete
-      ? `This will remove the po_approver claim for ${pendingDelete.fullName} and cascade-delete the related approver props.`
+      ? `This removes ${pendingDelete.fullName} as a PO approver, with their limits and divisions.`
       : ""}
     error={deleteConfirmError}
     submitting={deletingEntryId !== null}

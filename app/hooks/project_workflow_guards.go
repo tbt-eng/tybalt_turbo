@@ -348,6 +348,11 @@ func AddProjectWorkflowHooks(app core.App) {
 			return e.Next()
 		})
 	})
+	// propsGuard is a model hook, so it also checks the saves of
+	// routes/approver_limits.go. The props record must hang off a
+	// project_authorization claim assignment, which that route creates with
+	// the first limit: a somewhat circuitous pairing of claim and limit; see
+	// descriptions/approver_claims_and_limits.md.
 	propsGuard := func(e *core.RecordEvent) error {
 		r := e.Record
 		v := r.GetFloat("max_value")

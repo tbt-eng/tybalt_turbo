@@ -6,7 +6,9 @@ This status is for the delegation model only. Claim assignment itself is built,
 for holders of `admin` only: see "Current state". Turbo has no delegation: no
 `claim_assignment_permissions` collection, no `CanAssignClaim` helper, no
 excluded claims and no audit records. A user without `admin` cannot assign any
-claim. A user with `admin` can assign every claim, including `admin`.
+claim. A user with `admin` can assign every claim, including `admin`, except
+`po_approver` and `project_authorization`: HR gives and takes those by setting
+approval limits (see `approver_claims_and_limits.md`).
 
 ### Goal
 
@@ -24,7 +26,9 @@ claim assignment.
 - User claim grants are stored in `user_claims`.
 - Claim editing is currently restricted to users who hold the `admin` claim
   through custom routes such as `/api/admin_profiles/save_with_claims` and
-  `/api/claims/{id}/bulk_assign`.
+  `/api/claims/{id}/bulk_assign`. Neither adds or removes `po_approver` or
+  `project_authorization`, and the collection API refuses writes of them;
+  `/api/approver_limits` (HR) does.
 - The UI can show claim holders and can now bulk assign users who do not already
   hold a selected claim. The bulk assign list has only users whose admin profile
   is active.

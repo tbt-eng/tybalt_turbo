@@ -486,7 +486,12 @@ func AddHooks(app core.App) {
 		}
 		return e.Next()
 	})
-	// hooks for po_approver_props model
+	// po_approver and project_authorization assignments follow the limits
+	// that HR sets; the collection API cannot write them (user_claims.go).
+	addLimitDrivenClaimGuards(app)
+	// hooks for po_approver_props model. The collection API cannot create or
+	// update these records (migration 1796770672), so these run only for a
+	// superuser; routes/approver_limits.go calls ProcessPOApproverProps itself.
 	app.OnRecordCreateRequest("po_approver_props").BindFunc(func(e *core.RecordRequestEvent) error {
 		if err := ProcessPOApproverProps(app, e); err != nil {
 			return AnnotateHookError(app, e, err)

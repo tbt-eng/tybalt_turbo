@@ -14,17 +14,11 @@ No rule. Nobody can do this through the API, except a PocketBase superuser.
 
 ## Who can create a record (create rule): po_approver_props
 
-```
-@request.auth.id != "" &&
-@request.auth.user_claims_via_uid.cid.name ?= 'admin'
-```
+No rule. Nobody can do this through the API, except a PocketBase superuser.
 
 ## Who can update a record (update rule): po_approver_props
 
-```
-@request.auth.id != "" &&
-@request.auth.user_claims_via_uid.cid.name ?= 'admin'
-```
+No rule. Nobody can do this through the API, except a PocketBase superuser.
 
 ## Who can delete a record (delete rule): po_approver_props
 

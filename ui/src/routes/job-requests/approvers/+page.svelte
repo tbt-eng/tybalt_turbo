@@ -1,35 +1,38 @@
 <script lang="ts">
-  import { untrack } from "svelte";
-  import { resolve } from "$app/paths";
-  import { pb } from "$lib/pocketbase";
+  import { onMount, untrack } from "svelte";
   import { globalStore } from "$lib/stores/global";
+  import { profiles } from "$lib/stores/profiles";
   import { workflowError } from "$lib/clientEditors";
   import { validProjectLimit, wholeCAD } from "$lib/jobRequests";
-  import type { ProjectAuthorizationPropsResponse } from "$lib/pocketbase-types";
+  import { pb } from "$lib/pocketbase";
+  import { removeProjectApprover, saveProjectApproverLimit } from "$lib/approverLimits";
   import DSActionButton from "$lib/components/DSActionButton.svelte";
   import DSCallout from "$lib/components/DSCallout.svelte";
   import DSHelp from "$lib/components/DSHelp.svelte";
+  import DSPicker from "$lib/components/DSPicker.svelte";
+  import DSPopover from "$lib/components/DSPopover.svelte";
+  import DSSection from "$lib/components/DSSection.svelte";
   import DSTable, { type DSTableColumn } from "$lib/components/DSTable.svelte";
   import DsLabel from "$lib/components/DsLabel.svelte";
   import ProjectLimitInput from "$lib/components/jobs/ProjectLimitInput.svelte";
 
-  // One active holder of the project_authorization claim. id is the claim
-  // assignment, which keys the limit record.
+  // One active project approver. id is the claim assignment, which keys the
+  // limit record; uid is the person, which the HR routes take.
   type Approver = {
     id: string;
+    uid: string;
     given_name: string;
     surname: string;
     has_limit: boolean;
     max_value: number;
   };
 
-  const isAdmin = $derived($globalStore.claims.includes("admin"));
+  // HR sets, adds and removes project approvers; everyone else reads. The
+  // routes give or take the project_authorization claim with the limit: a
+  // somewhat circuitous design, see descriptions/approver_claims_and_limits.md.
+  const canEdit = $derived($globalStore.claims.includes("hr"));
   let items = $state<Approver[] | null>(null);
   let loadError = $state("");
-  // Admins only: the limit record of each claim assignment, so a save updates
-  // it or creates one, and the claim that the assign link opens.
-  let propIds = $state<Record<string, string>>({});
-  let claimId = $state("");
   let sortColumn = $state("name");
   let ascending = $state(true);
   let controller: AbortController | undefined;
@@ -40,42 +43,46 @@
     errors = $state<Record<string, string>>({}),
     saved = $state<Record<string, string>>({});
 
-  async function load(admin: boolean) {
+  // Remove: the row waiting for confirmation.
+  let removing = $state<Approver | null>(null),
+    showRemove = $state(false),
+    removeBusy = $state(false),
+    removeError = $state<string | null>(null),
+    removed = $state("");
+
+  // Add: a person who is not an approver yet, and their limit.
+  let newUid = $state(""),
+    newLimit = $state<number | null>(null),
+    adding = $state(false),
+    addErrors = $state<Record<string, { message: string }>>({}),
+    added = $state("");
+
+  async function load() {
     controller?.abort();
     const request = new AbortController();
     controller = request;
     loadError = "";
-    const options = { signal: request.signal, requestKey: null };
     try {
-      // Everyone reads the limits from the route. The limit records and the
-      // claim are admin-only, and only an admin edits.
-      const [limits, props, claim] = await Promise.all([
-        pb.send<{ items: Approver[] }>("/api/project_authorization/limits", {
-          method: "GET",
-          ...options,
-        }),
-        admin
-          ? pb
-              .collection("project_authorization_props")
-              .getFullList<ProjectAuthorizationPropsResponse>(options)
-          : Promise.resolve([]),
-        admin
-          ? pb.collection("claims").getFirstListItem('name="project_authorization"', options)
-          : Promise.resolve(null),
-      ]);
+      const limits = await pb.send<{ items: Approver[] }>("/api/project_authorization/limits", {
+        method: "GET",
+        signal: request.signal,
+        requestKey: null,
+      });
       if (request.signal.aborted) return;
       items = limits.items;
-      propIds = Object.fromEntries(props.map((prop) => [prop.user_claim, prop.id]));
-      claimId = claim?.id ?? "";
     } catch {
       if (!request.signal.aborted) loadError = "Could not load project approvers. Try again.";
     }
   }
 
-  $effect(() => {
-    const admin = isAdmin;
-    untrack(() => void load(admin));
+  onMount(() => {
+    void load();
     return () => controller?.abort();
+  });
+
+  // Only HR adds approvers, from the list of people.
+  $effect(() => {
+    if (canEdit) untrack(() => profiles.init());
   });
 
   const name = (row: Approver) => `${row.given_name} ${row.surname}`.trim();
@@ -105,12 +112,7 @@
     saved[id] = "";
     errors[id] = "";
     try {
-      const body = { user_claim: id, max_value: value };
-      const collection = pb.collection("project_authorization_props");
-      const record = propIds[id]
-        ? await collection.update(propIds[id], body)
-        : await collection.create(body);
-      propIds[id] = record.id;
+      await saveProjectApproverLimit(row.uid, value);
       row.has_limit = true;
       row.max_value = value;
       delete drafts[id];
@@ -119,6 +121,66 @@
       errors[id] = workflowError(e);
     } finally {
       saving = "";
+    }
+  }
+
+  function askRemove(row: Approver) {
+    removing = row;
+    removeError = null;
+    removed = "";
+    showRemove = true;
+  }
+
+  async function confirmRemove() {
+    if (!removing) return;
+    const row = removing;
+    removeBusy = true;
+    removeError = null;
+    try {
+      await removeProjectApprover(row.uid);
+      items = (items ?? []).filter((item) => item.id !== row.id);
+      removed = `${name(row)} is no longer a project approver.`;
+      showRemove = false;
+      removing = null;
+    } catch (e) {
+      removeError = workflowError(e);
+    } finally {
+      removeBusy = false;
+    }
+  }
+
+  // People who are not approvers already; a DSPicker needs an id.
+  const candidates = $derived.by(() => {
+    const approvers = new Set((items ?? []).map((item) => item.uid));
+    return $profiles.items
+      .filter((profile) => !approvers.has(profile.uid))
+      .map((profile) => ({ ...profile, id: profile.uid }));
+  });
+
+  async function add(event: SubmitEvent) {
+    event.preventDefault();
+    addErrors = {};
+    added = "";
+    if (!newUid) {
+      addErrors = { person: { message: "Choose a person." } };
+      return;
+    }
+    if (!validProjectLimit(newLimit)) {
+      addErrors = { new_limit: { message: "Enter whole dollars, $1 or more." } };
+      return;
+    }
+    adding = true;
+    try {
+      await saveProjectApproverLimit(newUid, newLimit);
+      const person = candidates.find((candidate) => candidate.id === newUid);
+      added = `Added. ${person ? `${person.given_name} ${person.surname}` : "The person"} can now approve projects up to ${wholeCAD(newLimit)}.`;
+      newUid = "";
+      newLimit = null;
+      await load();
+    } catch (e) {
+      addErrors = { new_limit: { message: workflowError(e) } };
+    } finally {
+      adding = false;
     }
   }
 
@@ -133,10 +195,10 @@
     }),
   );
 
-  // Admins edit the limit in its cell, so it is not a right-aligned amount.
+  // HR edits the limit in its cell, so it is not a right-aligned amount.
   const columns = $derived<DSTableColumn<Approver>[]>([
     { id: "name", label: "Name", rowHeader: true },
-    { id: "limit", label: "Limit", numeric: !isAdmin, firstSort: "descending" },
+    { id: "limit", label: "Limit", numeric: !canEdit, firstSort: "descending" },
   ]);
 </script>
 
@@ -148,7 +210,7 @@
       <DSCallout tone="danger">
         {loadError}
         {#snippet actions()}
-          <DSActionButton action={() => load(isAdmin)} color="neutral">Retry</DSActionButton>
+          <DSActionButton action={() => load()} color="neutral">Retry</DSActionButton>
         {/snippet}
       </DSCallout>
     </div>
@@ -173,11 +235,12 @@
       {#snippet cell(row, column)}
         {#if column.id === "name"}
           {name(row)}
-        {:else if isAdmin}
+        {:else if canEdit}
           {@const value = valueFor(row)}
           <div class="space-y-2">
             <!-- One line: the field, then the amount it holds with commas, as
-                 readers see it, then Save and Cancel once it changes. -->
+                 readers see it, then Save and Cancel once it changes, or
+                 Remove while it does not. -->
             <form onsubmit={(event) => save(row, event)}>
               <ProjectLimitInput
                 hideLabel
@@ -199,6 +262,14 @@
                     <DSActionButton action={() => cancel(row.id)} disabled={saving === row.id}
                       >Cancel</DSActionButton
                     >
+                  {:else}
+                    <DSActionButton
+                      action={() => askRemove(row)}
+                      icon="mdi:delete"
+                      title={`Remove ${name(row)}`}
+                      color="red"
+                      disabled={saving !== "" || removeBusy}
+                    />
                   {/if}
                 {/snippet}
               </ProjectLimitInput>
@@ -217,10 +288,54 @@
         {/if}
       {/snippet}
     </DSTable>
-    {#if isAdmin && claimId}
-      <p class="p-4">
-        <a class="link" href={resolve(`/claims/${claimId}/details`)}>Assign more approvers</a>
-      </p>
+    {#if removed}
+      <div role="status" class="p-4"><DSCallout tone="success">{removed}</DSCallout></div>
+    {/if}
+    {#if canEdit}
+      <div class="p-4">
+        <DSSection title="Add a project approver">
+          <form class="space-y-2" onsubmit={add}>
+            <DSPicker
+              bind:value={newUid}
+              items={candidates}
+              index={$profiles.index}
+              errors={addErrors}
+              fieldName="person"
+              uiName="Person"
+              empty
+            >
+              {#snippet option(person)}{person.given_name} {person.surname}{/snippet}
+            </DSPicker>
+            <ProjectLimitInput
+              bind:value={newLimit}
+              uiName="Project Approval Limit"
+              fieldName="new_limit"
+              errors={addErrors}
+              required
+            >
+              {#snippet actions()}
+                <DSActionButton type="submit" color="green" loading={adding}>Add</DSActionButton>
+              {/snippet}
+            </ProjectLimitInput>
+            {#if added}
+              <div role="status"><DSCallout tone="success">{added}</DSCallout></div>
+            {/if}
+          </form>
+        </DSSection>
+      </div>
     {/if}
   {/if}
 </main>
+
+<DSPopover
+  bind:show={showRemove}
+  title="Remove project approver"
+  subtitle={removing ? `${name(removing)} can no longer approve projects.` : ""}
+  error={removeError}
+  submitting={removeBusy}
+  submitLabel="Remove"
+  danger
+  onSubmit={confirmRemove}
+>
+  <p>Their project approval limit is removed too.</p>
+</DSPopover>

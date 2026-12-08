@@ -1,60 +1,36 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/helpcorpus/collections/project_authorization_props.md","sha256":"14b1c84cc82c4bcd27857b993f837b28bb9e1f7b6ffbc55a05d648e050d166d1","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/helpcorpus/collections/project_authorization_props.md","sha256":"78d8d6bfbe748ce21d3c96b308d1d5176830e2e405827885a626c496cbfee057","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/helpcorpus/collections/project_authorization_props.md
 
-## Who can list project authorization limit records
+## Who can list or view project authorization limit records
 
-Lines 7-11
+Lines 7-17
 
-Asked as: list project approval limits; who can see all limits; view every project limit record; non-admin cannot list limits
+Asked as: who can see project authorization limits; list project authorization records; view authorization limit records; non admin cannot see limits; admin claim access to limits
 
-Only a signed-in person with the admin claim can list records in project_authorization_props (the project approval limit records) through the API. Everyone else is refused.
+Only a signed-in person who holds the admin claim can list the project_authorization_props records. The same filter decides who can view one record. Everyone else gets nothing through the API.
 
-## Who can view one project authorization limit record
+## Nobody can create, update or delete project authorization limits through the API
 
-Lines 13-17
+Lines 19-29
 
-Asked as: view one project limit; see a single approval limit; open project authorization record; limit record API access denied
+Asked as: cannot edit authorization limit; create project authorization limit via API; delete authorization limit; update limits API forbidden; superuser change authorization limits
 
-Only a signed-in person with the admin claim can view a single project_authorization_props record through the API.
+The project_authorization_props collection has no create, update or delete rule. Nobody can do these actions through the API, except a PocketBase superuser. Turbo's own server code can still do them.
 
-## Who can create a project authorization limit record
+## Project authorization limit must be a whole number from 1
 
-Lines 19-23
+Lines 38-39
 
-Asked as: add a project approval limit; create new project limit; cannot create limit record; set up approval limit for user
+Asked as: authorization limit value rejected; max value zero not allowed; negative limit refused; limit must be whole number; max value required authorization
 
-Only a signed-in person with the admin claim can create a project_authorization_props record through the API.
+Each record's maximum value (max_value) is required. It must be a whole number of at least 1 and at most 9007199254740991. Zero and negative values are refused.
 
-## Who can update a project authorization limit record
+## Each user claim has at most one project authorization limit
 
-Lines 25-29
+Lines 38-45
 
-Asked as: edit project approval limit; change someone's project limit; update limit record API; modify project authorization fields
+Asked as: two limits for same user; duplicate authorization limit user; user already has a limit; unique user claim limit; limit deleted when user claim removed
 
-Only a signed-in person with the admin claim can update a project_authorization_props record through the API. The rule has no condition on the fields that the request changes.
-
-## Nobody can delete project authorization limit records through the API
-
-Lines 31-42
-
-Asked as: delete project limit record; remove approval limit via API; cannot delete limit; limit disappeared when claim deleted
-
-No rule allows deleting a project_authorization_props record through the API, so only a PocketBase superuser can. Turbo's own server code can still delete one. A record is also deleted automatically when its user claim (user_claim) is deleted (cascadeDelete).
-
-## Each user claim can have only one project authorization limit
-
-Lines 42-49
-
-Asked as: two limits for same claim; duplicate project limit error; claim already has a limit; why can't I add second limit
-
-A unique index (idx_pa_props_claim) on user_claim means that one user claim can have at most one project_authorization_props record. A second record for the same claim is refused. The user_claim field is required and takes one claim.
-
-## Maximum project value must be a whole number of at least 1
-
-Lines 43-43
-
-Asked as: project limit zero rejected; decimal approval limit error; max value invalid; approval limit must be whole number
-
-The max_value field (a person's project approval limit) is required. It must be a whole number from 1 to 9007199254740991, so 0 and decimals are refused.
+Each record is linked to one user claim (user_claim), which is required. A unique index (idx_pa_props_claim) means that two records can't point to the same user claim. Turbo deletes the record when its user claim is deleted (cascadeDelete).

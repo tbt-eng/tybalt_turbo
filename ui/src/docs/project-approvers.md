@@ -8,10 +8,21 @@ An approver can approve a project request or a project value change up to their 
 
 ## Set a limit
 
-Only an admin can set a limit.
+Only HR can set a limit.
 
 1. Open **Project Approvers**.
 2. Enter the limit in the person's row.
 3. Select **Save**.
 
-To add an approver, give them the claim and a limit in their [admin profile](/docs/admin-profiles#make-a-person-a-project-approver). To add several, select **Assign more approvers**, then **Bulk Assign**. Then set each limit here.
+You can also set it in the person's [admin profile](/docs/admin-profiles#set-approval-limits).
+
+## Add or remove an approver
+
+Only HR can do this.
+
+1. Open **Project Approvers**.
+2. In **Add a project approver**, select the **Person**.
+3. Enter the **Project Approval Limit**.
+4. Select **Add**.
+
+To remove an approver, select the delete icon in their row, then select **Remove**.

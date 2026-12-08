@@ -6,8 +6,22 @@
   import DsActionButton from "$lib/components/DSActionButton.svelte";
   import DsDateInput from "$lib/components/DSDateInput.svelte";
   import DsLabel from "$lib/components/DsLabel.svelte";
+  import DSSection from "$lib/components/DSSection.svelte";
+  import DSCard from "$lib/components/DSCard.svelte";
+  import DSCallout from "$lib/components/DSCallout.svelte";
+  import DSHelp from "$lib/components/DSHelp.svelte";
   import ProjectLimitInput from "$lib/components/jobs/ProjectLimitInput.svelte";
   import { validProjectLimit, wholeCAD } from "$lib/jobRequests";
+  import {
+    isLimitDrivenClaim,
+    loadApproverLimits,
+    removePOApprover,
+    removeProjectApprover,
+    savePOApproverLimits,
+    saveProjectApproverLimit,
+    type ApproverLimits,
+    type POApproverLimitValues,
+  } from "$lib/approverLimits";
   import {
     DATE_INPUT_MIN,
     currentYearStartMinusDays,
@@ -19,12 +33,9 @@
   import { pb } from "$lib/pocketbase";
   import type {
     AdminProfilesAugmentedSkipMinTimeCheckOptions,
-    AdminProfilesAugmentedResponse,
     ClaimsResponse,
     UserClaimsResponse,
     DivisionsResponse,
-    PoApproverPropsResponse,
-    ProjectAuthorizationPropsResponse,
     SelectOption,
   } from "$lib/pocketbase-types";
   import type { AdminProfilesEditPageData } from "$lib/svelte-types";
@@ -38,8 +49,18 @@
 
   const PO_APPROVER_CLAIM_NAME = "po_approver";
   const PROJECT_AUTHORIZATION_CLAIM_NAME = "project_authorization";
-  // The save sends the limit under this key, and a refusal names it.
+  // The field of the project approval limit; a refusal of max_value shows here.
   const PROJECT_LIMIT_FIELD = "project_authorization_max_value";
+  // The limit columns of a PO approver. A refusal names the column, and the
+  // field of each is po_approver_<column>.
+  const PO_LIMIT_COLUMNS = [
+    "max_amount",
+    "project_max",
+    "sponsorship_max",
+    "staff_and_social_max",
+    "media_and_event_max",
+    "computer_max",
+  ] as const;
   const HR_EDITABLE_FIELDS = [
     "active",
     "allow_personal_reimbursement",
@@ -145,10 +166,18 @@
   let originalUserClaims = $state([] as UserClaimsResponse[]);
   let stagedClaimIds = $state([] as string[]);
   let selectedClaimId = $state("");
-  let poApproverUserClaimId = $state<string | null>(null);
-  let claimsLoaded = $state(false);
-  // The project approval limit. It is saved with the claims, in one step on
-  // the server, which refuses a holder without a limit.
+  // Approval limits. HR sets them through /api/approver_limits, and the limit
+  // drives the claim: limits on a person who has none make them an approver,
+  // and turning an approver off removes the claim with the limits. An admin
+  // without hr only reads them. A somewhat circuitous design; see
+  // descriptions/approver_claims_and_limits.md.
+  const canSetApproverLimits = $derived(hasHrClaim);
+  const canViewApproverLimits = $derived(hasHrClaim || isAdmin);
+  // The saved limits, from the server; null until they load.
+  let approverLimits = $state<ApproverLimits | null>(null);
+  let approverLimitsError = $state("");
+  let poApproverOn = $state(false);
+  let projectApproverOn = $state(false);
   let projectLimit = $state<number | null>(null);
 
   const initialPoApproverMaxAmount = untrack(() =>
@@ -172,9 +201,6 @@
   const initialPoApproverDivisions = untrack(() =>
     normalizeDivisions(data.item.po_approver_divisions),
   );
-  const initialPoApproverPropsId = untrack(() => data.item.po_approver_props_id ?? null);
-
-  let poApproverPropsId = $state(initialPoApproverPropsId);
   let poApproverMaxAmount = $state(initialPoApproverMaxAmount);
   let poApproverProjectMax = $state(initialPoApproverProjectMax);
   let poApproverSponsorshipMax = $state(initialPoApproverSponsorshipMax);
@@ -199,21 +225,14 @@
   const poApproverDivisionsError = $derived.by(
     () => errors.divisions ?? errors.po_approver_divisions ?? null,
   );
-  const hasPoApproverClaim = $derived.by(() => {
-    const claimId = getPoApproverClaimId();
-    return claimId !== "" && stagedClaimIds.includes(claimId);
-  });
-  const projectAuthorizationClaimId = $derived(
-    allClaims.find((c) => c.name === PROJECT_AUTHORIZATION_CLAIM_NAME)?.id ?? "",
-  );
-  const hasProjectAuthorizationClaim = $derived(
-    projectAuthorizationClaimId !== "" && stagedClaimIds.includes(projectAuthorizationClaimId),
-  );
 
   onMount(async () => {
     await branchesStore.init();
     if (canManageIdentity && data.id) {
       await reloadIdentity();
+    }
+    if (canViewApproverLimits && data.editing && item.uid) {
+      await reloadApproverLimits();
     }
     if (isAdmin) {
       await Promise.all([reloadAllClaims(), reloadUserClaims()]);
@@ -263,23 +282,11 @@
 
   // divisions are loaded and indexed via the shared store
 
-  function applyPoApproverValues(
-    values: {
-      id?: string | null;
-      max_amount?: unknown;
-      project_max?: unknown;
-      sponsorship_max?: unknown;
-      staff_and_social_max?: unknown;
-      media_and_event_max?: unknown;
-      computer_max?: unknown;
-      divisions?: unknown;
-    } | null,
-  ) {
+  function applyPoApproverValues(values: Partial<POApproverLimitValues> | null) {
     if (!values) {
       resetPoApproverPropsState();
       return;
     }
-    poApproverPropsId = values.id ?? "";
     poApproverMaxAmount = normalizeNumber(values.max_amount);
     originalApproverMaxAmount = poApproverMaxAmount;
     poApproverProjectMax = normalizeNumber(values.project_max);
@@ -296,76 +303,24 @@
     originalApproverDivisions = [...poApproverDivisions];
   }
 
-  function applyLoadedPoApproverProps(props: PoApproverPropsResponse | null) {
-    if (!props) {
-      applyPoApproverValues(null);
-      return;
-    }
-    applyPoApproverValues({
-      id: props.id,
-      max_amount: props.max_amount,
-      project_max: props.project_max,
-      sponsorship_max: props.sponsorship_max,
-      staff_and_social_max: props.staff_and_social_max,
-      media_and_event_max: props.media_and_event_max,
-      computer_max: props.computer_max,
-      divisions: props.divisions,
-    });
+  // Shows the saved limits. Whether the person is an approver comes from the
+  // limits, not from the claim list.
+  function applyApproverLimits(limits: ApproverLimits) {
+    approverLimits = limits;
+    poApproverOn = limits.po_approver !== null;
+    applyPoApproverValues(limits.po_approver?.has_limits ? limits.po_approver : null);
+    projectApproverOn = limits.project_authorization !== null;
+    projectLimit = limits.project_authorization?.has_limit
+      ? limits.project_authorization.max_value
+      : null;
   }
 
-  async function resolveAugmentedPoApproverValuesByUid() {
-    if (!item?.uid) return null;
+  async function reloadApproverLimits() {
+    approverLimitsError = "";
     try {
-      const profile = await pb
-        .collection("admin_profiles_augmented")
-        .getFirstListItem<AdminProfilesAugmentedResponse>(`uid="${item.uid}"`);
-      const id = profile.po_approver_props_id;
-      if (typeof id !== "string" || id.trim() === "") {
-        return null;
-      }
-      return {
-        id,
-        max_amount: profile.po_approver_max_amount,
-        project_max: profile.po_approver_project_max,
-        sponsorship_max: profile.po_approver_sponsorship_max,
-        staff_and_social_max: profile.po_approver_staff_and_social_max,
-        media_and_event_max: profile.po_approver_media_and_event_max,
-        computer_max: profile.po_approver_computer_max,
-        divisions: profile.po_approver_divisions,
-      };
+      applyApproverLimits(await loadApproverLimits(item.uid));
     } catch {
-      return null;
-    }
-  }
-
-  async function reloadPoApproverProps() {
-    if (!poApproverUserClaimId) {
-      applyPoApproverValues(null);
-      return;
-    }
-
-    const augmentedValues = await resolveAugmentedPoApproverValuesByUid();
-    if (augmentedValues) {
-      applyPoApproverValues(augmentedValues);
-    } else {
-      applyPoApproverValues(null);
-    }
-  }
-
-  async function resolveExistingPoApproverPropsIdByUid(): Promise<string | null> {
-    const values = await resolveAugmentedPoApproverValuesByUid();
-    return values?.id ?? null;
-  }
-
-  async function resolvePoApproverUserClaimIdByUid(claimId: string): Promise<string | null> {
-    if (!item?.uid || claimId === "") return null;
-    try {
-      const userClaim = await pb
-        .collection("user_claims")
-        .getFirstListItem<UserClaimsResponse>(`uid="${item.uid}" && cid="${claimId}"`);
-      return userClaim.id;
-    } catch {
-      return null;
+      approverLimitsError = "Could not load the approval limits.";
     }
   }
 
@@ -373,9 +328,6 @@
     if (!item?.uid) {
       originalUserClaims = [];
       stagedClaimIds = [];
-      poApproverUserClaimId = null;
-      resetPoApproverPropsState();
-      claimsLoaded = true;
       return;
     }
 
@@ -386,33 +338,9 @@
       });
       originalUserClaims = list;
       stagedClaimIds = list.map((uc) => uc.cid);
-      const poEntry = list.find((uc) => uc.expand?.cid?.name === PO_APPROVER_CLAIM_NAME);
-      poApproverUserClaimId = poEntry?.id ?? poApproverUserClaimId;
-      await Promise.all([reloadPoApproverProps(), reloadProjectLimit(list)]);
     } catch {
       originalUserClaims = [];
       stagedClaimIds = [];
-      poApproverUserClaimId = null;
-      resetPoApproverPropsState();
-    } finally {
-      claimsLoaded = true;
-    }
-  }
-
-  // The limit is admin-only, as is the claims section that shows it.
-  async function reloadProjectLimit(claims: UserClaimsResponse[]) {
-    projectLimit = null;
-    const entry = claims.find((uc) => uc.expand?.cid?.name === PROJECT_AUTHORIZATION_CLAIM_NAME);
-    if (!isAdmin || !entry) return;
-    try {
-      const props = await pb
-        .collection("project_authorization_props")
-        .getFirstListItem<ProjectAuthorizationPropsResponse>(
-          pb.filter("user_claim = {:id}", { id: entry.id }),
-        );
-      projectLimit = props.max_value ?? null;
-    } catch {
-      // No limit yet: the field shows empty and the save asks for one.
     }
   }
 
@@ -432,20 +360,11 @@
     return divisionDisplay(division);
   }
 
-  function getPoApproverClaimId(): string {
-    const claim = allClaims.find((c) => c.name === PO_APPROVER_CLAIM_NAME);
-    return claim?.id ?? "";
-  }
-
-  function syncPoApproverUserClaimId(claims = originalUserClaims) {
-    const claimId = getPoApproverClaimId();
-    const entry = claimId !== "" ? (claims.find((uc) => uc.cid === claimId) ?? null) : null;
-    poApproverUserClaimId = entry?.id ?? null;
-  }
-
+  // po_approver and project_authorization follow the limits, so the picker
+  // leaves them out and their chips have no remove button.
   function availableClaims(): ClaimsResponse[] {
     const assignedIds = new Set(stagedClaimIds);
-    return allClaims.filter((c) => !assignedIds.has(c.id));
+    return allClaims.filter((c) => !assignedIds.has(c.id) && !isLimitDrivenClaim(c.name));
   }
 
   async function addClaimById(cid: string) {
@@ -453,41 +372,17 @@
     if (!stagedClaimIds.includes(cid)) {
       stagedClaimIds = [...stagedClaimIds, cid];
     }
-    if (cid === getPoApproverClaimId()) {
-      clearFieldError("po_approver_divisions");
-    }
     selectedClaimId = "";
   }
 
   async function removeUserClaim(cid: string) {
+    if (isLimitDrivenClaim(claimNameFor(cid))) return;
     stagedClaimIds = stagedClaimIds.filter((id) => id !== cid);
-    if (cid === getPoApproverClaimId()) {
-      clearFieldError("po_approver_divisions");
-      poApproverUserClaimId = null;
-      resetPoApproverPropsState();
-    }
   }
 
   $effect(() => {
     if (selectedClaimId !== "") {
       addClaimById(selectedClaimId);
-    }
-  });
-
-  $effect(() => {
-    if (!claimsLoaded) {
-      return;
-    }
-    if (!hasPoApproverClaim) {
-      resetPoApproverPropsState();
-      return;
-    }
-
-    if (!poApproverUserClaimId) {
-      syncPoApproverUserClaimId(originalUserClaims);
-      if (poApproverUserClaimId) {
-        reloadPoApproverProps();
-      }
     }
   });
 
@@ -587,61 +482,34 @@
     poApproverDivisions = [];
     originalApproverDivisions = [];
     poApproverDivisionsSearch = "";
-    poApproverPropsId = "";
   }
 
+  // The chip of a limit-driven claim sums up the saved limits.
   function poApproverClaimLabel(): string {
-    if (!hasPoApproverClaim) return "po_approver";
-    if (poApproverDivisions.length === 0) {
-      return "po_approver • All divisions";
+    const limits = approverLimits?.po_approver;
+    if (!limits) return PO_APPROVER_CLAIM_NAME;
+    if (limits.divisions.length === 0) {
+      return `${PO_APPROVER_CLAIM_NAME} • All divisions`;
     }
-    const divisionsLabel =
-      poApproverDivisions.length === 1
-        ? `${poApproverDivisions.length} division`
-        : `${poApproverDivisions.length} divisions`;
-    return `po_approver • ${divisionsLabel}`;
+    const count = limits.divisions.length;
+    return `${PO_APPROVER_CLAIM_NAME} • ${count} division${count === 1 ? "" : "s"}`;
   }
 
   function projectAuthorizationClaimLabel(): string {
-    const limit = validProjectLimit(projectLimit) ? wholeCAD(projectLimit) : "No limit set";
+    const limits = approverLimits?.project_authorization;
+    const limit = limits?.has_limit ? wholeCAD(limits.max_value) : "No limit set";
     return `${PROJECT_AUTHORIZATION_CLAIM_NAME} • ${limit}`;
   }
 
-  async function persistPoApproverProps() {
-    const claimId = getPoApproverClaimId();
-    const hasClaim = claimId !== "" && stagedClaimIds.includes(claimId);
+  function limitDrivenClaimLabel(cid: string): string {
+    const name = claimNameFor(cid);
+    if (name === PO_APPROVER_CLAIM_NAME) return poApproverClaimLabel();
+    if (name === PROJECT_AUTHORIZATION_CLAIM_NAME) return projectAuthorizationClaimLabel();
+    return name;
+  }
 
-    if (!hasClaim) {
-      if (poApproverPropsId) {
-        try {
-          await pb.collection("po_approver_props").delete(poApproverPropsId);
-        } catch {
-          // noop
-        }
-        resetPoApproverPropsState();
-      }
-      return;
-    }
-
-    let userClaimId = poApproverUserClaimId;
-    if (!userClaimId) {
-      const existingUserClaimId = await resolvePoApproverUserClaimIdByUid(claimId);
-      if (existingUserClaimId) {
-        userClaimId = existingUserClaimId;
-        poApproverUserClaimId = existingUserClaimId;
-      } else {
-        const createdClaim = await pb
-          .collection("user_claims")
-          .create<UserClaimsResponse>({ uid: item.uid, cid: claimId });
-        userClaimId = createdClaim.id;
-        poApproverUserClaimId = createdClaim.id;
-        originalUserClaims = [...originalUserClaims, createdClaim];
-        stagedClaimIds = [...new Set([...stagedClaimIds, claimId])];
-      }
-    }
-
-    const payload = {
-      user_claim: userClaimId,
+  function poApproverValues(): POApproverLimitValues {
+    return {
       max_amount: normalizeNumber(poApproverMaxAmount),
       project_max: normalizeNumber(poApproverProjectMax),
       sponsorship_max: normalizeNumber(poApproverSponsorshipMax),
@@ -650,48 +518,59 @@
       computer_max: normalizeNumber(poApproverComputerMax),
       divisions: poApproverDivisions,
     };
+  }
 
-    if (poApproverPropsId) {
-      const divisionsChanged =
-        JSON.stringify([...poApproverDivisions].sort()) !==
-        JSON.stringify([...originalApproverDivisions].sort());
-      const maxChanged = poApproverMaxAmount !== originalApproverMaxAmount;
-      const projectChanged = poApproverProjectMax !== originalApproverProjectMax;
-      const sponsorshipChanged = poApproverSponsorshipMax !== originalApproverSponsorshipMax;
-      const staffAndSocialChanged =
-        poApproverStaffAndSocialMax !== originalApproverStaffAndSocialMax;
-      const mediaAndEventChanged = poApproverMediaAndEventMax !== originalApproverMediaAndEventMax;
-      const computerChanged = poApproverComputerMax !== originalApproverComputerMax;
+  function poApproverChanged(): boolean {
+    return (
+      JSON.stringify([...poApproverDivisions].sort()) !==
+        JSON.stringify([...originalApproverDivisions].sort()) ||
+      poApproverMaxAmount !== originalApproverMaxAmount ||
+      poApproverProjectMax !== originalApproverProjectMax ||
+      poApproverSponsorshipMax !== originalApproverSponsorshipMax ||
+      poApproverStaffAndSocialMax !== originalApproverStaffAndSocialMax ||
+      poApproverMediaAndEventMax !== originalApproverMediaAndEventMax ||
+      poApproverComputerMax !== originalApproverComputerMax
+    );
+  }
 
-      if (
-        divisionsChanged ||
-        maxChanged ||
-        projectChanged ||
-        sponsorshipChanged ||
-        staffAndSocialChanged ||
-        mediaAndEventChanged ||
-        computerChanged
-      ) {
-        const updated = await pb
-          .collection("po_approver_props")
-          .update<PoApproverPropsResponse>(poApproverPropsId, payload);
-        applyLoadedPoApproverProps(updated);
-      }
-    } else {
-      const existingPropsId = await resolveExistingPoApproverPropsIdByUid();
-      if (existingPropsId) {
-        poApproverPropsId = existingPropsId;
-        const updated = await pb
-          .collection("po_approver_props")
-          .update<PoApproverPropsResponse>(existingPropsId, payload);
-        applyLoadedPoApproverProps(updated);
+  // Saves the approval limits through the HR routes, after the profile. On
+  // means "an approver with these limits"; off removes the approver, with
+  // their claim and limits. Each call returns the saved limits, kept at once,
+  // so a retry after a refusal sends only what is still different. The form
+  // shows the saved values only when every call has gone through.
+  async function persistApproverLimits() {
+    if (!canSetApproverLimits || !approverLimits) return;
+    const uid = item.uid;
+    const poDirty = poApproverChanged();
+    let latest = approverLimits;
+    if (poApproverOn && (!latest.po_approver?.has_limits || poDirty)) {
+      latest = approverLimits = await savePOApproverLimits(uid, poApproverValues());
+    } else if (!poApproverOn && latest.po_approver) {
+      latest = approverLimits = await removePOApprover(uid);
+    }
+    const project = latest.project_authorization;
+    if (projectApproverOn && (!project?.has_limit || project.max_value !== projectLimit)) {
+      latest = approverLimits = await saveProjectApproverLimit(uid, projectLimit);
+    } else if (!projectApproverOn && project) {
+      latest = approverLimits = await removeProjectApprover(uid);
+    }
+    applyApproverLimits(latest);
+  }
+
+  // The routes name a refused limit by its column; the fields here carry a
+  // prefix (po_approver_max_amount) or another name (the project limit).
+  function approverLimitErrors(data: Record<string, { message: string }>) {
+    const mapped: Record<string, { message: string }> = {};
+    for (const [key, value] of Object.entries(data)) {
+      if ((PO_LIMIT_COLUMNS as readonly string[]).includes(key)) {
+        mapped[`po_approver_${key}`] = value;
+      } else if (key === "max_value") {
+        mapped[PROJECT_LIMIT_FIELD] = value;
       } else {
-        const createdProps = await pb
-          .collection("po_approver_props")
-          .create<PoApproverPropsResponse>(payload);
-        applyLoadedPoApproverProps(createdProps);
+        mapped[key] = value;
       }
     }
+    return mapped;
   }
 
   function adminProfilePayload() {
@@ -810,6 +689,11 @@
       ) {
         return;
       }
+      // A project approver needs a limit; ask before saving anything.
+      if (canSetApproverLimits && projectApproverOn && !validProjectLimit(projectLimit)) {
+        setFieldError(PROJECT_LIMIT_FIELD, "A project approver needs a project approval limit.");
+        return;
+      }
 
       const payload = adminProfilePayload();
 
@@ -820,6 +704,10 @@
             admin_profile: payload,
           },
         });
+        await persistApproverLimits();
+        if (item.uid === (pb.authStore.model?.id ?? "")) {
+          await globalStore.refresh();
+        }
         errors = {};
         goto(resolve("/admin_profiles/list"));
         return;
@@ -829,17 +717,17 @@
         data.editing && data.id
           ? `/api/admin_profiles/${data.id}/save_with_claims`
           : "/api/admin_profiles/save_with_claims";
+      // The server keeps the person's po_approver and project_authorization
+      // assignments, whether or not they are in claim_ids.
       await pb.send(endpoint, {
         method: "POST",
         body: {
           admin_profile: payload,
           claim_ids: stagedClaimIds,
-          // Sent, even when empty, only while the claim is staged.
-          ...(hasProjectAuthorizationClaim ? { [PROJECT_LIMIT_FIELD]: projectLimit } : {}),
         },
       });
 
-      await persistPoApproverProps();
+      await persistApproverLimits();
       await reloadUserClaims();
       if (item.uid === (pb.authStore.model?.id ?? "")) {
         await globalStore.refresh();
@@ -848,7 +736,7 @@
       errors = {};
       goto(resolve("/admin_profiles/list"));
     } catch (error: unknown) {
-      errors = errorData(error);
+      errors = approverLimitErrors(errorData(error));
       if (!errors.global) {
         errors.global = { message: "Failed to save changes. Please try again." };
       }
@@ -1113,23 +1001,26 @@
         <h2 class="text-lg font-semibold">Claims</h2>
         <div class="flex flex-row flex-wrap gap-2">
           {#each stagedClaimIds as cid (cid)}
-            {@const isProjectClaim = cid === projectAuthorizationClaimId}
-            {@const projectLimitMissing = isProjectClaim && !validProjectLimit(projectLimit)}
+            <!-- po_approver and project_authorization follow the limits that
+                 HR sets, so their chips sum up the limits and cannot be removed
+                 here (descriptions/approver_claims_and_limits.md). -->
+            {@const limitDriven = isLimitDrivenClaim(claimNameFor(cid))}
             <span class="flex items-center gap-1">
               <DsLabel
-                tone={projectLimitMissing ? "warning" : undefined}
-                color={cid === getPoApproverClaimId() || isProjectClaim ? "purple" : "cyan"}
-                >{cid === getPoApproverClaimId()
-                  ? poApproverClaimLabel()
-                  : isProjectClaim
-                    ? projectAuthorizationClaimLabel()
-                    : claimNameFor(cid)}
-                <DsActionButton
-                  transparentBackground={true}
-                  title="Remove claim"
-                  color="red"
-                  action={() => removeUserClaim(cid)}>x</DsActionButton
-                >
+                tone={claimNameFor(cid) === PROJECT_AUTHORIZATION_CLAIM_NAME &&
+                !approverLimits?.project_authorization?.has_limit
+                  ? "warning"
+                  : undefined}
+                color={limitDriven ? "purple" : "cyan"}
+                >{limitDriven ? limitDrivenClaimLabel(cid) : claimNameFor(cid)}
+                {#if !limitDriven}
+                  <DsActionButton
+                    transparentBackground={true}
+                    title="Remove claim"
+                    color="red"
+                    action={() => removeUserClaim(cid)}>x</DsActionButton
+                  >
+                {/if}
               </DsLabel>
             </span>
           {/each}
@@ -1148,134 +1039,166 @@
         >
           {#snippet optionTemplate(item)}{item.name}{/snippet}
         </DsSelector>
-
-        {#if hasProjectAuthorizationClaim}
-          <ProjectLimitInput
-            bind:value={
-              () => projectLimit,
-              (next) => {
-                projectLimit = next;
-                clearFieldError(PROJECT_LIMIT_FIELD);
-              }
-            }
-            uiName="Project Approval Limit"
-            fieldName={PROJECT_LIMIT_FIELD}
-            {errors}
-            required
-            noLimit
-          />
-        {/if}
       </div>
+    </div>
+  {/if}
 
-      {#if hasPoApproverClaim}
-        <section class="space-y-3 rounded-sm border border-neutral-200 bg-neutral-50 p-3">
-          <h3 class="text-base font-semibold">PO Approver Settings</h3>
+  {#if canViewApproverLimits && data.editing}
+    <div class="mt-4 w-full">
+      <DSSection title="Approval limits">
+        {#snippet actions()}
+          <DSHelp doc="admin-profiles#set-approval-limits" label="Help" />
+        {/snippet}
+        {#if approverLimitsError}
+          <DSCallout tone="danger">{approverLimitsError}</DSCallout>
+        {:else if approverLimits === null}
+          <span class="text-sm text-neutral-500">Loading approval limits…</span>
+        {:else if !canSetApproverLimits}
+          <!-- An admin without hr reads the limits in the claim chips above. -->
+          <DSCallout tone="info">HR sets PO approver and project approval limits.</DSCallout>
+        {:else}
+          <div class="space-y-3">
+            <!-- On gives the limits below and makes the person an approver; off
+                 removes the approver with their limits. -->
+            <DsCheck
+              bind:value={poApproverOn}
+              {errors}
+              fieldName="po_approver_on"
+              uiName="PO Approver"
+            />
+            {#if poApproverOn}
+              <DSCard title="PO approver limits">
+                <DsTextInput
+                  bind:value={poApproverMaxAmount as number}
+                  {errors}
+                  fieldName="po_approver_max_amount"
+                  uiName="Capital Max"
+                  type="number"
+                  min={0}
+                  step={0.01}
+                />
 
-          <DsTextInput
-            bind:value={poApproverMaxAmount as number}
-            {errors}
-            fieldName="po_approver_max_amount"
-            uiName="Capital Max"
-            type="number"
-            min={0}
-            step={0.01}
-          />
+                <DsTextInput
+                  bind:value={poApproverProjectMax as number}
+                  {errors}
+                  fieldName="po_approver_project_max"
+                  uiName="Project Max"
+                  type="number"
+                  min={0}
+                  step={0.01}
+                />
 
-          <DsTextInput
-            bind:value={poApproverProjectMax as number}
-            {errors}
-            fieldName="po_approver_project_max"
-            uiName="Project Max"
-            type="number"
-            min={0}
-            step={0.01}
-          />
+                <DsTextInput
+                  bind:value={poApproverSponsorshipMax as number}
+                  {errors}
+                  fieldName="po_approver_sponsorship_max"
+                  uiName="Sponsorship Max"
+                  type="number"
+                  min={0}
+                  step={0.01}
+                />
 
-          <DsTextInput
-            bind:value={poApproverSponsorshipMax as number}
-            {errors}
-            fieldName="po_approver_sponsorship_max"
-            uiName="Sponsorship Max"
-            type="number"
-            min={0}
-            step={0.01}
-          />
+                <DsTextInput
+                  bind:value={poApproverStaffAndSocialMax as number}
+                  {errors}
+                  fieldName="po_approver_staff_and_social_max"
+                  uiName="Staff and Social Max"
+                  type="number"
+                  min={0}
+                  step={0.01}
+                />
 
-          <DsTextInput
-            bind:value={poApproverStaffAndSocialMax as number}
-            {errors}
-            fieldName="po_approver_staff_and_social_max"
-            uiName="Staff and Social Max"
-            type="number"
-            min={0}
-            step={0.01}
-          />
+                <DsTextInput
+                  bind:value={poApproverMediaAndEventMax as number}
+                  {errors}
+                  fieldName="po_approver_media_and_event_max"
+                  uiName="Media and Event Max"
+                  type="number"
+                  min={0}
+                  step={0.01}
+                />
 
-          <DsTextInput
-            bind:value={poApproverMediaAndEventMax as number}
-            {errors}
-            fieldName="po_approver_media_and_event_max"
-            uiName="Media and Event Max"
-            type="number"
-            min={0}
-            step={0.01}
-          />
+                <DsTextInput
+                  bind:value={poApproverComputerMax as number}
+                  {errors}
+                  fieldName="po_approver_computer_max"
+                  uiName="Computer Max"
+                  type="number"
+                  min={0}
+                  step={0.01}
+                />
 
-          <DsTextInput
-            bind:value={poApproverComputerMax as number}
-            {errors}
-            fieldName="po_approver_computer_max"
-            uiName="Computer Max"
-            type="number"
-            min={0}
-            step={0.01}
-          />
+                <div class="space-y-2">
+                  <p class="font-semibold">Divisions for PO approval</p>
+                  <div class="flex flex-wrap gap-2">
+                    {#each poApproverDivisions as divisionId (divisionId)}
+                      <DsLabel color="purple">
+                        {divisionLabel(divisionId)}
+                        <DsActionButton
+                          transparentBackground={true}
+                          title="Remove division"
+                          color="red"
+                          action={() => removeDivision(divisionId)}
+                        >
+                          x
+                        </DsActionButton>
+                      </DsLabel>
+                    {/each}
+                    {#if poApproverDivisions.length === 0}
+                      <span class="text-sm text-neutral-500">All divisions</span>
+                    {/if}
+                  </div>
 
-          <div class="space-y-2">
-            <p class="font-semibold">Divisions for PO approval</p>
-            <div class="flex flex-wrap gap-2">
-              {#each poApproverDivisions as divisionId (divisionId)}
-                <DsLabel color="purple">
-                  {divisionLabel(divisionId)}
-                  <DsActionButton
-                    transparentBackground={true}
-                    title="Remove division"
-                    color="red"
-                    action={() => removeDivision(divisionId)}
-                  >
-                    x
-                  </DsActionButton>
-                </DsLabel>
-              {/each}
-              {#if poApproverDivisions.length === 0}
-                <span class="text-sm text-neutral-500">All divisions</span>
-              {/if}
-            </div>
+                  {#if divisionsIndex}
+                    <DsAutoComplete
+                      bind:value={poApproverDivisionsSearch}
+                      index={divisionsIndex}
+                      {errors}
+                      fieldName="po_approver_division"
+                      uiName="Add Division"
+                      multi={true}
+                      choose={addDivisionById}
+                    >
+                      {#snippet resultTemplate(option)}
+                        {divisionDisplay(option)}
+                      {/snippet}
+                    </DsAutoComplete>
+                  {:else}
+                    <span class="text-sm text-neutral-500">Loading divisions…</span>
+                  {/if}
 
-            {#if divisionsIndex}
-              <DsAutoComplete
-                bind:value={poApproverDivisionsSearch}
-                index={divisionsIndex}
-                {errors}
-                fieldName="po_approver_division"
-                uiName="Add Division"
-                multi={true}
-                choose={addDivisionById}
-              >
-                {#snippet resultTemplate(option)}
-                  {divisionDisplay(option)}
-                {/snippet}
-              </DsAutoComplete>
-            {:else}
-              <span class="text-sm text-neutral-500">Loading divisions…</span>
+                  {#if poApproverDivisionsError}
+                    <span class="text-sm text-red-600">{poApproverDivisionsError.message}</span>
+                  {/if}
+                </div>
+              </DSCard>
             {/if}
 
-            {#if poApproverDivisionsError}
-              <span class="text-sm text-red-600">{poApproverDivisionsError.message}</span>
+            <DsCheck
+              bind:value={projectApproverOn}
+              {errors}
+              fieldName="project_approver_on"
+              uiName="Project Approver"
+            />
+            {#if projectApproverOn}
+              <ProjectLimitInput
+                bind:value={
+                  () => projectLimit,
+                  (next) => {
+                    projectLimit = next;
+                    clearFieldError(PROJECT_LIMIT_FIELD);
+                  }
+                }
+                uiName="Project Approval Limit"
+                fieldName={PROJECT_LIMIT_FIELD}
+                {errors}
+                required
+                noLimit
+              />
             {/if}
           </div>
-        </section>
-      {/if}
+        {/if}
+      </DSSection>
     </div>
   {/if}
 

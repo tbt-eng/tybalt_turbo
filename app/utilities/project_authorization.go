@@ -40,6 +40,10 @@ func ProjectAuthorizationLimit(app core.App, userID string, value float64) (limi
 	if !active {
 		return 0, fmt.Errorf("approver must be active")
 	}
+	// The claim is looked up only to find the props record that it keys; a
+	// holder with no props is refused, so the limit decides. HR sets the two
+	// together (routes/approver_limits.go): a somewhat circuitous pairing;
+	// see descriptions/approver_claims_and_limits.md.
 	assignment, err := app.FindFirstRecordByFilter("user_claims", "uid = {:uid} && cid.name = 'project_authorization'", dbx.Params{"uid": userID})
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

@@ -166,6 +166,10 @@ func GetPOApproverPolicy(
 	}
 	secondApprovalRequired := IsSecondApprovalRequired(secondApprovalThreshold, amount)
 
+	// The pool joins the po_approver claim to its props and needs a limit
+	// above zero, so the limit decides and the claim adds nothing. HR sets
+	// the two together (routes/approver_limits.go): a somewhat circuitous
+	// pairing; see descriptions/approver_claims_and_limits.md.
 	query := fmt.Sprintf(`
 		SELECT
 			p.uid AS id,

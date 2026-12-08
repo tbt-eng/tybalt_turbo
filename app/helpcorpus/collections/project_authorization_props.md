@@ -18,15 +18,11 @@
 
 ## Who can create a record (create rule): project_authorization_props
 
-```
-@request.auth.id != '' && @request.auth.user_claims_via_uid.cid.name ?= 'admin'
-```
+No rule. Nobody can do this through the API, except a PocketBase superuser.
 
 ## Who can update a record (update rule): project_authorization_props
 
-```
-@request.auth.id != '' && @request.auth.user_claims_via_uid.cid.name ?= 'admin'
-```
+No rule. Nobody can do this through the API, except a PocketBase superuser.
 
 ## Who can delete a record (delete rule): project_authorization_props
 

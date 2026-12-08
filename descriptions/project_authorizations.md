@@ -1380,7 +1380,9 @@ assignment in `user_claims`, as the PO authority model does.
 | `user_claim` | `TEXT`; required relation to a `user_claims` assignment for `project_authorization`. Unique. |
 | `max_value` | `NUMERIC` integer; required positive limit in whole CAD dollars. No other authority dimensions. |
 
-Use existing admin claim-management access for claim and limit maintenance.
+HR maintains the claim and the limit together through `/api/approver_limits`:
+setting a limit gives the claim and removing the approver takes it. Admins do
+not (see `approver_claims_and_limits.md`).
 Validate that properties reference the correct claim. A claim granted without
 valid properties cannot approve anything. Removing a claim must remove its
 active authority without deleting approval history or its recorded limit.
@@ -2091,8 +2093,8 @@ Holders of `job` maintain client details, contacts, and reusable invoicing profi
 from the **Client details** tab of the client's workspace. Holders of
 `time` can create profiles from existing contacts, but cannot edit shared records.
 Select a contact or profile to edit it when authorized. Use a different profile when only one project's invoicing
-arrangement should change. Admins maintain approval limits from the claims
-page. A branch manager assignment does not grant approval authority.
+arrangement should change. HR maintains approval limits on **Project
+Approvers** or in a person's admin profile. A branch manager assignment does not grant approval authority.
 
 Admins use **Abandoned Requests** for requests with no edits in at least 60 days.
 Deletion removes the request's PDF and releases its hash. On a job, an admin can

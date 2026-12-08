@@ -12,14 +12,20 @@ import (
 	"github.com/pocketbase/pocketbase/tests"
 )
 
-// The project approval limit is saved with the claims in save_with_claims.
+// save_with_claims no longer adds or removes the two claims that a limit
+// drives (po_approver, project_authorization). HR gives and takes those with
+// the limits (approver_limits.go); see
+// descriptions/approver_claims_and_limits.md.
+//
 // Fixtures: u_no_claims (admin profile r61e7f939c18ee8) holds no claims;
-// Tier Two (apfxtr000000003) holds project_authorization (paucapprover001)
-// with a $1,000,000 limit (paprops00000001); Tier TwoB (apfxtr000000006)
-// holds it with no limit (paucnolimit0001), the one half-set-up holder in the
-// fixtures. Each test saves these profiles through the route under test, and
-// the changes are discarded with the test app.
+// Tier Two (apfxtr000000003) holds po_approver (9azfu0gh25n6mjm, props
+// papfxtr2a000001) and project_authorization (paucapprover001) with a
+// $1,000,000 limit (paprops00000001); Tier TwoB (apfxtr000000006) holds
+// project_authorization with no limit (paucnolimit0001), the one half-set-up
+// holder in the fixtures. Each test saves these through the route under test,
+// and the changes are discarded with the test app.
 const (
+	poApproverClaimID           = "5vh881k048bboim"
 	projectAuthorizationClaimID = "projectauth0001"
 	noClaimsProfileID           = "r61e7f939c18ee8"
 	noClaimsUID                 = "u_no_claims"
@@ -27,7 +33,8 @@ const (
 	limitHolderUID              = "6bq4j0eb26631dy"
 	limitHolderAssignmentID     = "paucapprover001"
 	limitHolderPropsID          = "paprops00000001"
-	noLimitHolderProfileID      = "apfxtr000000006"
+	limitHolderPOAssignmentID   = "9azfu0gh25n6mjm"
+	limitHolderPOPropsID        = "papfxtr2a000001"
 	noLimitHolderUID            = "t4g84hfvkt1v9j3"
 	noLimitHolderAssignmentID   = "paucnolimit0001"
 )
@@ -69,44 +76,39 @@ func claimIDsOf(t *testing.T, app core.App, uid string) []string {
 	return ids
 }
 
-func withoutClaim(ids []string, claimID string) []string {
+func withoutClaim(ids []string, claimIDs ...string) []string {
 	result := []string{}
 	for _, id := range ids {
-		if id != claimID {
+		keep := true
+		for _, claimID := range claimIDs {
+			if id == claimID {
+				keep = false
+			}
+		}
+		if keep {
 			result = append(result, id)
 		}
 	}
 	return result
 }
 
-// saveWithClaims posts to the route. A limit of nil leaves the key out of the
-// request; limitNull sends it as null.
-type limitNull struct{}
-
-func saveWithClaims(t *testing.T, app *tests.TestApp, email, profileID string, profile map[string]any, claimIDs []string, limit any) (int, map[string]any) {
+func saveWithClaims(t *testing.T, app *tests.TestApp, email, profileID string, profile map[string]any, claimIDs []string) (int, map[string]any) {
 	t.Helper()
 	body := map[string]any{"admin_profile": profile, "claim_ids": claimIDs}
-	switch value := limit.(type) {
-	case nil:
-	case limitNull:
-		body[projectAuthorizationLimitField] = nil
-	default:
-		body[projectAuthorizationLimitField] = value
-	}
 	rec := performClaimsJSONRequest(t, app, http.MethodPost, "/api/admin_profiles/"+profileID+"/save_with_claims", authTokenForEmail(t, app, email), body)
 	var response map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &response)
 	return rec.Code, response
 }
 
-func limitErrorCode(response map[string]any) string {
+func fieldErrorCode(response map[string]any, field string) string {
 	data, _ := response["data"].(map[string]any)
-	field, _ := data[projectAuthorizationLimitField].(map[string]any)
-	code, _ := field["code"].(string)
+	value, _ := data[field].(map[string]any)
+	code, _ := value["code"].(string)
 	return code
 }
 
-// limitOf returns the stored limit of a claim assignment, or -1 for none.
+// limitOf returns the stored project limit of a claim assignment, or -1 for none.
 func limitOf(t *testing.T, app core.App, assignmentID string) float64 {
 	t.Helper()
 	records, err := app.FindRecordsByFilter("project_authorization_props", "user_claim={:uc}", "", 0, 0, dbx.Params{"uc": assignmentID})
@@ -119,9 +121,10 @@ func limitOf(t *testing.T, app core.App, assignmentID string) float64 {
 	return records[0].GetFloat("max_value")
 }
 
-func projectAssignmentOf(t *testing.T, app core.App, uid string) string {
+// assignmentOf returns the id of the person's assignment of the claim, or "".
+func assignmentOf(t *testing.T, app core.App, uid string, claimID string) string {
 	t.Helper()
-	records, err := app.FindRecordsByFilter("user_claims", "uid={:uid} && cid={:cid}", "", 0, 0, dbx.Params{"uid": uid, "cid": projectAuthorizationClaimID})
+	records, err := app.FindRecordsByFilter("user_claims", "uid={:uid} && cid={:cid}", "", 0, 0, dbx.Params{"uid": uid, "cid": claimID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,54 +143,17 @@ func jobTitleOf(t *testing.T, app core.App, profileID string) string {
 	return record.GetString("job_title")
 }
 
-func TestSaveWithClaimsAddsProjectClaimAndLimitTogether(t *testing.T) {
-	app := newProjectLimitTestApp(t)
-	code, response := saveWithClaims(t, app, "author@soup.com", noClaimsProfileID,
-		profileFor(noClaimsUID, "Approver"),
-		[]string{projectAuthorizationClaimID}, 250000)
-	if code != http.StatusOK {
-		t.Fatalf("status = %d; body=%v", code, response)
-	}
-	assignment := projectAssignmentOf(t, app, noClaimsUID)
-	if assignment == "" {
-		t.Fatal("the claim was not saved")
-	}
-	if got := limitOf(t, app, assignment); got != 250000 {
-		t.Fatalf("limit = %v, want 250000", got)
-	}
-	if got := jobTitleOf(t, app, noClaimsProfileID); got != "Approver" {
-		t.Fatalf("job_title = %q", got)
-	}
-	// The Project Approvers page reads the same value.
-	for _, row := range readProjectAuthorizationLimits(t, app, authTokenForEmail(t, app, "u_no_claims@example.com")).Items {
-		if row.ID == assignment {
-			if !row.HasLimit || row.MaxValue != 250000 {
-				t.Fatalf("limits row = %+v", row)
-			}
-			return
-		}
-	}
-	t.Fatal("the new approver is not on the limits list")
-}
-
-func TestSaveWithClaimsRefusesProjectClaimWithoutLimit(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		limit any
-	}{
-		{"left out", nil},
-		{"null", limitNull{}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
+func TestSaveWithClaimsRefusesToAddLimitDrivenClaims(t *testing.T) {
+	for _, claimID := range []string{poApproverClaimID, projectAuthorizationClaimID} {
+		t.Run(claimID, func(t *testing.T) {
 			app := newProjectLimitTestApp(t)
 			code, response := saveWithClaims(t, app, "author@soup.com", noClaimsProfileID,
-				profileFor(noClaimsUID, "Approver"),
-				[]string{projectAuthorizationClaimID}, tc.limit)
-			if code != http.StatusBadRequest || limitErrorCode(response) != "required" {
-				t.Fatalf("status = %d, body=%v; want 400 with a required limit", code, response)
+				profileFor(noClaimsUID, "Approver"), []string{claimID})
+			if code != http.StatusBadRequest || fieldErrorCode(response, "claim_ids") != "claim_set_by_limits" {
+				t.Fatalf("status = %d, body=%v; want 400 claim_set_by_limits", code, response)
 			}
-			if projectAssignmentOf(t, app, noClaimsUID) != "" {
-				t.Fatal("the claim was saved without a limit")
+			if assignmentOf(t, app, noClaimsUID, claimID) != "" {
+				t.Fatal("the claim was saved")
 			}
 			if got := jobTitleOf(t, app, noClaimsProfileID); got != "" {
 				t.Fatalf("job_title = %q, want the refused save to change nothing", got)
@@ -196,130 +162,72 @@ func TestSaveWithClaimsRefusesProjectClaimWithoutLimit(t *testing.T) {
 	}
 }
 
-func TestSaveWithClaimsRefusesInvalidProjectLimit(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		limit any
-	}{
-		{"zero", 0},
-		{"negative", -5},
-		{"cents", 1.5},
-		{"too large", 9007199254740992.0 * 2},
-		{"text", "250000"},
-		{"object", map[string]any{"max_value": 1}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			app := newProjectLimitTestApp(t)
-			code, response := saveWithClaims(t, app, "author@soup.com", noClaimsProfileID,
-				profileFor(noClaimsUID, "Approver"),
-				[]string{projectAuthorizationClaimID}, tc.limit)
-			if code != http.StatusBadRequest || limitErrorCode(response) != "invalid" {
-				t.Fatalf("status = %d, body=%v; want 400 with an invalid limit", code, response)
-			}
-			if projectAssignmentOf(t, app, noClaimsUID) != "" {
-				t.Fatal("the claim was saved with an invalid limit")
-			}
-			if got := jobTitleOf(t, app, noClaimsProfileID); got != "" {
-				t.Fatalf("job_title = %q", got)
-			}
-		})
-	}
-
-	// A holder keeps the stored limit when a new one is refused.
+func TestSaveWithClaimsKeepsLimitDrivenClaimsLeftOut(t *testing.T) {
 	app := newProjectLimitTestApp(t)
 	code, response := saveWithClaims(t, app, "author@soup.com", limitHolderProfileID,
-		profileFor(limitHolderUID, ""), claimIDsOf(t, app, limitHolderUID), 0)
-	if code != http.StatusBadRequest || limitErrorCode(response) != "invalid" {
-		t.Fatalf("status = %d, body=%v", code, response)
+		profileFor(limitHolderUID, "Kept"),
+		withoutClaim(claimIDsOf(t, app, limitHolderUID), poApproverClaimID, projectAuthorizationClaimID))
+	if code != http.StatusOK {
+		t.Fatalf("status = %d; body=%v", code, response)
+	}
+	if assignmentOf(t, app, limitHolderUID, projectAuthorizationClaimID) != limitHolderAssignmentID {
+		t.Fatal("the project_authorization claim was removed")
+	}
+	if assignmentOf(t, app, limitHolderUID, poApproverClaimID) != limitHolderPOAssignmentID {
+		t.Fatal("the po_approver claim was removed")
 	}
 	if got := limitOf(t, app, limitHolderAssignmentID); got != 1000000 {
 		t.Fatalf("limit = %v, want 1000000", got)
 	}
+	if _, err := app.FindRecordById("po_approver_props", limitHolderPOPropsID); err != nil {
+		t.Fatalf("the PO approver limits were removed: %v", err)
+	}
+	if got := jobTitleOf(t, app, limitHolderProfileID); got != "Kept" {
+		t.Fatalf("job_title = %q", got)
+	}
 }
 
-func TestSaveWithClaimsChangesExistingProjectLimit(t *testing.T) {
+func TestSaveWithClaimsAcceptsHeldLimitDrivenClaims(t *testing.T) {
 	app := newProjectLimitTestApp(t)
 	claims := claimIDsOf(t, app, limitHolderUID)
-
 	code, response := saveWithClaims(t, app, "author@soup.com", limitHolderProfileID,
-		profileFor(limitHolderUID, ""), claims, 300000)
+		profileFor(limitHolderUID, "Sent"), claims)
 	if code != http.StatusOK {
 		t.Fatalf("status = %d; body=%v", code, response)
 	}
-	props, err := app.FindRecordById("project_authorization_props", limitHolderPropsID)
-	if err != nil {
-		t.Fatalf("the limit record was replaced: %v", err)
+	if assignmentOf(t, app, limitHolderUID, projectAuthorizationClaimID) != limitHolderAssignmentID {
+		t.Fatal("the held claim was replaced")
 	}
-	if got := props.GetFloat("max_value"); got != 300000 {
-		t.Fatalf("limit = %v, want 300000", got)
-	}
-
-	// A save that leaves the limit out keeps the stored one.
-	code, response = saveWithClaims(t, app, "author@soup.com", limitHolderProfileID,
-		profileFor(limitHolderUID, "Kept"), claims, nil)
-	if code != http.StatusOK {
-		t.Fatalf("status = %d; body=%v", code, response)
-	}
-	if got := limitOf(t, app, limitHolderAssignmentID); got != 300000 {
-		t.Fatalf("limit = %v, want 300000", got)
+	if got := len(claimIDsOf(t, app, limitHolderUID)); got != len(claims) {
+		t.Fatalf("claims = %d, want %d", got, len(claims))
 	}
 }
 
-func TestSaveWithClaimsRemovingProjectClaimRemovesLimit(t *testing.T) {
+// The old limit key is no longer read: a holder with no limit can be saved,
+// and a limit sent with the profile is not stored.
+func TestSaveWithClaimsIgnoresProjectLimit(t *testing.T) {
 	app := newProjectLimitTestApp(t)
-	// A limit sent for a person without the claim is not saved.
-	code, response := saveWithClaims(t, app, "author@soup.com", limitHolderProfileID,
-		profileFor(limitHolderUID, ""),
-		withoutClaim(claimIDsOf(t, app, limitHolderUID), projectAuthorizationClaimID), 400000)
-	if code != http.StatusOK {
-		t.Fatalf("status = %d; body=%v", code, response)
+	body := map[string]any{
+		"admin_profile":                   profileFor(noLimitHolderUID, "Unrelated"),
+		"claim_ids":                       claimIDsOf(t, app, noLimitHolderUID),
+		"project_authorization_max_value": 50000,
 	}
-	if projectAssignmentOf(t, app, limitHolderUID) != "" {
-		t.Fatal("the claim was not removed")
-	}
-	if _, err := app.FindRecordById("project_authorization_props", limitHolderPropsID); err == nil {
-		t.Fatal("the limit record outlived its claim")
-	}
-	if count, _ := app.CountRecords("project_authorization_props", dbx.HashExp{"max_value": 400000}); count != 0 {
-		t.Fatal("a limit was saved for a person without the claim")
-	}
-}
-
-func TestSaveWithClaimsHalfSetUpHolderMustGetALimit(t *testing.T) {
-	app := newProjectLimitTestApp(t)
-	claims := claimIDsOf(t, app, noLimitHolderUID)
-
-	// An unrelated edit is refused until the holder has a limit.
-	code, response := saveWithClaims(t, app, "author@soup.com", noLimitHolderProfileID,
-		profileFor(noLimitHolderUID, "Unrelated"), claims, nil)
-	if code != http.StatusBadRequest || limitErrorCode(response) != "required" {
-		t.Fatalf("status = %d, body=%v; want 400 with a required limit", code, response)
-	}
-	if got := jobTitleOf(t, app, noLimitHolderProfileID); got != "" {
-		t.Fatalf("job_title = %q", got)
-	}
-
-	code, response = saveWithClaims(t, app, "author@soup.com", noLimitHolderProfileID,
-		profileFor(noLimitHolderUID, "Unrelated"), claims, 50000)
-	if code != http.StatusOK {
-		t.Fatalf("status = %d; body=%v", code, response)
-	}
-	if got := limitOf(t, app, noLimitHolderAssignmentID); got != 50000 {
-		t.Fatalf("limit = %v, want 50000", got)
-	}
-	if got := jobTitleOf(t, app, noLimitHolderProfileID); got != "Unrelated" {
-		t.Fatalf("job_title = %q", got)
-	}
-}
-
-func TestSaveWithClaimsProjectLimitRefusedForNonAdmin(t *testing.T) {
-	app := newProjectLimitTestApp(t)
-	code, response := saveWithClaims(t, app, "tier2@poapprover.com", noLimitHolderProfileID,
-		profileFor(noLimitHolderUID, ""), claimIDsOf(t, app, noLimitHolderUID), 50000)
-	if code != http.StatusForbidden {
-		t.Fatalf("status = %d, body=%v; want 403", code, response)
+	rec := performClaimsJSONRequest(t, app, http.MethodPost, "/api/admin_profiles/apfxtr000000006/save_with_claims", authTokenForEmail(t, app, "author@soup.com"), body)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d; body=%s", rec.Code, rec.Body.String())
 	}
 	if got := limitOf(t, app, noLimitHolderAssignmentID); got != -1 {
 		t.Fatalf("limit = %v, want none", got)
+	}
+}
+
+func TestSaveWithClaimsRefusedForNonAdmin(t *testing.T) {
+	app := newProjectLimitTestApp(t)
+	for _, email := range []string{"tier2@poapprover.com", "hr@example.com"} {
+		code, response := saveWithClaims(t, app, email, noClaimsProfileID,
+			profileFor(noClaimsUID, ""), []string{})
+		if code != http.StatusForbidden {
+			t.Fatalf("%s: status = %d, body=%v; want 403", email, code, response)
+		}
 	}
 }

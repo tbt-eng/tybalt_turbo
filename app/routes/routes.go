@@ -142,6 +142,11 @@ func AddRoutes(app core.App) {
 		// admin claim)
 		bindComputerRoutes(app, se)
 
+		// Approver limits: HR sets PO approver and project approval limits,
+		// which gives or takes the po_approver and project_authorization
+		// claims (approver_limits.go).
+		bindApproverLimitRoutes(app, se)
+
 		expensesGroup := se.Router.Group("/api/expenses")
 		expensesGroup.Bind(apis.RequireAuth("users"))
 		expensesGroup.POST("", createCreateExpenseHandler(app))

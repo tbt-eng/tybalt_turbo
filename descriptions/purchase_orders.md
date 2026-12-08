@@ -781,6 +781,9 @@ Child POs: `YYMM-NNNN-XX`
 
 ## `po_approver_props` Limit Columns
 
+HR sets these, with the divisions, through `/api/approver_limits/{uid}/po_approver`,
+which also gives the `po_approver` claim. See `approver_claims_and_limits.md`.
+
 | Column                 | Used for kind      | When   |
 | ---------------------- | ------------------ | ------ |
 | `max_amount`           | `capital`          | Always |

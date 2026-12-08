@@ -62,4 +62,4 @@ Turbo shows it in a fixed-width font and keeps your spaces and line breaks. Use 
 
 PO approvers and staff who can view reports see **PO Approvers** under **Business**. It lists each approver's limit for each kind of PO, and their divisions.
 
-Select a division to see who can approve for it. **Not configured** means that an admin has not set the person's limits. Select **Help** on that screen to see how a limit applies.
+Select a division to see who can approve for it. **Not configured** means that HR has not set the person's limits. Select **Help** on that screen to see how a limit applies.

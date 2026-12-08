@@ -148,9 +148,12 @@ func TestRemoveCallerActiveRuleClauses(t *testing.T) {
 	// of some of these collections (issue 220 adds who and when to
 	// job_attachments), so they run before the comparison. None of them
 	// changes a rule, so the checks of the rules below still hold.
+	// 1796770672 nulls the create and update rules of
+	// project_authorization_props (HR sets limits through a route), so it is
+	// left out here; its own test checks it.
 	later := core.MigrationsList{}
 	for _, item := range core.AppMigrations.Items() {
-		if item.File > removeCallerActiveMigration {
+		if item.File > removeCallerActiveMigration && item.File != approverLimitsMigration {
 			later.Add(item)
 		}
 	}
@@ -188,7 +191,6 @@ func TestRemoveCallerActiveRuleClauses(t *testing.T) {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	assertCanonicalCollections(t, app, names...)
 
 	// Down restores every old rule exactly, and up again gives the new ones.
 	if err := migration.Down(app); err != nil {
@@ -203,6 +205,13 @@ func TestRemoveCallerActiveRuleClauses(t *testing.T) {
 	if got := current(); !reflect.DeepEqual(got, after) {
 		t.Fatal("up after down did not give the new rules")
 	}
+
+	// The fixture schema holds the rules after every migration, the one
+	// left out above included.
+	if _, err := core.NewMigrationsRunner(app, migrationsNamed(t, approverLimitsMigration)).Up(); err != nil {
+		t.Fatal(err)
+	}
+	assertCanonicalCollections(t, app, names...)
 }
 
 // Up and down refuse to run when a rule is not the one they expect, and

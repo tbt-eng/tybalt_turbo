@@ -89,7 +89,8 @@
         options={activeStatusOptions}
         ariaLabel="Admin profile active state filter"
       />
-      {#if isAdmin}
+      <!-- HR sets PO approver limits (descriptions/approver_claims_and_limits.md). -->
+      {#if hasHrClaim}
         <a
           href={resolve("/admin_profiles/po_approvers")}
           class="flex items-center gap-1 rounded-sm bg-neutral-200 px-3 py-1 text-sm text-gray-700 hover:bg-neutral-300"
@@ -150,7 +151,7 @@
       {:else}
         <span>{item.salary ? "Salary" : "Hourly"}</span>
         <span>Charge Out Rate: {item.default_charge_out_rate}</span>
-        {#if isAdmin && poApproverLabel(item)}
+        {#if (isAdmin || hasHrClaim) && poApproverLabel(item)}
           <DsLabel color="purple">{poApproverLabel(item)}</DsLabel>
         {/if}
       {/if}

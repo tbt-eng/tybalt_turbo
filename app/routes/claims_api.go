@@ -3,6 +3,7 @@ package routes
 import (
 	_ "embed"
 	"net/http"
+	"tybalt/errs"
 	"tybalt/utilities"
 
 	"github.com/pocketbase/dbx"
@@ -143,8 +144,17 @@ func createBulkAssignClaimHandler(app core.App) func(e *core.RequestEvent) error
 		}
 
 		claimID := e.Request.PathValue("id")
-		if _, err := app.FindRecordById("claims", claimID); err != nil {
+		claim, err := app.FindRecordById("claims", claimID)
+		if err != nil {
 			return e.Error(http.StatusNotFound, "claim not found", err)
+		}
+		// po_approver and project_authorization come only with a limit that HR
+		// sets (approver_limits.go), so they cannot be assigned here. A
+		// somewhat circuitous rule; see
+		// descriptions/approver_claims_and_limits.md.
+		if name := claim.GetString("name"); utilities.IsLimitDrivenClaim(name) {
+			hookErr := limitDrivenClaimError("id", name).(*errs.HookError)
+			return e.JSON(hookErr.Status, hookErr)
 		}
 
 		var req bulkAssignClaimRequest
@@ -157,7 +167,7 @@ func createBulkAssignClaimHandler(app core.App) func(e *core.RequestEvent) error
 
 		uids := normalizeDistinctRecordIDs(req.UIDs)
 		var response bulkAssignClaimResponse
-		err := app.RunInTransaction(func(txApp core.App) error {
+		err = app.RunInTransaction(func(txApp core.App) error {
 			assigned, skipped, err := bulkAssignClaimToUsers(txApp, claimID, uids)
 			response.AssignedCount = assigned
 			response.SkippedCount = skipped

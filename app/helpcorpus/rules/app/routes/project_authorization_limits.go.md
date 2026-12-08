@@ -1,28 +1,28 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/project_authorization_limits.go","sha256":"52aeb67166824c47ef88fd574976beec7d110f3a61e963101ca731ea912357cd","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/project_authorization_limits.go","sha256":"e728fad26adea97d677355462d6b0493a3a56407cff5575ba782f372705564cb","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/project_authorization_limits.go
 
-## Who can see the project approvers and their limits
+## Who can see the project approval limits list
 
-Lines 21-27
+Lines 22-28
 
-Asked as: who can see approvers; view project approvers list; see who approves projects; everyone can read approvers
+Asked as: project approvers page; who can approve project; see project approval limits; view approval limits list; who approves project values
 
-Every signed-in user can read the Project Approvers list. Staff use it to see who can approve a project value. Admins still save the limits through the props collection (project_authorization_props), which only admins can access.
+Every signed-in user can read the list of project approval limits (the Project Approvers page). Staff use it to see who can approve a project value. The comment in the code says HR saves and removes limits through a separate route (approver_limits.go), and the collection API cannot write the props.
 
-## Approver with no limit record shows no limit and cannot approve
+## A holder with no limit record shows no limit and cannot approve
 
-Lines 29-40
+Lines 30-35
 
-Asked as: no limit shown; approver has no limit; cannot approve project value; limit shows zero
+Asked as: approver shows zero limit; no limit showing; can't approve project; limit shows 0; missing approval limit
 
-A holder of the project authorization claim with no limit record (no props record) shows has_limit false and a max value of 0. Turbo treats that person as having no limit, so that person cannot approve a project value.
+Each row shows has_limit as true only when a project_authorization_props record exists for that person's claim assignment. When no record exists, has_limit is false and max_value shows 0. A holder with no limit record cannot approve project values.
 
-## Which people the project approvers list includes
+## Which people appear on the project approvers list
 
-Lines 31-42
+Lines 32-43
 
-Asked as: missing from approvers list; inactive admin not listed; who appears in approver list; approver list sorting
+Asked as: approver missing from list; inactive user not listed; who is on approvers list; deactivated person hidden; project approvers sorting
 
-The list shows each holder of the project authorization claim (project_authorization) who has a profile and an active admin profile (active = 1). A holder whose admin profile is not active does not appear. Turbo sorts the list by surname, then given name, ignoring case.
+The list shows each person who holds the project authorization claim (project_authorization), has a profile, and has an active admin profile (active = 1). A person whose admin profile is not active does not appear. The list is sorted by surname, then given name, ignoring case.

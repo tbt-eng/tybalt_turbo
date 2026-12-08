@@ -1,44 +1,69 @@
 import assert from "node:assert/strict";
 import { runBrowserHarness } from "./browserHarness.mjs";
 
-const items = [
-  { id: "uc_able", given_name: "Avery", surname: "Able", has_limit: true, max_value: 250000 },
-  { id: "uc_baker", given_name: "Bailey", surname: "Baker", has_limit: false, max_value: 0 },
-  { id: "uc_carter", given_name: "Casey", surname: "Carter", has_limit: true, max_value: 1000000 },
+// Everyone reads the project approvers. HR edits, adds and removes them
+// through /api/approver_limits, which gives or takes the claim with the
+// limit; admin only reads. See descriptions/approver_claims_and_limits.md.
+const startItems = () => [
+  {
+    id: "uc_able",
+    uid: "u_able",
+    given_name: "Avery",
+    surname: "Able",
+    has_limit: true,
+    max_value: 250000,
+  },
+  {
+    id: "uc_baker",
+    uid: "u_baker",
+    given_name: "Bailey",
+    surname: "Baker",
+    has_limit: false,
+    max_value: 0,
+  },
+  {
+    id: "uc_carter",
+    uid: "u_carter",
+    given_name: "Casey",
+    surname: "Carter",
+    has_limit: true,
+    max_value: 1000000,
+  },
 ];
-const props = [
-  { id: "prop_able", user_claim: "uc_able", max_value: 250000 },
-  { id: "prop_carter", user_claim: "uc_carter", max_value: 1000000 },
+const profiles = [
+  { id: "p_able", uid: "u_able", given_name: "Avery", surname: "Able" },
+  { id: "p_dana", uid: "u_dana", given_name: "Dana", surname: "Dunn" },
 ];
 const list = (rows) => ({ page: 1, perPage: 1000, totalItems: -1, totalPages: -1, items: rows });
 
 await runBrowserHarness(async (page, origin) => {
   const errors = [];
   const writes = [];
+  let items = startItems();
   let collectionReads = 0;
   let limitsMode = "normal";
   let saveMode = "normal";
   page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/api/realtime**", (route) => route.abort());
   await page.route("**/api/project_authorization/limits", (route) =>
     limitsMode === "error"
       ? route.fulfill({ status: 500, contentType: "application/json", body: "{}" })
       : route.fulfill({ contentType: "application/json", body: JSON.stringify({ items }) }),
   );
-  await page.route("**/api/collections/claims/records**", (route) => {
+  await page.route("**/api/collections/profiles/records**", (route) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify(list(profiles)) }),
+  );
+  await page.route(/\/api\/collections\/(claims|project_authorization_props)\/records/, (route) => {
     collectionReads++;
-    return route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify(list([{ id: "projectauth0001", name: "project_authorization" }])),
-    });
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify(list([])) });
   });
-  await page.route("**/api/collections/project_authorization_props/records**", (route) => {
+  await page.route("**/api/approver_limits/**", (route) => {
     const request = route.request();
-    if (request.method() === "GET") {
-      collectionReads++;
-      return route.fulfill({ contentType: "application/json", body: JSON.stringify(list(props)) });
-    }
-    const body = request.postDataJSON();
-    writes.push({ method: request.method(), url: request.url(), body });
+    const [, uid, section] = new URL(request.url()).pathname.match(
+      /^\/api\/approver_limits\/(\w+)\/(\w+)$/,
+    );
+    const body = request.method() === "POST" ? request.postDataJSON() : null;
+    writes.push({ method: request.method(), uid, section, body });
     if (saveMode === "error") {
       return route.fulfill({
         status: 400,
@@ -46,10 +71,27 @@ await runBrowserHarness(async (page, origin) => {
         body: JSON.stringify({ message: "Test refusal.", data: {} }),
       });
     }
-    const id = request.method() === "POST" ? "prop_new" : request.url().split("/").pop();
+    if (request.method() === "DELETE") {
+      items = items.filter((item) => item.uid !== uid);
+    } else if (items.some((item) => item.uid === uid)) {
+      items = items.map((item) =>
+        item.uid === uid ? { ...item, has_limit: true, max_value: body.max_value } : item,
+      );
+    } else {
+      const person = profiles.find((p) => p.uid === uid);
+      items = [
+        ...items,
+        { id: `uc_${uid}`, uid, ...person, has_limit: true, max_value: body.max_value },
+      ];
+    }
     return route.fulfill({
       contentType: "application/json",
-      body: JSON.stringify({ id, ...body }),
+      body: JSON.stringify({
+        uid,
+        po_approver: null,
+        project_authorization:
+          request.method() === "DELETE" ? null : { has_limit: true, max_value: body.max_value },
+      }),
     });
   });
 
@@ -66,14 +108,14 @@ await runBrowserHarness(async (page, origin) => {
   assert.match(await row("Casey Carter").innerText(), /\$1,000,000/);
   assert.match(await row("Bailey Baker").innerText(), /No limit set/);
   assert.equal(await page.getByRole("spinbutton").count(), 0);
-  assert.equal(await page.getByRole("button", { name: /save|cancel/i }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: /save|cancel|remove/i }).count(), 0);
   assert.equal(await page.getByRole("link", { name: "Assign more approvers" }).count(), 0);
+  assert.equal(await page.getByText("Add a project approver").count(), 0);
   // Each row is one line tall.
   const rowHeights = () =>
     table.locator("tbody tr").evaluateAll((rows) => rows.map((r) => r.offsetHeight));
   const readOnlyHeights = await rowHeights();
   assert.ok(Math.max(...readOnlyHeights) <= 48, `read-only rows ${readOnlyHeights}`);
-  assert.equal(collectionReads, 0, "a non-admin must not read the admin-only collections");
 
   // The limit sorts largest first; people without a limit stay last.
   const limitHeader = table.locator("thead th").nth(1);
@@ -108,14 +150,15 @@ await runBrowserHarness(async (page, origin) => {
   assert.equal(business[index - 1].label, "PO Approvers");
   assert.equal(business[index + 1].label, "Admin Profiles");
 
-  // Admins edit each limit in its row.
+  // An admin only reads.
   await page.getByLabel("Test access").selectOption("admin");
+  await page.waitForTimeout(100);
+  assert.equal(await page.getByRole("spinbutton").count(), 0, "an admin does not edit");
+  assert.equal(await page.getByText("Add a project approver").count(), 0);
+
+  // HR edits each limit in its row.
+  await page.getByLabel("Test access").selectOption("hr");
   await page.getByRole("spinbutton").nth(2).waitFor();
-  assert.equal(collectionReads, 2);
-  assert.equal(
-    await page.getByRole("link", { name: "Assign more approvers" }).getAttribute("href"),
-    "/claims/projectauth0001/details",
-  );
   // The field and the amount it holds sit on one line, as tall as a read-only row.
   const able = row("Avery Able");
   const field = await able.getByRole("spinbutton").boundingBox();
@@ -126,14 +169,15 @@ await runBrowserHarness(async (page, origin) => {
     Math.abs(amount.y + amount.height / 2 - (field.y + field.height / 2)) < 2,
     "the amount and the field share a line",
   );
-  const adminHeights = await rowHeights();
-  assert.ok(Math.max(...adminHeights) <= 48, `admin rows ${adminHeights}`);
+  const hrHeights = await rowHeights();
+  assert.ok(Math.max(...hrHeights) <= 48, `HR rows ${hrHeights}`);
 
-  // Save and Cancel show only on a changed row.
+  // Save and Cancel show only on a changed row; Remove shows otherwise.
   const baker = row("Bailey Baker");
   const bakerSave = baker.getByRole("button", { name: "Save" });
   assert.match(await baker.innerText(), /No limit set/);
-  assert.equal(await page.getByRole("button", { name: /save|cancel/i }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: /^(save|cancel)$/i }).count(), 0);
+  assert.equal(await page.getByTitle(/^Remove /).count(), 3);
   await baker.getByRole("spinbutton", { name: "Limit for Bailey Baker" }).fill("0");
   await baker.getByText("Enter whole dollars, $1 or more.").waitFor();
   assert.equal(await bakerSave.isDisabled(), true);
@@ -152,8 +196,9 @@ await runBrowserHarness(async (page, origin) => {
   assert.doesNotMatch(await baker.innerText(), /No limit set/);
   assert.deepEqual(writes.at(-1), {
     method: "POST",
-    url: writes.at(-1).url,
-    body: { user_claim: "uc_baker", max_value: 250000 },
+    uid: "u_baker",
+    section: "project_authorization",
+    body: { max_value: 250000 },
   });
   assert.equal(await bakerSave.count(), 0, "a saved value needs no second save");
 
@@ -163,21 +208,7 @@ await runBrowserHarness(async (page, origin) => {
   await able.getByRole("button", { name: "Cancel" }).click();
   assert.equal(await able.getByRole("spinbutton").inputValue(), "250000");
   assert.equal(await able.getByTestId("limit-value").innerText(), "$250,000");
-  assert.equal(await able.getByRole("button").count(), 0);
   assert.equal(writes.length, writeCount);
-
-  // A holder with a limit updates its record.
-  await able.getByRole("spinbutton").fill("300000");
-  await able.getByRole("button", { name: "Save" }).click();
-  await able.getByRole("status").waitFor();
-  assert.equal(writes.at(-1).method, "PATCH");
-  assert.match(writes.at(-1).url, /\/records\/prop_able$/);
-  assert.deepEqual(writes.at(-1).body, { user_claim: "uc_able", max_value: 300000 });
-  // The new record from the first save is updated, not created again.
-  await baker.getByRole("spinbutton").fill("260000");
-  await bakerSave.click();
-  await baker.getByText(/up to \$260,000/).waitFor();
-  assert.match(writes.at(-1).url, /\/records\/prop_new$/);
 
   // A refused save shows the server's reason in its row.
   saveMode = "error";
@@ -190,8 +221,40 @@ await runBrowserHarness(async (page, origin) => {
     "$5",
     "the draft stays after a refusal",
   );
-  assert.equal(await carter.getByRole("button", { name: "Save" }).isDisabled(), false);
   saveMode = "normal";
+  await carter.getByRole("button", { name: "Cancel" }).click();
+
+  // Remove asks first, then removes the approver.
+  await able.getByTitle("Remove Avery Able").click();
+  const confirm = page.getByRole("dialog", { name: "Remove project approver" });
+  await confirm.waitFor();
+  await confirm.getByRole("button", { name: "Remove" }).click();
+  await page.getByText("Avery Able is no longer a project approver.").waitFor();
+  assert.deepEqual(writes.at(-1), {
+    method: "DELETE",
+    uid: "u_able",
+    section: "project_authorization",
+    body: null,
+  });
+  assert.equal(await table.locator("tbody tr").count(), 2);
+
+  // Add a person who is not an approver, with a limit.
+  const person = page.getByLabel("Person");
+  await person.locator("option", { hasText: "Dana Dunn" }).waitFor({ state: "attached" });
+  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByText("Choose a person.").waitFor();
+  await person.selectOption({ label: "Dana Dunn" });
+  await page.getByRole("spinbutton", { name: /Project Approval Limit/ }).fill("400000");
+  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByText("Added. Dana Dunn can now approve projects up to $400,000.").waitFor();
+  assert.deepEqual(writes.at(-1), {
+    method: "POST",
+    uid: "u_dana",
+    section: "project_authorization",
+    body: { max_value: 400000 },
+  });
+  await row("Dana Dunn").waitFor();
+  assert.equal(collectionReads, 0, "no page reads the claims or the props collection");
 
   // Only the table scrolls on a phone.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -202,13 +265,14 @@ await runBrowserHarness(async (page, origin) => {
   });
   await page.setViewportSize({ width: 1000, height: 900 });
   await page.screenshot({
-    path: "/private/tmp/tybalt-project-approvers-admin.png",
+    path: "/private/tmp/tybalt-project-approvers-hr.png",
     fullPage: true,
   });
 
   // A failed load offers a retry.
   limitsMode = "error";
-  await page.getByLabel("Test access").selectOption("time");
+  items = startItems();
+  await page.goto(`${origin}/tests/fixtures/projectApprovers.html`);
   await page.getByRole("alert").getByText("Could not load project approvers. Try again.").waitFor();
   limitsMode = "normal";
   await page.getByRole("button", { name: "Retry" }).click();
