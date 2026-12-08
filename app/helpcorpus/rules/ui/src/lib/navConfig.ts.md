@@ -1,244 +1,268 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"ui/src/lib/navConfig.ts","sha256":"31946753a0d884e2cf866423db47d71406e2445419913ac9ffe7d16ec6f566cf","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"ui/src/lib/navConfig.ts","sha256":"e9c5f41d8d3f7ff9692f943beedb825e6da4c859941837df7134e9874b156e0c","model":"claude-sonnet-5-5"} -->
 
 # Rules in ui/src/lib/navConfig.ts
 
-## Menu entries without a check are shown to everyone
+## Menu checks use claims, branch manager status, project requests setting and attention counts
 
-Lines 17-83
+Lines 10-16
 
-Asked as: link visible to everyone; menu item shows for all users; why can everyone see this; hidden section still empty
+Asked as: why is this menu item hidden; menu link not showing; what decides which menu items I see; menu options missing for me
 
-Without Show All UI, Turbo shows a menu link or button that has no canView check to every signed-in user. Turbo hides a section that has no visible items. Turbo also hides a flyout whose links are all hidden.
+Turbo decides whether a menu link or button shows from four inputs: the user's claims, whether the user is a branch manager (isBranchManager), whether the project requests feature is on (jobRequestsEnabled), and the attention counts (attentionCounts). A check can look only at these inputs.
 
-## Show All UI shows every menu entry
+## Menu entries without a check are visible to everyone
 
-Lines 60-68
+Lines 18-20
 
-Asked as: show every menu item; reveal all menu options; see the whole menu; menu options missing for me
+Asked as: menu link for everyone; why do I see this link; button shows for all users; menu item with no restriction
 
-With Show All UI on, Turbo shows every section, link and button in the menu, whatever the person's claims. The server still checks access when the person uses them.
+A menu link or button that has no canView check is shown to every signed-in user. An entry with a check is shown only when the check passes.
 
-## Entries link and New Entry button show to everyone
+## Project Requests menu needs the feature on
 
-Lines 86-100
+Lines 28-32
 
-Asked as: anyone can add time entry; entries link for all users; log hours button for everyone; everyone sees time entries
+Asked as: project requests link missing; can't find project requests menu; project requests not in menu; requests option gone
 
-The Entries link (/time/entries/list) in the Time Management section has no view check. The New Entry button (/time/entries/add) beside it has none either. Every signed-in user sees both.
+The Project Requests link shows only while project requests are on, and only to holders of time, job or project_authorization.
+
+## WIP Branch and Division reports depend on claims and branch manager status
+
+Lines 34-35
+
+Asked as: branch WIP report missing; division WIP not showing; can't open WIP report; WIP report link hidden
+
+The WIP Branch and Division links use one shared check (wipReports). It passes the user's claims and whether the user is a branch manager (isBranchManager) to canViewWIPReports. The result of that function is defined in another file.
+
+## Show All UI shows every menu link and button
+
+Lines 61-69
+
+Asked as: show all menu items; see every menu option; display everything toggle; unhide all menu links
+
+When Show All UI is on, the menu shows every section, link and button whatever the user's claims. The server still checks access when the user acts.
+
+## Empty menu sections and empty flyouts are hidden
+
+Lines 70-83
+
+Asked as: menu section disappeared; empty menu folder gone; submenu missing with no items; menu group hidden
+
+Without Show All UI, Turbo hides a section that has no visible links. It also hides a flyout (an item with children) when none of its children is visible.
+
+## Time entries, sheets, shared sheets and time off are open to all
+
+Lines 90-147
+
+Asked as: entries link not showing; time off menu missing; new entry button missing; sheets link gone
+
+Entries, Sheets, Shared with Me and Time Off links show to every user. Entries has a New Entry button, and Amendments has List All Amendments and New Amendment buttons.
 
 ## Time sheet approval lists need the approver claim
 
-Lines 101-114
+Lines 103-114
 
-Asked as: who sees timesheet approvals; can't see sheets to approve; approver menu missing; timesheet approval links gone
+Asked as: pending my approval missing; approved by me not showing; time sheet approvals menu; can't see timesheets to approve
 
-Only a person with the time sheet approver claim (tapr) sees Pending My Approval and Approved By Me under Time Management. Everyone sees Entries, Sheets, Shared with Me and Time Off.
+Pending My Approval and Approved By Me for time sheets show only to approvers (the tapr claim).
 
-## Time tracking and work records menu access
+## Time tracking, work records and amendments menu visibility
 
-Lines 115-126
+Lines 116-131
 
-Asked as: time tracking menu missing; work records not showing; can't find work records; tracking link not visible
+Asked as: time tracking menu missing; work records link gone; amendments not showing; can't find time tracking
 
-Tracking under Time Management shows to holders of the report or admin claim. Work Records shows to holders of the report or work_record claim.
+Time Tracking shows to reporters (the report claim) and admins (admin). Work Records shows to reporters and holders of the work_record claim. Amendments shows to holders of tame and reporters (report).
 
-## Amendments menu needs tame or report claim
+## Purchase order menu visibility
 
-Lines 127-145
+Lines 153-188
 
-Asked as: amendments menu missing; can't see amendments; new amendment button gone; amendment links hidden
+Asked as: all active PO link gone; my purchase orders missing; PO pending approval not showing; PO search menu missing
 
-The Amendments link and its buttons (List All Amendments, New Amendment) show to holders of the tame or report claim. Nobody else sees them.
+My Purchase Orders, Rejected (Mine) and Search show to everyone. Pending My Approval for POs shows only to approvers (tapr). The All Active link is removed from the menu.
 
-## Purchase order menu entries for everyone
+## PO Groups menu follows canViewPOGroups; New PO Group needs super_po
 
-Lines 152-187
+Lines 165-178
 
-Asked as: my purchase orders menu; where is the new PO button; PO pending approval missing; rejected POs not visible
+Asked as: PO groups link missing; new PO group button; can't create PO group; PO group menu hidden
 
-Everyone sees My Purchase Orders (with the New PO button), Rejected (Mine) and Search. Pending My Approval for purchase orders shows only to holders of the approver claim (tapr).
+The PO Groups link shows when canViewPOGroups accepts the user's claims. The New PO Group button shows only to holders of super_po.
 
-## PO Groups menu and New PO Group button
+## Stale and Expiring PO lists are for payables admins
 
-Lines 164-177
+Lines 189-197
 
-Asked as: PO groups link missing; can't create PO group; new group button not showing; PO group menu hidden
+Asked as: stale PO list missing; expiring recurring POs; where is expiring PO list; PO expiry list not showing
 
-The PO Groups link shows when canViewPOGroups accepts the person's claims. The New PO Group button shows only to holders of the super_po claim.
+The Stale and Expiring (Recurring) PO lists show only to payables admins (the payables_admin claim). Other users see a label on the PO in their own list.
 
-## Stale and Expiring PO lists are for payables staff
+## Expense menu visibility by claim
 
-Lines 188-196
+Lines 203-251
 
-Asked as: stale purchase orders list; recurring POs expiring missing; expiring POs not visible; stale PO label
+Asked as: expense tracking missing; commit queue not showing; settlement menu missing; uncommit requests link gone
 
-The Stale and Expiring (Recurring) purchase order lists show only to payables staff (the payables_admin claim). Other people see a label on the purchase order in their own list.
+My Expenses and My Reimbursements show to everyone. Pending My Approval and Approved By Me show to approvers (tapr). Tracking shows to reporters (report) and admins (admin). Settlement shows to payables_admin. Commit Queue shows to committers (commit). Uncommit Requests shows to committers and admins.
 
-## Expense menu entries and claims
+## Jobs list and Jobs Map are visible to everyone
 
-Lines 202-250
+Lines 257-266
 
-Asked as: expenses menu missing; settlement menu not showing; commit queue missing; uncommit requests not visible
+Asked as: jobs map button missing; jobs list not showing; business jobs link gone; can't open jobs map
 
-Everyone sees My Expenses (with New Expense) and My Reimbursements. Pending My Approval and Approved By Me show to approvers (tapr). Tracking shows to report or admin holders. Settlement shows to payables staff (payables_admin). Commit Queue shows to committers (commit). Uncommit Requests shows to holders of the commit or admin claim.
-
-## Jobs link and Jobs Map button show to everyone
-
-Lines 253-265
-
-Asked as: jobs map button missing; jobs link not showing; can't open jobs map; jobs menu gone
-
-The Jobs link (/jobs/list) in the Business section has no view check. The Jobs Map button (/jobs/map) beside it has none either. Every signed-in user sees both, whatever their claims.
+The Business section's Jobs link (/jobs/list) and its Jobs Map button (/jobs/map) have no check (canView). Every signed-in user sees both, whatever their claims.
 
 ## New Project or Proposal button visibility
 
-Lines 266-276
+Lines 267-277
 
-Asked as: new project button missing; can't add proposal on jobs; project requests button hidden; new proposal button gone
+Asked as: new project button missing; can't add proposal; no new proposal button; new project option gone
 
-The New Project or Proposal button on Jobs shows to procurement (the job claim). It also shows to a person with the time claim while the project requests feature is on.
+The New Project or Proposal button shows to procurement (the job claim). It also shows to holders of the time claim, but only while project requests are on.
 
 ## Job Reports flyout is for procurement
 
-Lines 279-291
+Lines 280-292
 
-Asked as: job reports menu gone; stale jobs report missing; no invoicing profile report; unused active jobs missing
+Asked as: job reports menu missing; unused active jobs report; stale jobs menu gone; latest jobs report not showing
 
-Unused Active Jobs, Stale Jobs, No Invoicing Profile and Latest Jobs show only to procurement (the job claim). The Job Reports flyout is hidden when none of its links shows.
+The Job Reports flyout lists Unused Active Jobs, Stale Jobs, No Invoicing Profile and Latest Jobs. Each shows only to procurement (job).
 
-## WIP menu: My WIP for all, Branch and Division restricted
+## WIP menu visibility
 
-Lines 292-301
+Lines 293-302
 
-Asked as: branch WIP missing; division WIP not showing; my WIP menu; WIP reports hidden
+Asked as: my WIP link missing; WIP menu hidden; branch WIP missing; WIP options not showing
 
-Everyone sees My WIP. Branch and Division WIP show only when canViewWIPReports accepts the person's claims and branch manager status.
+My WIP shows to everyone. The Branch and Division WIP reports show when canViewWIPReports accepts the user's claims and branch manager status.
 
-## Project Requests menu needs the feature on and a claim
+## Project Requests link visibility
 
-Lines 302-307
+Lines 303-308
 
-Asked as: project requests link missing; can't see project requests; requests menu hidden; project requests turned off
+Asked as: project requests tab hidden; requests menu gone; why no project requests; project requests option missing
 
-The Project Requests link shows only while the project requests feature is on. The person must also hold the time, job or project_authorization claim.
+The Project Requests link shows only while the feature is on, and only to holders of time, job or project_authorization.
 
 ## Division Proposals link shows to everyone
 
-Lines 308-310
+Lines 309-311
 
-Asked as: division proposals count; proposals badge number; division proposals always visible; open proposals link
+Asked as: division proposals count; proposals link badge number; division proposals missing; why proposals number is wrong
 
-Every signed-in user sees the Division Proposals link and every proposal. The count on the link is the open proposals the person can decide.
+Every signed-in user sees the Division Proposals link. The count on it is the open proposals that the user can decide.
 
-## Request Approvals queue needs feature and approval claim
+## Request Approvals needs feature and project_authorization
 
-Lines 311-316
+Lines 312-317
 
-Asked as: request approvals queue missing; approvals menu gone; can't see request approvals; approvals link hidden
+Asked as: request approvals missing; approve requests menu; can't see approvals link; request approval option gone
 
-Request Approvals shows only while the project requests feature is on. The person must hold the project_authorization claim.
+Request Approvals shows only while project requests are on, and only to holders of project_authorization.
 
-## Job Create Queue visibility
+## Job Create Queue follows canViewJobCreateQueue
 
-Lines 317-323
+Lines 318-324
 
-Asked as: job create queue hidden; create queue not showing; queue missing from menu; job queue attention count
+Asked as: job create queue missing; create queue link gone; job queue not showing; can't open create queue
 
-Job Create Queue shows when canViewJobCreateQueue accepts the person's claims, the project requests setting and the attention counts. Turbo does not state the rule here.
+Job Create Queue shows when canViewJobCreateQueue accepts the user's claims, the project requests setting and the attention counts.
 
-## Value Approvals and Abandoned Requests claims
+## Value Approvals and Abandoned Requests menu claims
 
-Lines 324-335
+Lines 325-336
 
-Asked as: value approvals missing; abandoned requests menu; no abandoned requests link; value approval link gone
+Asked as: value approvals link missing; abandoned requests menu; value approval not showing; abandoned requests gone
 
-Value Approvals shows to holders of the project_authorization claim. Abandoned Requests shows only to admins (admin claim). Abandoned Requests also needs no feature switch.
+Value Approvals shows to holders of project_authorization. Abandoned Requests shows only to admins (admin).
 
-## Rate Sheets menu access
+## Rate Sheets menu visibility
 
-Lines 336-346
+Lines 337-347
 
 Asked as: rate sheets menu missing; can't see rate sheets; rate sheet link hidden; rate sheets not showing
 
-Rate Sheets shows to holders of the job, admin or rate_sheet_revise claim. While the project requests feature is on, it also shows to holders of the time or project_authorization claim.
+Rate Sheets shows to holders of job, admin or rate_sheet_revise. It also shows to holders of time or project_authorization, but only while project requests are on.
 
 ## Clients and Vendors menu and add buttons
 
-Lines 347-372
+Lines 348-373
 
-Asked as: new client button missing; new vendor button gone; clients list menu; vendors menu hidden
+Asked as: new client button missing; new vendor button gone; clients link not showing; can't add vendor
 
-Everyone sees the Clients and Vendors lists. The New Client button shows to procurement (the job claim). The New Vendor button shows to payables staff (payables_admin).
+The Clients and Vendors links show to everyone. The New Client button shows only to procurement (job). The New Vendor button shows only to payables_admin.
 
-## Absorb menu entries
+## Invoices link follows canViewInvoices
 
-Lines 373-383
+Lines 374-379
 
-Asked as: absorb actions missing; absorb proposals link; absorb menu hidden; absorb link not showing
+Asked as: invoices menu missing; can't find invoices; invoices link gone; invoices not showing
 
-Absorb Actions shows only to holders of the absorb claim. Absorb Proposals shows to everyone.
+The Invoices link shows when canViewInvoices accepts the user's claims.
 
-## PO Approvers link depends on canViewPOApprovers
+## Absorb menu visibility
 
-Lines 384-389
+Lines 380-390
 
-Asked as: PO approvers link missing; can't find PO approvers; approvers menu hidden; PO approver link gone
+Asked as: absorb actions missing; absorb proposals link; absorb menu hidden; can't see absorb
 
-PO Approvers shows when canViewPOApprovers accepts the person's claims. Turbo does not state the rule here.
+Absorb Actions shows only to holders of absorb. Absorb Proposals shows to everyone.
 
-## Project Approvers link needs the feature on
+## PO Approvers link follows canViewPOApprovers
 
-Lines 390-395
+Lines 391-396
 
-Asked as: project approvers link gone; project approvers hidden; project approvers menu missing; approvers not showing
+Asked as: PO approvers link missing; approvers menu for POs; can't find PO approvers; PO approver option gone
 
-Project Approvers shows to everyone while the project requests feature is on. It is hidden when the feature is off.
+The PO Approvers link shows when canViewPOApprovers accepts the user's claims.
 
-## Admin Profiles menu claims
+## Project Approvers link needs only the feature on
 
-Lines 396-401
+Lines 397-402
 
-Asked as: admin profiles menu missing; profiles link not showing; admin profiles hidden; can't see profiles
+Asked as: project approvers link; project approvers not showing; approvers menu missing; project approver option gone
 
-Admin Profiles shows to holders of the admin, hr, time_off_manager or it claim.
+The Project Approvers link shows to every user while project requests are on, and to nobody while they are off.
 
-## Computers menu and its buttons
+## Admin Profiles link claims
 
-Lines 402-426
+Lines 403-408
 
-Asked as: computers menu missing; logins button not showing; retired computers link; raw logins hidden
+Asked as: admin profiles missing; profiles menu gone; HR profiles link; can't open admin profiles
 
-Computers shows when canViewComputers accepts the person's claims. Its buttons (Retired Computers, Logins, Raw Logins) have no check of their own, so they show with the link.
+Admin Profiles shows to holders of admin, hr, time_off_manager or it.
 
-## Claims link shows to everyone
+## Computers link and its buttons follow canViewComputers
 
-Lines 427-427
+Lines 409-433
 
-Asked as: claims menu missing; claims link gone; can't find claims; claims not showing
+Asked as: computers menu missing; retired computers button; logins button missing; computers link gone
 
-Everyone sees the Claims link.
+The Computers link shows when canViewComputers accepts the user's claims. It carries buttons for Retired Computers, Logins and Raw Logins, which have no check of their own.
 
-## Admin-only menu entries
+## Claims link shows to everyone; App Config and UI Components for admins
 
-Lines 428-497
+Lines 434-436
 
-Asked as: app config missing; currencies settings not shown; machine secrets menu missing; attachment audit hidden
+Asked as: claims menu missing; app config link gone; UI components not showing; where is claims link
 
-App Config and UI Components show only to admins (admin claim). In Settings, Currencies, Time Types, Divisions, Machine Secrets and Attachment Audit also show only to admins.
+The Claims link shows to every user. App Config and UI Components show only to admins (admin).
 
-## Reports section needs the report claim
+## Reports menu visibility
 
-Lines 435-469
+Lines 439-483
 
-Asked as: payroll report missing; reports menu empty; payables spreadsheet not showing; weekly report hidden
+Asked as: payroll report missing; KPI report link; branch hours menu gone; payables spreadsheet not showing
 
-Payroll, Weekly, Time Off, Payables Spreadsheet, Branch Mismatches CSV and Active Jobs CSV show to holders of the report claim.
+Payroll, Weekly, Time Off, Payables Spreadsheet, Branch Mismatches CSV and Active Jobs CSV show only to reporters (report). Branch Hours shows when canViewBranchHours accepts the user's claims and branch manager status. KPI shows to holders of kpi.
 
-## Branch Hours and KPI report access
+## Settings menu is for admins
 
-Lines 470-476
+Lines 486-505
 
-Asked as: branch hours menu missing; KPI report not showing; branch hours hidden; KPI link gone
+Asked as: settings menu missing; currencies link gone; time types not showing; divisions menu hidden
 
-Branch Hours shows when canViewBranchHours accepts the person's claims and branch manager status. KPI shows to holders of the kpi claim.
+Currencies, Time Types, Divisions, Machine Secrets and Attachment Audit show only to admins (admin).
