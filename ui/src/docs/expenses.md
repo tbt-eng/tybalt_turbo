@@ -1,6 +1,6 @@
 # Expenses
 
-An expense is the accounting record of a purchase. It records the actual amount spent. If a [PO](/docs/purchase-orders) covers the purchase, you must enter the expense directly against that PO. The expense then records spending against the PO. One PO can have several expenses.
+An expense is the accounting record of a purchase. It records the actual amount spent. If a [PO](/docs/purchase-orders) covers the purchase, you must enter the expense directly against that PO. The expense then records spending against the PO. One PO can have several expenses. Most expenses also record their [taxes](/docs/expense-taxes).
 
 ```flow
 You | Enter the expense | Start from an Active PO, or from **My Expenses** if you don't need a PO.
@@ -56,10 +56,10 @@ Turbo can fill in the currency from the vendor. See [Vendor default currency](/d
 
 ## Category
 
-A category groups costs within one job. It is optional, and it needs a job. Turbo shows the field only when the job has categories.
+A category groups costs within one job. It is optional, and it needs a job.
 
 - **With a PO:** Turbo copies the PO's category. You can select another category of the PO's job.
-- **Without a PO:** select the job first. Then you can select one of its categories.
+- **Without a PO:** select the job, then one of its categories.
 
 ## Branch
 

@@ -1,15 +1,18 @@
 # Vendor invoices
 
-A vendor invoice is the bill that a vendor sends for a purchase. Every **On Account** expense needs its invoice details. One invoice can cover several expenses.
+A vendor invoice is the bill that a vendor sends for a purchase. Every **On Account** expense needs its invoice details. They are optional on the other payment types that have an attachment. One invoice can cover several expenses.
 
 ## Enter the invoice details
 
-1. Select **On Account** as the payment type.
-2. Add the invoice as the attachment.
-3. Enter the **Invoice number**, **Invoice date** and **Invoice total**.
-4. Select **Save**.
+1. Add the invoice as the attachment.
+2. Enter the **Invoice number**, **Invoice date** and **Invoice total**.
+3. Select **Save**.
 
-The invoice total is the full total, with taxes. An older **On Account** expense needs these details the next time that you save it.
+Enter all three details or none. The invoice total is the full total, with taxes. An older **On Account** expense needs these details the next time that you save it.
+
+## Invoice number
+
+Enter the invoice number that is on the attached invoice. Copy it as the vendor printed it.
 
 ## What Turbo refuses
 

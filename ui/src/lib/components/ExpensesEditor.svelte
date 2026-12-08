@@ -21,6 +21,7 @@
   import DsSelector from "$lib/components/DSSelector.svelte";
   import DsFileSelect from "$lib/components/DsFileSelect.svelte";
   import DSCallout from "$lib/components/DSCallout.svelte";
+  import DSHelp from "$lib/components/DSHelp.svelte";
   import VendorInvoiceParts from "$lib/components/expenses/VendorInvoiceParts.svelte";
   import {
     invoiceIsBlank,
@@ -63,6 +64,21 @@
   import { globalStore } from "$lib/stores/global";
   import DsEditingDisabledBanner from "./DsEditingDisabledBanner.svelte";
   import {
+    defaultTaxCents,
+    defaultTaxRegime,
+    followingSubtotalCents,
+    fromCents,
+    paymentTypeHasTaxes,
+    regimeFields,
+    taxFieldLabels,
+    taxProblems,
+    taxRegimeOptions,
+    toCents,
+    type TaxCents,
+    type TaxField,
+    type TaxRegime,
+  } from "$lib/expenseTaxes";
+  import {
     defaultableExpensePaymentTypeOptions,
     isExpensePaymentType,
     selectableExpensePaymentTypeOptions,
@@ -94,10 +110,16 @@
     | "settled_total"
     | "purchase_order"
     | "vendor"
+    | "tax_regime"
+    | "subtotal"
+    | "hst"
+    | "gst"
+    | "pst"
   > & {
     attachment?: string | File;
   };
-  type ExpenseSavePayload = Partial<Omit<EditableExpenseFields, "attachment">> & {
+  type ExpenseSavePayload = Partial<Omit<EditableExpenseFields, "attachment" | "tax_regime">> & {
+    tax_regime?: TaxRegime;
     attachment?: string | File;
     source_expense?: string;
     vendor_invoice_number?: string;
@@ -153,7 +175,7 @@
   $effect(() => {
     const attachment = item.attachment as unknown;
     if (!(attachment instanceof File) || attachment === lookedUpFile) return;
-    if (!isBookKeeper || item.payment_type !== "OnAccount") return;
+    if (!isBookKeeper || !invoiceFieldsShown) return;
     lookedUpFile = attachment;
     loadVendorInvoiceByFile(attachment)
       .then((view) => {
@@ -175,10 +197,107 @@
   const invoiceLockingOthers = $derived(invoiceOthers.filter(partLocksDetails));
   const invoiceBlank = $derived(invoiceView !== null && invoiceIsBlank(invoiceView));
   const isBookKeeper = $derived($globalStore.claims.includes("book_keeper"));
+  // The invoice fields show on every payment type that takes an attachment.
+  // The details are required on OnAccount and optional on the rest.
+  const invoiceFieldsShown = $derived(
+    !["Allowance", "Mileage", "PersonalReimbursement"].includes(item.payment_type),
+  );
+  const invoiceRequired = $derived(item.payment_type === "OnAccount");
   const invoiceLocked = $derived(
     invoiceLockingOthers.length > 0 && !(invoiceBlank && isBookKeeper),
   );
   const dateInputMax = dateInputMaxMonthsAhead(15);
+
+  // Taxes (issue 153, section 7). Amounts are edited in the expense's currency
+  // and checked in whole cents by $lib/expenseTaxes, as the server checks them.
+  // A regime the user hasn't picked follows the currency; a saved one stays.
+  const loadedTaxes = untrack(() => data.item as Partial<ExpensesRecord>);
+  let taxRegime = $state<TaxRegime | "">((loadedTaxes.tax_regime ?? "") as TaxRegime | "");
+  let taxAmounts = $state<Record<TaxField, number | string>>({
+    subtotal: loadedTaxes.subtotal ?? 0,
+    hst: loadedTaxes.hst ?? 0,
+    gst: loadedTaxes.gst ?? 0,
+    pst: loadedTaxes.pst ?? 0,
+  });
+  // Plain, not state: only the handlers and the effect below read it.
+  let taxRegimeChosen = untrack(() => taxRegime !== "");
+  const hasTaxes = $derived(paymentTypeHasTaxes(item.payment_type));
+  const shownTaxFields = $derived(taxRegime === "" ? [] : regimeFields(taxRegime));
+  // The fields the regime hides count as 0, and are sent as 0.
+  const taxCents = $derived.by<TaxCents>(() => {
+    const cents = { subtotal: 0, hst: 0, gst: 0, pst: 0 };
+    for (const field of shownTaxFields) cents[field] = toCents(taxAmounts[field]);
+    return cents;
+  });
+  const taxErrors = $derived.by(() => {
+    if (!hasTaxes) return {};
+    const problems = taxProblems(taxRegime, toCents(item.total), taxCents);
+    return Object.fromEntries(
+      Object.entries(problems).map(([field, message]) => [field, { message: message as string }]),
+    ) as Record<string, { message: string }>;
+  });
+  const taxHelp = $derived.by(() => {
+    switch (taxRegime) {
+      case "HST":
+        return "HST is 13/113 of the total. For a tip or another rate, correct the HST and the subtotal follows. For PST only, such as insurance in Ontario, select GST and PST.";
+      case "GST_PST":
+        return "Enter the PST. GST/TPS is 5/105 of the total less PST. For a tip, lower GST/TPS. For PST only, such as insurance in Ontario, set GST/TPS to 0.";
+      case "NO_CAD_TAX":
+        return "No Canadian tax: the subtotal is the total. If the receipt shows Canadian tax, select HST or GST and PST.";
+      default:
+        return "";
+    }
+  });
+
+  function setTaxCents(cents: TaxCents) {
+    taxAmounts = {
+      subtotal: fromCents(cents.subtotal),
+      hst: fromCents(cents.hst),
+      gst: fromCents(cents.gst),
+      pst: fromCents(cents.pst),
+    };
+  }
+  // The default amounts for the total. Under GST and PST the entered PST stays.
+  function fillTaxDefaults() {
+    if (taxRegime === "") return;
+    const pst = taxRegime === "GST_PST" ? toCents(taxAmounts.pst) : 0;
+    setTaxCents(defaultTaxCents(taxRegime, toCents(item.total), pst));
+  }
+  function setTotal(value: number | string) {
+    item.total = value as number;
+    fillTaxDefaults();
+  }
+  function setTaxRegime(value: string | number) {
+    taxRegime = value as TaxRegime;
+    taxRegimeChosen = true;
+    setTaxCents(defaultTaxCents(taxRegime, toCents(item.total)));
+  }
+  // A changed tax amount moves the subtotal, so the amounts still add up. A
+  // changed PST also refills GST from what remains. The field being typed in
+  // keeps the value typed.
+  function setTaxAmount(field: TaxField, value: number | string) {
+    taxAmounts[field] = value;
+    if (field === "subtotal" || taxRegime === "") return;
+    const total = toCents(item.total);
+    if (field === "pst") {
+      const next = defaultTaxCents("GST_PST", total, toCents(value));
+      taxAmounts.gst = fromCents(next.gst);
+      taxAmounts.subtotal = fromCents(next.subtotal);
+      return;
+    }
+    taxAmounts.subtotal = fromCents(followingSubtotalCents(taxRegime, total, taxCents));
+  }
+  // An expense without a chosen regime, new or saved before taxes existed,
+  // takes the default of its currency and the default amounts of its total.
+  $effect(() => {
+    if (!hasTaxes || taxRegimeChosen) return;
+    const regime = defaultTaxRegime(selectedCurrencyCode);
+    if (untrack(() => taxRegime) === regime) return;
+    untrack(() => {
+      taxRegime = regime;
+      fillTaxDefaults();
+    });
+  });
   let overflowModal: CumulativePOOverflowModal;
 
   let categories = $state([] as CategoriesResponse[]);
@@ -494,10 +613,26 @@
     if (data.source_expense) {
       payload.source_expense = data.source_expense;
     }
+    // The server refuses taxes that break the rules of their regime. The tax
+    // fields already show what doesn't add up, so don't send them.
+    if (hasTaxes) {
+      if (Object.keys(taxErrors).length > 0) {
+        errors = {
+          ...errors,
+          global: { code: "taxes", message: "Correct the taxes before you save." },
+        };
+        return;
+      }
+      payload.tax_regime = taxRegime as TaxRegime;
+      payload.subtotal = fromCents(taxCents.subtotal);
+      payload.hst = fromCents(taxCents.hst);
+      payload.gst = fromCents(taxCents.gst);
+      payload.pst = fromCents(taxCents.pst);
+    }
     // Send the invoice details only when they are filled in. Left out, the
     // server keeps the document's details, so a reused invoice carries them.
     if (
-      item.payment_type === "OnAccount" &&
+      invoiceFieldsShown &&
       (vendorInvoice.number !== "" || vendorInvoice.date !== "" || vendorInvoice.total)
     ) {
       payload.vendor_invoice_number = vendorInvoice.number;
@@ -839,7 +974,7 @@
 
     {#if item.payment_type !== "Mileage"}
       <DSCurrencyInput
-        bind:amount={item.total}
+        bind:amount={() => item.total, setTotal}
         bind:currency={item.currency}
         items={$currencies.items}
         {errors}
@@ -865,8 +1000,39 @@
               action={pinVendorCurrency}
             />
           {/if}
+          {#if hasTaxes}
+            <div class="shrink-0 md:pl-2">
+              <DsSelector
+                bind:value={() => taxRegime, setTaxRegime}
+                items={taxRegimeOptions}
+                errors={{ ...errors, ...taxErrors }}
+                fieldName="tax_regime"
+                uiName="Tax regime"
+                required
+              >
+                {#snippet optionTemplate(option)}{option.name}{/snippet}
+              </DsSelector>
+            </div>
+          {/if}
         {/snippet}
       </DSCurrencyInput>
+      {#if hasTaxes}
+        <!-- The subtotal and the tax fields of the regime. The others are 0. -->
+        {#each shownTaxFields as field, index (field)}
+          <DSCurrencyInput
+            bind:amount={() => taxAmounts[field], (value) => setTaxAmount(field, value)}
+            currency={item.currency}
+            items={$currencies.items}
+            errors={{ ...errors, ...taxErrors }}
+            amountFieldName={field}
+            currencyFieldName={`${field}_currency`}
+            uiName={taxFieldLabels[field]}
+            required
+            disabledCurrency={true}
+            helperText={index === shownTaxFields.length - 1 ? taxHelp : ""}
+          />
+        {/each}
+      {/if}
       {#if showSettledTotalInput}
         <DSCurrencyInput
           bind:amount={item.settled_total}
@@ -921,9 +1087,9 @@
       }}
     />
 
-    {#if item.payment_type === "OnAccount"}
-      <!-- The attachment is the vendor's invoice. Its details are stored on the
-      attached document and are required on on-account expenses. -->
+    {#if invoiceFieldsShown}
+      <!-- Vendor invoice details are stored on the attached document. They are
+      required on on-account expenses and optional on the other types shown. -->
       {#if invoiceLocked && invoiceBlank}
         <DSCallout tone="warning" title="Only a bookkeeper can add these invoice details">
           This invoice has no details yet, and {invoiceLockingOthers.length === 1
@@ -951,12 +1117,19 @@
         fieldName="vendor_invoice_number"
         uiName="Invoice number"
         placeholder="As printed on the vendor's invoice"
+        required={invoiceRequired}
         disabled={invoiceLocked}
-      />
+      >
+        {#snippet help()}
+          <DSHelp doc="vendor-invoices#invoice-number" iconOnly />
+        {/snippet}
+      </DsTextInput>
       <span
         class="flex w-full gap-2 {errors.vendor_invoice_date !== undefined ? 'bg-red-200' : ''}"
       >
-        <label for="vendor_invoice_date">Invoice date</label>
+        <label for="vendor_invoice_date"
+          >Invoice date{#if invoiceRequired}<DSRequiredMark />{/if}</label
+        >
         <DsDateInput
           class="flex-1 md:flex-none"
           id="vendor_invoice_date"
@@ -976,6 +1149,7 @@
         amountFieldName="vendor_invoice_total"
         currencyFieldName="vendor_invoice_currency"
         uiName="Invoice total"
+        required={invoiceRequired}
         disabledCurrency={true}
         disabledAmount={invoiceLocked}
         helperText="The full invoice total, taxes included."

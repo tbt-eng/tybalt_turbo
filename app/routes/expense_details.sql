@@ -19,6 +19,12 @@ SELECT
   COALESCE(ed.vendor_invoice_number, '') AS vendor_invoice_number,
   COALESCE(ed.vendor_invoice_date, '') AS vendor_invoice_date,
   COALESCE(ed.vendor_invoice_total, 0) AS vendor_invoice_total,
+  -- The expense's taxes. An empty regime means none are recorded.
+  COALESCE(e.tax_regime, '') AS tax_regime,
+  CAST(COALESCE(e.subtotal, 0) AS REAL) AS subtotal,
+  CAST(COALESCE(e.hst, 0) AS REAL) AS hst,
+  CAST(COALESCE(e.gst, 0) AS REAL) AS gst,
+  CAST(COALESCE(e.pst, 0) AS REAL) AS pst,
   e.rejector,
   e.rejected,
   e.rejection_reason,

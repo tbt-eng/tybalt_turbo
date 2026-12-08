@@ -31,6 +31,12 @@ var expenseWriteAllowedFields = map[string]struct{}{
 	"purchase_order":   {},
 	"vendor":           {},
 	"source_expense":   {},
+	// Taxes, checked against the total by the expense write path.
+	"tax_regime": {},
+	"subtotal":   {},
+	"hst":        {},
+	"gst":        {},
+	"pst":        {},
 	// Vendor invoice details, applied to the expense's document.
 	"vendor_invoice_number": {},
 	"vendor_invoice_date":   {},

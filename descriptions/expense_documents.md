@@ -848,9 +848,11 @@ do.
 | `vendor_invoice_recorded_by` | relation → `users`      | Server-set: who last set or changed the details. Not a history.                                                                |
 | `vendor_invoice_recorded`    | date                    | Server-set: when.                                                                                                              |
 
-A document with a `vendor_invoice_number` is a vendor invoice. One without is a
-receipt. A unique partial index on `(vendor, vendor_invoice_number_key)` where
-the key is not empty prevents the same invoice from being recorded twice.
+A document with a `vendor_invoice_number` has vendor invoice details recorded.
+The number does not say what kind of document it is: a receipt on a card or
+reimbursed expense can carry an invoice number, and an invoice uploaded before
+release has none. A unique partial index on `(vendor, vendor_invoice_number_key)`
+where the key is not empty prevents the same invoice from being recorded twice.
 
 The collection's API rules stay null. Like the file itself, the details are
 written only by the expense write path.
@@ -871,11 +873,15 @@ bookkeeper reusing a document carries its details.
 
 ### Rules
 
-- **Required:** on an `OnAccount` expense that has a document, the number, date,
-  and a total greater than zero must be present after the inputs are applied.
-  This includes `OnAccount` expenses without a PO. Other payment types may record
-  them; a `CorporateCreditCard` expense needs only its receipt. Historical rows
-  with `attachment_missing_reason` and no document are exempt.
+- **Required on `OnAccount`, optional elsewhere:** on an `OnAccount` expense
+  that has a document, the number, date, and a total greater than zero must be
+  present after the inputs are applied. This includes `OnAccount` expenses
+  without a PO. On every other payment type the details are optional (decided
+  2026-12-04): a `CorporateCreditCard` expense needs only its receipt, even when
+  a bookkeeper enters it against a PO. Historical rows with
+  `attachment_missing_reason` and no document are exempt.
+- **All or nothing:** on any payment type, once a number, date or total is
+  entered, all three are required, and the rules below apply.
 - **No document:** details sent for an expense with no document are refused:
   attach the invoice first.
 - **Same vendor and currency:** while one expense uses the document, the
@@ -921,11 +927,21 @@ by the same rule as the expense details. Every part is listed, and
 `can_open` marks the parts the caller may open by that rule; the others are
 shown without a link.
 
+The expense editor shows the invoice fields on every payment type except
+`Allowance`, `Mileage` and `PersonalReimbursement`, which take no attachment,
+marked required only on `OnAccount`. It sends them when they are filled in.
+
+The view also sums the taxes (`allocated_hst`, `allocated_gst`,
+`allocated_pst`) of the non-rejected expenses on the invoice, so an approver can
+compare them with the tax printed on the invoice. `untaxed_parts` counts those
+expenses that have no taxes recorded and are left out of the sums.
+
 The expense details page shows this list under the invoice fields. The expense
 editor shows it whenever the invoice is shared, including when a bookkeeper
 reuses an attachment, and prefills a reused invoice's details. For
 "Create another expense with this attachment" it loads the source expense's
-invoice. When a bookkeeper uploads the same file again, it hashes the file
+invoice. When a bookkeeper uploads the same file again on any payment type that shows
+the invoice fields, it hashes the file
 (SHA-256, as the server does) and calls `GET /api/expenses/invoice-by-file/{hash}`,
 which only `book_keeper` holders may use, since only they can reuse a file. Before saving, the
 editor says why the details cannot change when another part is submitted, and
@@ -943,3 +959,35 @@ message naming the invoice number, since merging would record it twice.
 #148 adds approval to pay and the payment record to the same document, once per
 invoice, after every expense on it is approved and the expenses add up to
 `vendor_invoice_total`.
+
+Approval to pay applies to `OnAccount` expenses only. With the details optional
+on other payment types, a document with a number may be a card or reimbursed
+purchase that is already paid, so #148 must not treat every document with a
+number as payable. Whether a document is payable depends on the payment type
+of its expenses, not on the number.
+
+## Taxes on the expense (#153)
+
+Taxes are stored on the expense, not on the document: an expense has exactly
+one total, and a split invoice's tax is the sum of its expenses' taxes.
+
+| Field        | Type                                   | Notes                              |
+| ------------ | -------------------------------------- | ---------------------------------- |
+| `tax_regime` | select: `HST`, `GST_PST`, `NO_CAD_TAX` | Empty means no taxes are recorded. |
+| `subtotal`   | number                                 | The amount before tax.             |
+| `hst`        | number                                 | HST in the total.                  |
+| `gst`        | number                                 | GST in the total.                  |
+| `pst`        | number                                 | PST (or QST) in the total.         |
+
+`ProcessExpense` checks them on every create and update, in whole cents, with
+`utilities.CheckExpenseTaxes` (`hooks/expense_taxes.go`). No amount may be
+negative. `HST`: GST and PST are 0 and subtotal + HST = total. `GST_PST`: HST is
+0 and subtotal + GST + PST = total. `NO_CAD_TAX`: all three are 0 and subtotal =
+total. The regime is required on every payment type except `Allowance`,
+`Mileage` and `PersonalReimbursement`, whose taxes are cleared on save. Submit,
+approve and commit don't check taxes, and existing rows are not backfilled.
+
+The editor fills in defaults with `ui/src/lib/expenseTaxes.ts`, the same
+arithmetic in cents: HST = total × 13 / 113 and GST = (total − PST) × 5 / 105,
+each rounded half up to the cent, with the subtotal taking the rest. The regime
+defaults to `HST` on a CAD expense and `NO_CAD_TAX` otherwise.

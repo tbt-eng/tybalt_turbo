@@ -168,6 +168,11 @@ committed = "" &&
 | `settled` | date |  |
 | `attachment_document` | relation | maxSelect 1; to `expense_documents` |
 | `attachment_missing_reason` | text |  |
+| `tax_regime` | select | values ["HST","GST_PST","NO_CAD_TAX"]; maxSelect 1 |
+| `subtotal` | number |  |
+| `hst` | number |  |
+| `gst` | number |  |
+| `pst` | number |  |
 
 ## Indexes: expenses
 

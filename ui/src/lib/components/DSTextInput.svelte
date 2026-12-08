@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts" generics="T">
+  import type { Snippet } from "svelte";
   import DSRequiredMark from "./DSRequiredMark.svelte";
 
   // get an id for this instance from the counter in the module context then
@@ -28,6 +29,7 @@
     required = false, // a red asterisk after the label; the server still validates
     hideLabel = false, // for screen readers only, where the row or column names the field
     monospace = false, // a fixed-width font, so text lined up with spaces stays lined up
+    help, // field help (DSHelp) at the far right of the field row
   }: {
     value: string | number;
     type?: "text" | "number" | "password";
@@ -46,6 +48,7 @@
     required?: boolean;
     hideLabel?: boolean;
     monospace?: boolean;
+    help?: Snippet;
   } = $props();
 </script>
 
@@ -86,6 +89,9 @@
         aria-required={required || undefined}
         {disabled}
       />
+    {/if}
+    {#if help}
+      <span class="ml-auto shrink-0">{@render help()}</span>
     {/if}
   </span>
   {#if errors[fieldName] !== undefined}

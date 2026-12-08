@@ -27,6 +27,7 @@
   } from "$lib/expenseUncommitRequests";
   import { advanceExpenseApprovalQueue } from "$lib/expenseApprovalQueue";
   import { expenseTitle } from "$lib/expenseTitle";
+  import { regimeFields, taxFieldLabels, taxRegimeLabel } from "$lib/expenseTaxes";
   import { getApiErrorMessage } from "$lib/errors";
   import {
     formatCurrencyAmount,
@@ -450,6 +451,16 @@
             )}
           {/if}
         </DSField>
+        {#if expense.tax_regime}
+          <!-- The taxes in the total. The regime's other tax fields are 0. -->
+          <DSField label="Tax regime" value={taxRegimeLabel(expense.tax_regime)} />
+          {#each regimeFields(expense.tax_regime) as field (field)}
+            <DSField
+              label={taxFieldLabels[field]}
+              value={formatCurrencyAmount(expense[field], expense.currency_code)}
+            />
+          {/each}
+        {/if}
         {#if showIndicativeCadEquivalent}
           <DSField
             label="Indicative CAD equivalent"

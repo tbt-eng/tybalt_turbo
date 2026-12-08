@@ -24,21 +24,33 @@ type vendorInvoicePart struct {
 	Approved      string  `db:"approved" json:"approved"`
 	Committed     string  `db:"committed" json:"committed"`
 	Rejected      string  `db:"rejected" json:"rejected"`
+	// The part's taxes. An empty regime means none are recorded.
+	TaxRegime string  `db:"tax_regime" json:"tax_regime"`
+	HST       float64 `db:"hst" json:"hst"`
+	GST       float64 `db:"gst" json:"gst"`
+	PST       float64 `db:"pst" json:"pst"`
 	// CanOpen is true when the viewer may open this expense. Other parts are
 	// listed without a link.
 	CanOpen bool `db:"can_open" json:"can_open"`
 }
 
 type vendorInvoiceView struct {
-	Document       string              `db:"document" json:"document"`
-	Number         string              `db:"vendor_invoice_number" json:"vendor_invoice_number"`
-	Date           string              `db:"vendor_invoice_date" json:"vendor_invoice_date"`
-	Total          float64             `db:"vendor_invoice_total" json:"vendor_invoice_total"`
-	CurrencyCode   string              `db:"currency_code" json:"currency_code"`
-	RecordedByName string              `db:"recorded_by_name" json:"recorded_by_name"`
-	Recorded       string              `db:"vendor_invoice_recorded" json:"vendor_invoice_recorded"`
-	Allocated      float64             `db:"-" json:"allocated"`
-	Parts          []vendorInvoicePart `db:"-" json:"parts"`
+	Document       string  `db:"document" json:"document"`
+	Number         string  `db:"vendor_invoice_number" json:"vendor_invoice_number"`
+	Date           string  `db:"vendor_invoice_date" json:"vendor_invoice_date"`
+	Total          float64 `db:"vendor_invoice_total" json:"vendor_invoice_total"`
+	CurrencyCode   string  `db:"currency_code" json:"currency_code"`
+	RecordedByName string  `db:"recorded_by_name" json:"recorded_by_name"`
+	Recorded       string  `db:"vendor_invoice_recorded" json:"vendor_invoice_recorded"`
+	Allocated      float64 `db:"-" json:"allocated"`
+	// The taxes the non-rejected expenses on the invoice add up to, to compare
+	// with the tax printed on the invoice. UntaxedParts counts those expenses
+	// that have no taxes recorded, which the sums leave out.
+	AllocatedHST float64             `db:"-" json:"allocated_hst"`
+	AllocatedGST float64             `db:"-" json:"allocated_gst"`
+	AllocatedPST float64             `db:"-" json:"allocated_pst"`
+	UntaxedParts int                 `db:"-" json:"untaxed_parts"`
+	Parts        []vendorInvoicePart `db:"-" json:"parts"`
 }
 
 const vendorInvoiceViewQuery = `
@@ -67,6 +79,10 @@ SELECT e.id,
   COALESCE(e.approved, '') AS approved,
   COALESCE(e.committed, '') AS committed,
   COALESCE(e.rejected, '') AS rejected,
+  COALESCE(e.tax_regime, '') AS tax_regime,
+  CAST(COALESCE(e.hst, 0) AS REAL) AS hst,
+  CAST(COALESCE(e.gst, 0) AS REAL) AS gst,
+  CAST(COALESCE(e.pst, 0) AS REAL) AS pst,
   CASE WHEN (` + expenseVisibilityPredicate + ` OR ({:has_admin} = 1 AND e.committed != '')) THEN 1 ELSE 0 END AS can_open
 FROM expenses e
 LEFT JOIN purchase_orders po ON po.id = e.purchase_order
@@ -128,13 +144,24 @@ func buildVendorInvoiceView(app core.App, documentID string, params dbx.Params) 
 	if err := app.DB().NewQuery(vendorInvoicePartsQuery).Bind(params).All(&view.Parts); err != nil {
 		return view, err
 	}
-	cents := int64(0)
+	var cents, hst, gst, pst int64
 	for _, part := range view.Parts {
-		if part.Rejected == "" {
-			cents += utilities.CurrencyAmountToCents(part.Total)
+		if part.Rejected != "" {
+			continue
 		}
+		cents += utilities.CurrencyAmountToCents(part.Total)
+		if part.TaxRegime == "" {
+			view.UntaxedParts++
+			continue
+		}
+		hst += utilities.CurrencyAmountToCents(part.HST)
+		gst += utilities.CurrencyAmountToCents(part.GST)
+		pst += utilities.CurrencyAmountToCents(part.PST)
 	}
 	view.Allocated = float64(cents) / 100
+	view.AllocatedHST = float64(hst) / 100
+	view.AllocatedGST = float64(gst) / 100
+	view.AllocatedPST = float64(pst) / 100
 	return view, nil
 }
 

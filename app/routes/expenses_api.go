@@ -231,6 +231,11 @@ type ExpenseDetailsRow struct {
 	VendorInvoiceNumber string  `db:"vendor_invoice_number" json:"vendor_invoice_number"`
 	VendorInvoiceDate   string  `db:"vendor_invoice_date" json:"vendor_invoice_date"`
 	VendorInvoiceTotal  float64 `db:"vendor_invoice_total" json:"vendor_invoice_total"`
+	TaxRegime           string  `db:"tax_regime" json:"tax_regime"`
+	Subtotal            float64 `db:"subtotal" json:"subtotal"`
+	HST                 float64 `db:"hst" json:"hst"`
+	GST                 float64 `db:"gst" json:"gst"`
+	PST                 float64 `db:"pst" json:"pst"`
 	POVendor            string  `db:"po_vendor" json:"po_vendor"`
 	POVendorName        string  `db:"po_vendor_name" json:"po_vendor_name"`
 	POVendorAlias       string  `db:"po_vendor_alias" json:"po_vendor_alias"`

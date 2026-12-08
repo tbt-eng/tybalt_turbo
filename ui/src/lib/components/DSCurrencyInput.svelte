@@ -166,9 +166,11 @@
       </div>
     {/if}
   </div>
-  <div class="flex items-center gap-1">
+  <!-- The row wraps, so on a narrow screen trailing content drops below the
+  amount instead of squeezing it. -->
+  <div class="flex flex-wrap items-center gap-1">
     <div
-      class="flex min-w-0 flex-1 items-center overflow-hidden rounded border border-neutral-300 bg-white focus-within:ring-2 focus-within:ring-blue-500"
+      class="flex min-w-48 flex-1 items-center overflow-hidden rounded border border-neutral-300 bg-white focus-within:ring-2 focus-within:ring-blue-500"
     >
       <!-- Currency selector (left) -->
       {#if selectedCurrency?.icon}

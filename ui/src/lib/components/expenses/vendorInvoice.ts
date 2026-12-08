@@ -15,6 +15,11 @@ export type VendorInvoicePart = {
   approved: string;
   committed: string;
   rejected: string;
+  // The part's taxes. An empty regime means none are recorded.
+  tax_regime: string;
+  hst: number;
+  gst: number;
+  pst: number;
   // False when the viewer may not open this expense; it is listed without a link.
   can_open: boolean;
 };
@@ -28,6 +33,12 @@ export type VendorInvoiceView = {
   recorded_by_name: string;
   vendor_invoice_recorded: string;
   allocated: number;
+  // The taxes of the non-rejected expenses, and how many of them have none
+  // recorded and so are left out of these sums.
+  allocated_hst: number;
+  allocated_gst: number;
+  allocated_pst: number;
+  untaxed_parts: number;
   parts: VendorInvoicePart[];
 };
 

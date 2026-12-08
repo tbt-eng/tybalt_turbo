@@ -426,6 +426,11 @@ export enum ExpensesAllowanceTypesOptions {
   Lunch = "Lunch",
   Dinner = "Dinner",
 }
+export enum ExpensesTaxRegimeOptions {
+  HST = "HST",
+  GST_PST = "GST_PST",
+  NO_CAD_TAX = "NO_CAD_TAX",
+}
 export type ExpensesRecord = {
   _imported: boolean;
   allowance_types: ExpensesAllowanceTypesOptions[];
@@ -459,6 +464,11 @@ export type ExpensesRecord = {
   settled_total: number;
   settler: RecordIdString;
   submitted: boolean;
+  subtotal: number;
+  hst: number;
+  gst: number;
+  pst: number;
+  tax_regime: ExpensesTaxRegimeOptions;
   total: number;
   uid: RecordIdString;
   updated: IsoDateString;

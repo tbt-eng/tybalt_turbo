@@ -189,7 +189,9 @@ func applyVendorInvoiceDetails(app core.App, e *core.RecordRequestEvent, body ma
 			return err
 		}
 	} else {
-		// A receipt has no vendor invoice details.
+		// No invoice number means no vendor invoice details are recorded, so
+		// the document keeps none. That is allowed on every payment type but
+		// OnAccount, which validateVendorInvoiceFields has already checked.
 		next = vendorInvoiceDetails{}
 	}
 

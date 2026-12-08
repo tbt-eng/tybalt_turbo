@@ -734,6 +734,10 @@ func TestPurchaseOrderGroupOwnersUseTheCreatorsBranch(t *testing.T) {
 		"vendor_invoice_number": "PG-100",
 		"vendor_invoice_date":   "2026-11-01",
 		"vendor_invoice_total":  "100",
+		// Its taxes: the HST default of a 100.00 total (#153).
+		"tax_regime": "HST",
+		"subtotal":   "88.50",
+		"hst":        "11.50",
 	} {
 		if err := form.WriteField(field, value); err != nil {
 			t.Fatal(err)

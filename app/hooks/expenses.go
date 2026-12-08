@@ -870,6 +870,9 @@ func ProcessExpense(app core.App, e *core.RecordRequestEvent) error {
 	if err := validateExpense(app, expenseRecord, poRecord, existingExpensesTotal, hasPayablesAdminClaim); err != nil {
 		return err
 	}
+	if err := validateExpenseTaxes(expenseRecord); err != nil {
+		return err
+	}
 
 	hasBookKeeperClaim, err := utilities.HasClaim(app, e.Auth, "book_keeper")
 	if err != nil {

@@ -170,6 +170,7 @@ const childDocPages: Record<string, { parent: string; label: string }> = {
   "approve-your-own-po": { parent: "purchase-orders", label: "Your own small PO" },
   "vendor-currency": { parent: "purchase-orders", label: "Vendor currency" },
   "vendor-invoices": { parent: "expenses", label: "Vendor invoices" },
+  "expense-taxes": { parent: "expenses", label: "Taxes" },
   "commit-expenses": { parent: "expenses", label: "Review and commit" },
   "project-authorization": { parent: "project-requests", label: "Project Authorization" },
   "proposed-rates": { parent: "project-requests", label: "Proposed rates" },

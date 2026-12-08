@@ -5,6 +5,7 @@
   import DSFieldList from "$lib/components/DSFieldList.svelte";
   import DSField from "$lib/components/DSField.svelte";
   import { formatCurrencyAmount, formatDateTime, shortDate } from "$lib/utilities";
+  import { taxFieldLabels } from "$lib/expenseTaxes";
   import { partStatus, type VendorInvoicePart, type VendorInvoiceView } from "./vendorInvoice";
 
   // Every expense on a vendor invoice, so the people splitting or approving it
@@ -23,6 +24,23 @@
   const remaining = $derived(
     Math.round((invoice.vendor_invoice_total - invoice.allocated) * 100) / 100,
   );
+  // The tax the expenses add up to, to compare with the tax on the invoice.
+  // Only the kinds of tax that some expense has are listed.
+  const taxSum = $derived.by(() => {
+    const parts = [
+      { label: taxFieldLabels.hst, amount: invoice.allocated_hst },
+      { label: taxFieldLabels.gst, amount: invoice.allocated_gst },
+      { label: taxFieldLabels.pst, amount: invoice.allocated_pst },
+    ].filter((part) => Math.round(part.amount * 100) !== 0);
+    const total = Math.round(parts.reduce((sum, part) => sum + part.amount * 100, 0)) / 100;
+    return {
+      value: money(total),
+      hint: parts.map((part) => `${part.label} ${money(part.amount)}`).join(" · "),
+    };
+  });
+  const taxedParts = $derived(
+    invoice.parts.filter((part) => !part.rejected).length - invoice.untaxed_parts,
+  );
 </script>
 
 <div class="flex w-full flex-col gap-2">
@@ -37,6 +55,20 @@
         ? `${money(remaining)} not yet on an expense`
         : undefined}
     />
+    {#if taxedParts > 0}
+      <DSField
+        label="Tax on these expenses"
+        value={taxSum.value}
+        hint={[
+          taxSum.hint,
+          invoice.untaxed_parts > 0
+            ? `${invoice.untaxed_parts} ${invoice.untaxed_parts === 1 ? "expense has" : "expenses have"} no taxes recorded`
+            : "",
+        ]
+          .filter((text) => text !== "")
+          .join(" · ") || undefined}
+      />
+    {/if}
     {#if invoice.recorded_by_name}
       <DSField
         label="Invoice details set by"

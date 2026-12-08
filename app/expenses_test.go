@@ -96,6 +96,7 @@ func TestExpensesCreate(t *testing.T) {
 				"description": "test expense",
 				"payment_type": "Expense",
 				"total": 99,
+				"tax_regime": "HST", "subtotal": 87.61, "hst": 11.39,
 				"vendor": "2zqxtsmymf670ha"
 			}`)
 			if err != nil {
@@ -287,6 +288,7 @@ func TestExpensesCreate(t *testing.T) {
 				"description": "test expense",
 				"payment_type": "Expense",
 				"total": 132.10,
+				"tax_regime": "HST", "subtotal": 116.90, "hst": 15.20,
 				"vendor": "2zqxtsmymf670ha",
 				"category": "t5nmdl188gtlhz0",
 				"job": "cjf0kt0defhq480",
@@ -315,6 +317,7 @@ func TestExpensesCreate(t *testing.T) {
 				"description": "test expense branch override",
 				"payment_type": "Expense",
 				"total": 132.10,
+				"tax_regime": "HST", "subtotal": 116.90, "hst": 15.20,
 				"vendor": "2zqxtsmymf670ha",
 				"category": "t5nmdl188gtlhz0",
 				"job": "cjf0kt0defhq480",
@@ -405,6 +408,7 @@ func TestExpensesCreate(t *testing.T) {
 				"description": "test expense",
 				"payment_type": "Expense",
 				"total": 99,
+				"tax_regime": "HST", "subtotal": 87.61, "hst": 11.39,
 				"vendor": "2zqxtsmymf670ha",
 				"category": "t5nmdl188gtlhz0",
 				"job": "cjf0kt0defhq480",
@@ -682,6 +686,7 @@ func TestExpensesCreate(t *testing.T) {
 				"description": "regular expense",
 				"payment_type": "Expense",
 				"total": 99,
+				"tax_regime": "HST", "subtotal": 87.61, "hst": 11.39,
 				"vendor": "2zqxtsmymf670ha"
 			}`)
 			if err != nil {
@@ -890,6 +895,7 @@ func TestExpensesCreate(t *testing.T) {
 				"description": "test expense",
 				"payment_type": "Expense",
 				"total": 99,
+				"tax_regime": "HST", "subtotal": 87.61, "hst": 11.39,
 				"vendor": "2zqxtsmymf670ha",
 				"category": "t5nmdl188gtlhz0",
 				"job": "cjf0kt0defhq480",
@@ -1544,7 +1550,7 @@ func TestExpenseDocumentsPhase1CreateAndReuse(t *testing.T) {
 			"description":    "bookkeeper source expense reuse",
 			"source_expense": first.ID,
 		})
-		sourcePayload, err := json.Marshal(sourceFields)
+		sourcePayload, err := json.Marshal(withDefaultTaxes(sourceFields))
 		if err != nil {
 			t.Fatalf("failed to encode source reuse payload: %v", err)
 		}
@@ -1712,7 +1718,7 @@ func TestExpenseDocumentsDocumentOnlyIntegration(t *testing.T) {
 			"description":    "bookkeeper source reuse without document",
 			"source_expense": sourceID,
 		})
-		payload, err := json.Marshal(fields)
+		payload, err := json.Marshal(withDefaultTaxes(fields))
 		if err != nil {
 			t.Fatalf("failed to encode source reuse payload: %v", err)
 		}
@@ -2581,7 +2587,7 @@ func withTestVendorInvoice(fields map[string]string) map[string]string {
 func mustMultipartExpenseWithContent(t testing.TB, fields map[string]string, filename string, content []byte) (*bytes.Buffer, string) {
 	t.Helper()
 
-	fields = withTestVendorInvoice(fields)
+	fields = withDefaultTaxes(withTestVendorInvoice(fields))
 	buf := &bytes.Buffer{}
 	w := multipart.NewWriter(buf)
 	for k, v := range fields {
@@ -3066,6 +3072,7 @@ func TestExpensesUpdate(t *testing.T) {
 				"description": "test expense",
 				"payment_type": "Expense",
 				"total": 99,
+				"tax_regime": "HST", "subtotal": 87.61, "hst": 11.39,
 				"vendor": "2zqxtsmymf670ha"
 			}`)
 			if err != nil {
@@ -3095,6 +3102,7 @@ func TestExpensesUpdate(t *testing.T) {
 				"description": "test expense",
 				"payment_type": "Expense",
 				"total": 99,
+				"tax_regime": "HST", "subtotal": 87.61, "hst": 11.39,
 				"vendor": "2zqxtsmymf670ha"
 			}`)
 			if err != nil {
@@ -3119,6 +3127,7 @@ func TestExpensesUpdate(t *testing.T) {
 				"description": "test expense",
 				"payment_type": "Expense",
 				"total": 99,
+				"tax_regime": "HST", "subtotal": 87.61, "hst": 11.39,
 				"vendor": "2zqxtsmymf670ha",
 				"category": "t5nmdl188gtlhz0",
 				"job": "cjf0kt0defhq480",
@@ -3363,6 +3372,7 @@ func TestExpensesUpdate(t *testing.T) {
 				"description": "test expense",
 				"payment_type": "Expense",
 				"total": 99,
+				"tax_regime": "HST", "subtotal": 87.61, "hst": 11.39,
 				"vendor": "2zqxtsmymf670ha",
 				"category": "t5nmdl188gtlhz0",
 				"job": "cjf0kt0defhq480",
@@ -4953,6 +4963,7 @@ func TestExpensesUpdate_SameAttachmentSucceeds(t *testing.T) {
 		"description": "updated description",
 		"payment_type": "Expense",
 		"total": 99,
+		"tax_regime": "HST", "subtotal": 87.61, "hst": 11.39,
 		"vendor": "2zqxtsmymf670ha"
 	}`, fileContent)
 	if err != nil {
@@ -5228,7 +5239,7 @@ func TestCumulativePOExpenseUpdateCountsTheExpenseOnce(t *testing.T) {
 			"vendor":         "yxhycv2ycpvsbt4",
 			"purchase_order": "cumeditpo000001",
 		}
-		fields = withTestVendorInvoice(fields)
+		fields = withDefaultTaxes(withTestVendorInvoice(fields))
 		for k, v := range fields {
 			if err := w.WriteField(k, v); err != nil {
 				t.Fatal(err)
@@ -5253,7 +5264,7 @@ func TestCumulativePOExpenseUpdateCountsTheExpenseOnce(t *testing.T) {
 			Name:            "an edit that keeps the total is accepted though twice the total is above the PO total",
 			Method:          http.MethodPatch,
 			URL:             editedExpenseURL,
-			Body:            strings.NewReader(`{"description": "Cumulative edit: new description"}`),
+			Body:            strings.NewReader(`{"description": "Cumulative edit: new description", "tax_regime": "HST", "subtotal": 530.97, "hst": 69.03}`),
 			Headers:         jsonHeaders,
 			ExpectedStatus:  http.StatusOK,
 			ExpectedContent: []string{`"description":"Cumulative edit: new description"`, `"total":600`},
@@ -5266,7 +5277,7 @@ func TestCumulativePOExpenseUpdateCountsTheExpenseOnce(t *testing.T) {
 			Name:            "an edit that raises the total to an amount that fits is accepted",
 			Method:          http.MethodPatch,
 			URL:             editedExpenseURL,
-			Body:            strings.NewReader(`{"total": 650}`),
+			Body:            strings.NewReader(`{"total": 650, "tax_regime": "HST", "subtotal": 575.22, "hst": 74.78}`),
 			Headers:         jsonHeaders,
 			ExpectedStatus:  http.StatusOK,
 			ExpectedContent: []string{`"total":650`},
@@ -5279,7 +5290,7 @@ func TestCumulativePOExpenseUpdateCountsTheExpenseOnce(t *testing.T) {
 			Name:            "an edit that raises the total to exactly the PO total is accepted",
 			Method:          http.MethodPatch,
 			URL:             editedExpenseURL,
-			Body:            strings.NewReader(`{"total": 700}`),
+			Body:            strings.NewReader(`{"total": 700, "tax_regime": "HST", "subtotal": 619.47, "hst": 80.53}`),
 			Headers:         jsonHeaders,
 			ExpectedStatus:  http.StatusOK,
 			ExpectedContent: []string{`"total":700`},

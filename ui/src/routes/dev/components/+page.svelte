@@ -728,6 +728,11 @@
             uiName="Required"
             required
           />
+          <DSTextInput bind:value={text} {errors} fieldName="sample_help" uiName="With help">
+            {#snippet help()}
+              <DSHelp doc="project-requests#approve-a-request" iconOnly />
+            {/snippet}
+          </DSTextInput>
         </DSCard>
         <DSCard title="DSRequiredMark and DSRequiredLegend">
           <DSRequiredLegend />
