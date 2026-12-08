@@ -1,84 +1,92 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/helpcorpus/collections/expenses.md","sha256":"d3928bf81b8f04801abfa5f821c9f8a56993db5bb9b0b3eacb7639614fffb38b","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/helpcorpus/collections/expenses.md","sha256":"ce3fa3303ac3df1793e637b750fef17a4eda93eb1e6839de5df28bd49148dc94","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/helpcorpus/collections/expenses.md
 
-## Who can list or view expenses
+## Who can list or view an expense
 
-Lines 9-25
+Lines 7-25
 
-Asked as: who can see my expense; view expense someone else; expense not showing for approver; list expenses permissions; see submitted expense
+Asked as: who can see my expense; view expense permissions; can my manager see this expense; expense not showing in list
 
-A person can list or view an expense when it is theirs (uid) or when they created it (creator). The chosen approver (approver) can see it once it is submitted (submitted = true). A committer (the commit claim) can see it once it is approved. A reporter (the report claim) can see it once it is committed.
+A person can list and view an expense when they are its owner (uid) or its creator. The expense's approver can also see it once it is submitted (submitted = true). A committer (the commit claim) can see it once it is approved (approved is not blank). A person with the report claim can see it once it is committed (committed is not blank).
 
 ## Who can create an expense
 
-Lines 29-52
+Lines 27-37
 
-Asked as: create expense for someone; bookkeeper add expense for employee; cannot add expense for colleague; new expense on account; make expense for another person
+Asked as: add a new expense; submit a receipt; how do I make an expense; create expense for myself
 
-A signed-in person can create an expense for themselves (uid is their own id). A bookkeeper (the book_keeper claim) can create one for another person only if it has a purchase order and its payment type (payment_type) is OnAccount or CorporateCreditCard. The creator field must be empty or the caller's own id. The request cannot set pay_period_ending.
+A signed-in person can create an expense for themselves (uid = their own id). The creator field may be left unset or set to the person's own id. Creating an expense does not let the request set the pay period ending (pay_period_ending).
+
+## Bookkeeper creates expense on behalf of another person
+
+Lines 39-52
+
+Asked as: bookkeeper add expense for someone; enter expense for another employee; purchase order payment type refused; book expense on behalf of staff
+
+A bookkeeper (the book_keeper claim) can create an expense for another person (uid is not their own id) only if the expense has a purchase order (purchase_order). The payment type (payment_type) must then be OnAccount or CorporateCreditCard. Any other payment type is refused.
 
 ## New expense cannot carry rejection, approval or commit data
 
 Lines 54-66
 
-Asked as: expense already approved on create; set approver when adding expense; preset approval or commit on new expense; create expense with rejection; new expense refused approved field
+Asked as: set approver when creating expense; new expense already approved; preset rejection on expense; expense comes in pre-approved
 
-A create request is refused if it sets any rejection field (rejector, rejected, rejection_reason), approval field (approved, approver) or commit field (committed, committer, committed_week_ending).
+A create request must not set any rejection fields (rejector, rejected, rejection_reason). It must not set approval fields (approved, approver). It must not set commit fields (committed, committer, committed_week_ending).
 
 ## Expense vendor must be active
 
 Lines 68-69
 
-Asked as: vendor inactive on expense; expense vendor not allowed; cannot pick this supplier; vendor disabled error expense; vendor not active
+Asked as: vendor not accepted on expense; inactive supplier on expense; can't pick this vendor; vendor blocked for expenses
 
-When an expense is created or updated with a vendor, the vendor's status must be Active. A blank vendor passes.
+When a create or update request sets a vendor, the vendor's status must be Active. A blank vendor is allowed.
 
 ## Expense category must belong to the job on create
 
 Lines 71-76
 
-Asked as: category wrong for job; expense category not on job; category does not match project; new expense category error; pick category for job
+Asked as: category not working on expense; wrong category for job; expense category missing; category doesn't match job
 
-On create, the category must belong to the job sent in the request. A blank category is also accepted.
+On create, a category is accepted only if it belongs to the job in the same request. Otherwise the category must be blank.
 
-## Only the creator can update an expense
+## Who can update an expense
 
-Lines 82-90
+Lines 79-90
 
-Asked as: cannot edit expense; change owner of expense; edit someone else's expense; update expense denied; reassign expense to another person
+Asked as: edit someone else's expense; change expense owner; cannot modify expense through API; change pay period on expense
 
-Only the person who created the expense (creator) can update it. The request cannot change the owner (uid), the creator or pay_period_ending.
+Only the expense's creator can update it through the API. A request must not change the owner (uid), the creator or the pay period ending (pay_period_ending).
 
-## Update cannot change workflow fields
+## Update cannot change rejection, submitted, approval or commit fields
 
 Lines 92-107
 
-Asked as: cannot change expense status; edit approved expense; change approver on expense; modify submitted expense; locked expense fields when saving
+Asked as: change expense status by hand; edit submitted expense; modify approval on expense; update rejected expense fields
 
-An update cannot change any rejection field (rejector, rejected, rejection_reason), submitted, any approval field (approved, approver) or any commit field (committed, committer, committed_week_ending). A request can send such a field only if the value equals the stored one.
+An update request can send these fields only with the value already on the record: rejector, rejected, rejection_reason, submitted, approved, approver, committed, committer and committed_week_ending. So an update cannot change them. Turbo's own server code can still change them.
 
-## Update checks vendor and category against the job
+## Expense category must match job on update
 
-Lines 109-119
+Lines 112-119
 
-Asked as: edit expense category error; change job on expense; update expense vendor refused; moving expense to another job; category not valid after job change
+Asked as: change job and category on expense; category stuck after job change; editing expense job category error; update expense category
 
-On update, the vendor must be Active if one is sent. The new category must belong to the job: the existing job if the request sends no job, or the new job if it does. A blank category is accepted.
+On update, a category is accepted if it belongs to the job. That job is the new job when the request changes it, and the record's current job when it does not. Otherwise the category must be blank.
 
 ## Who can delete an expense
 
-Lines 124-128
+Lines 122-129
 
-Asked as: cannot delete expense; remove expense button missing; delete submitted expense; get rid of expense; expense delete not allowed
+Asked as: remove an expense; cannot delete expense; delete submitted expense; expense delete button missing
 
-Only the creator (creator) can delete an expense, and only while it is not submitted (submitted = false) and not committed.
+Only the creator of an expense can delete it. The expense must not be submitted (submitted = false) and must not be committed (committed is blank).
 
 ## Expense field limits
 
-Lines 135-157
+Lines 133-175
 
-Asked as: expense date format wrong; invalid payment type; card last 4 digits error; rejection reason too short; allowance type not accepted
+Asked as: wrong date format on expense; card digits rejected; rejection note too short; invalid payment type expense
 
-The date must be in YYYY-MM-DD form. Payment type (payment_type) must be one of OnAccount, Expense, CorporateCreditCard, Allowance, FuelCard, Mileage or PersonalReimbursement. A rejection reason (rejection_reason) needs at least 5 characters. The card digits (cc_last_4_digits) must be exactly 4 digits. Allowance types (allowance_types) can be any of Lodging, Breakfast, Lunch and Dinner.
+The expense date (date) must look like YYYY-MM-DD. The card's last four digits (cc_last_4_digits) must be exactly 4 digits. A rejection reason (rejection_reason) must have at least 5 characters. The payment type must be one of OnAccount, Expense, CorporateCreditCard, Allowance, FuelCard, Mileage or PersonalReimbursement. The tax regime (tax_regime) must be HST, GST_PST or NO_CAD_TAX. Allowance types can be any of Lodging, Breakfast, Lunch and Dinner.

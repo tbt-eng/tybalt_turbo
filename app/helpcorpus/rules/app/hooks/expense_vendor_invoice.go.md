@@ -1,228 +1,204 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/hooks/expense_vendor_invoice.go","sha256":"86279e556047a7cb3e879230f156d908c1ebf11e03b2a49fd4c4cb5d673312db","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/hooks/expense_vendor_invoice.go","sha256":"87c041d31150bbbc1462e512638932b1154b8b9af21805693f541b9a651025af","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/hooks/expense_vendor_invoice.go
 
-## Vendor invoice details are stored on the expense document
+## Invoice number up to 100 characters; vendor invoice inputs are not expense fields
 
-Lines 20-26
+Lines 20-28
 
-Asked as: where invoice number saved; invoice details on the file; same invoice several expenses; invoice date stored where
+Asked as: vendor invoice number field; invoice number length; where invoice number is stored; invoice number on expense
 
-Turbo keeps the vendor invoice number, date and total on the expense document (the attachment), not on the expense. Every expense that uses the same document shares these details. The expense forms accept them as extra inputs (vendor_invoice_number, vendor_invoice_date, vendor_invoice_total) next to the attachment.
+The expense write endpoints accept three extra inputs, the vendor invoice number, date and total (vendor_invoice_number, vendor_invoice_date, vendor_invoice_total). Turbo stores them on the expense's attached document, not on the expense itself. Turbo trims spaces from the number and date it reads.
 
-## Invoice number must contain letters or digits
+## Blank invoice number means the expense is not treated as an invoice
+
+Lines 39-41
+
+Asked as: no invoice number; expense not treated as invoice; skip invoice checks; leave invoice number empty
+
+Turbo treats the document as a vendor invoice only when the vendor invoice number is not empty. Without a number, no invoice checks on vendor, currency, uniqueness or total run.
+
+## Invoice number matching ignores case, spaces and punctuation
 
 Lines 51-61
 
-Asked as: invoice number only symbols; invoice number with dashes; invoice number rejected spaces; invoice number wont accept
+Asked as: same invoice different spelling; invoice number with dashes; invoice number case; invoice number matching
 
-Turbo matches invoice numbers by a key of lowercase letters and digits only, so "INV-0042", "inv 0042" and "INV0042" match. Leading zeros stay. A number with no letters or digits is refused with "The invoice number must contain letters or digits."
+Turbo reduces a vendor invoice number to lowercase letters and digits (vendor_invoice_number_key) to compare it. So "INV-0042", "inv 0042" and "INV0042" count as the same invoice. Leading zeros stay.
 
-## Invoice details are optional inputs that keep current values
+## Omitted invoice inputs keep their current value
 
-Lines 76-96
+Lines 74-96
 
-Asked as: blank invoice field erased; invoice date cleared by mistake; leave invoice number empty; invoice details overwritten
+Asked as: invoice number disappeared on edit; invoice details reset when saving; keep old invoice number; edit expense lost invoice date
 
-Vendor invoice number, date and total are read from the expense request. An input left out keeps the document's current value. Number and date are trimmed of spaces.
-
-## Invoice number is trimmed of spaces
-
-Lines 79-86
-
-Asked as: extra spaces invoice number; space before invoice number; invoice number trailing space
-
-Turbo trims spaces from the start and end of the invoice number and the invoice date that a request sends.
+When an expense request leaves out the invoice number, date or total, Turbo keeps the document's current value. Turbo trims spaces from the number and the date.
 
 ## Invoice total must be a number
 
-Lines 87-131
+Lines 87-94
 
-Asked as: invoice total has letters; invoice amount text rejected; invoice total wont save; invoice total not numeric
+Asked as: invoice total letters; invoice amount not accepted; total wont save; invoice total not a number
 
-If the invoice total (vendor_invoice_total) is not a number, Turbo refuses with "Enter the invoice total as a number." An empty total counts as 0.
+If the invoice total is not a number, Turbo refuses the expense with "Enter the invoice total as a number." A blank total counts as 0.
 
-## Invoice details need an attached invoice first
+## Invoice number and date inputs accept lists and other values
 
-Lines 139-148
+Lines 98-112
 
-Asked as: invoice details without file; no file invoice number; need receipt before invoice; cant enter invoice without attachment
+Asked as: invoice number list; invoice date null; multiple invoice numbers; invoice date as text
 
-When an expense has no attached document (attachment_document), Turbo refuses invoice details (number, date or a non-zero total). It shows "Attach the invoice before entering its details." Empty inputs pass.
+Turbo reads the vendor invoice number and date as text. A missing value (null) becomes blank, and a list of values uses only its first entry. Any other kind of value is converted to text.
 
-## Expense save fails if its attached document is missing
+## Invoice total accepts blank or numeric text, otherwise refused
 
-Lines 149-153
+Lines 114-131
 
-Asked as: expense wont save attachment; attached file missing save; save fails lost attachment; attachment gone expense error
+Asked as: blank invoice total; invoice amount text; invoice total refused; invoice amount error
 
-When an expense has an attached document (attachment_document), Turbo loads that document before it checks the invoice details. If the document cannot be found, the expense save fails and nothing is written. This failure has no invoice-specific message.
+A blank invoice total counts as 0. A value that is not a number is refused with the message "Enter the invoice total as a number."
 
-## Other expenses on the invoice exclude the one being saved
+## Invoice details checked and saved with the expense in one transaction
 
-Lines 154-163
+Lines 133-136
 
-Asked as: invoice check counts itself; my expense conflicts itself; invoice total includes current expense
+Asked as: invoice saved with expense; invoice details not saved; invoice check when saving; invoice failed to save with expense
 
-Turbo checks the invoice rules (editing, vendor, currency, total) against the other expenses that use the same document. The expense being saved is left out of that list. The edit lock, the vendor and currency match, and the total check all depend on it.
+Turbo applies the vendor invoice inputs and checks every vendor invoice rule after the expense's document is resolved. It does this in the same transaction as the expense save.
 
-## Who may change shared invoice details
+## Invoice details need an attached invoice
+
+Lines 138-148
+
+Asked as: invoice details without attachment; no receipt but invoice number; attach invoice first; invoice number without file
+
+If an expense has no attached document and the request has an invoice number, date or a total other than 0, Turbo refuses with "Attach the invoice before entering its details." With no attachment and no details, Turbo does nothing.
+
+## Who can change invoice details
 
 Lines 165-171
 
-Asked as: cant edit invoice uploaded by someone; only uploader change invoice; invoice locked to uploader; someone else's invoice details
+Asked as: cannot edit someone elses invoice; invoice owned by another user; change invoice details permission; who can edit invoice
 
-When other expenses use the same invoice document, only the person who uploaded it or a bookkeeper (the bookkeeper claim) can change its details. Anyone else sees "Only the person who uploaded this invoice or a bookkeeper can change its details." When no other expense uses the document, anyone may change them.
+If another expense uses the same invoice document, only the person who uploaded it or a bookkeeper can change its details. Anyone else gets "Only the person who uploaded this invoice or a bookkeeper can change its details." Anyone can change them when no other expense uses the document. Turbo checks this only when the number, date or total changes. Totals are compared in whole cents.
 
-## Invoice checks run in a fixed order
+## Invoice number must contain letters or digits
 
-Lines 173-190
+Lines 181-184
 
-Asked as: which invoice error first; different invoice error message; order of invoice checks
+Asked as: invoice number only symbols; invoice number dashes only; invoice number no letters; invoice number invalid characters
 
-For an expense with an invoice number, Turbo checks in this order: the vendor and currency, then that the number has a letter or digit, then that the vendor has not already entered it, then that the expenses do not exceed the total. Turbo reports the first check that fails.
+An invoice number with no letters or digits, such as "---", is refused with "The invoice number must contain letters or digits."
 
-## Invoice number must contain a letter or digit
+## No invoice number clears the invoice details
 
-Lines 177-184
+Lines 191-196
 
-Asked as: invoice number only punctuation; invoice number just hyphens; invoice number no letters
+Asked as: remove invoice details; clear invoice number; delete invoice number; wipe invoice details
 
-When an expense has an invoice number, Turbo builds its key from the letters and digits in it. If none remain, for example "---", Turbo refuses with "The invoice number must contain letters or digits."
+If the invoice number is blank, Turbo records no invoice details on the document and clears any that were there. This is allowed on every payment type except OnAccount.
 
-## Expense without invoice number is a receipt
+## Turbo records who last set invoice details
 
-Lines 191-194
+Lines 198-218
 
-Asked as: expense without invoice number; remove invoice number make receipt; clear invoice details; no invoice number receipt
+Asked as: who changed invoice details; invoice last edited by; invoice change log; who updated invoice
 
-If the invoice number is empty after validation, Turbo treats the document as a receipt and clears all its vendor invoice details.
+When the invoice details change, Turbo saves them on the document with the person who made the change (vendor_invoice_recorded_by) and the time. This is the last change only, not a history. If nothing changed, Turbo writes nothing.
 
-## Invoice records who set details and when
+## Bookkeeper can fill in blank invoice details
 
-Lines 196-216
+Lines 245-253
 
-Asked as: who changed invoice details; invoice last edited by; invoice change history; when invoice was updated
+Asked as: old invoice missing details; bookkeeper fill invoice; add invoice details to old invoice; invoice details blank older upload
 
-When invoice details change, Turbo saves them on the document with the user who last set them and the time. It keeps no history, and it does not write when nothing changed.
+A bookkeeper can fill in an invoice that has no number, date or total, even when another expense on it is submitted. This covers older invoices uploaded before invoice details existed. Existing details stay locked for everyone.
 
-## Invoice document is not updated when nothing changes
+## Only the uploader or a bookkeeper can change invoice details on a shared invoice
 
-Lines 196-198
+Lines 245-249
 
-Asked as: saved but date unchanged; invoice updated date not changing; no change invoice saved
+Asked as: shared invoice edit blocked; someone else's invoice; cannot change shared invoice; invoice used by other expenses
 
-If the invoice details are the same after the request, Turbo does not write the document. The recorded-by person and the date stay as they were.
-
-## Details with an attached document keep recorded-by even without a signed-in user
-
-Lines 199-215
-
-Asked as: edited by blank; no name on invoice change; invoice changed by nobody
-
-Turbo saves the signed-in user's ID as the person who last set the details. If the request has no signed-in user, Turbo leaves it blank.
-
-## Another expense on the document blocks other staff from changing details
-
-Lines 243-247
-
-Asked as: other staff cant change invoice; invoice edit blocked by others; invoice used by another expense
-
-When another expense uses the same invoice document, only the person who uploaded it or a bookkeeper can change the details. Anyone else gets "Only the person who uploaded this invoice or a bookkeeper can change its details."
-
-## Bookkeeper may fill blank invoice details despite lock
-
-Lines 248-251
-
-Asked as: bookkeeper add invoice number; fill empty invoice details; bookkeeper blank invoice locked
-
-A bookkeeper can fill in an invoice that has no number, no date and a zero total, even if another expense on it is submitted. Existing details stay locked for everyone. The change must still be allowed by the uploader/bookkeeper check.
+When other expenses use the same document, only the person who uploaded the invoice or a bookkeeper can change its details. Anyone else is refused with "Only the person who uploaded this invoice or a bookkeeper can change its details." When no other expense uses the document, anyone can change them.
 
 ## Invoice details lock after another expense is submitted
 
-Lines 252-258
+Lines 254-259
 
-Asked as: invoice locked after submit; cant change invoice submitted; invoice frozen for approval; rejected expense unlocks invoice
+Asked as: invoice locked; cannot change invoice submitted; invoice frozen pending approval; invoice details locked by submitted expense
 
-Invoice details cannot change while another expense on the same invoice is submitted and not rejected. Turbo shows "These invoice details cannot change: another expense on this invoice has been submitted for approval." Rejected expenses do not lock the details.
+Invoice details cannot change while another expense on the same invoice is submitted and not rejected. Turbo refuses with "These invoice details cannot change: another expense on this invoice has been submitted for approval." A rejected expense does not lock them.
 
 ## Invoice number length limit
 
-Lines 264-266
+Lines 266-268
 
-Asked as: invoice number too long; invoice number character limit; invoice number max length
+Asked as: invoice number too long; invoice number too many characters; long invoice reference
 
-The invoice number may have at most 100 characters. Otherwise Turbo shows "Keep the invoice number to 100 characters or fewer."
+An invoice number over 100 characters is refused with "Keep the invoice number to 100 characters or fewer."
 
 ## Invoice date format
 
-Lines 267-271
+Lines 269-273
 
-Asked as: invoice date wrong format; invoice date not accepted; invoice date format error
+Asked as: invoice date wrong format; invalid invoice date; date not accepted invoice; invoice date rejected
 
-The invoice date must be a valid date in YYYY-MM-DD form. Otherwise Turbo shows "Enter a valid invoice date."
+The invoice date must be a valid date in YYYY-MM-DD form. Otherwise Turbo refuses with "Enter a valid invoice date."
 
 ## Invoice total cannot be negative
 
-Lines 272-274
+Lines 274-276
 
-Asked as: negative invoice amount; minus invoice total; invoice total below zero
+Asked as: negative invoice amount; credit invoice total; minus invoice total; invoice total below zero
 
 A negative invoice total is refused with "The invoice total cannot be negative."
 
-## Invoice details are all or nothing; required on account
+## Invoice details are all or nothing; required on-account
 
-Lines 276-298
+Lines 278-300
 
-Asked as: on account expense invoice needed; all invoice fields required; on account needs invoice details; invoice details missing on account
+Asked as: on account needs invoice; invoice details required; missing invoice number on account; partial invoice details error
 
-An on-account expense (payment_type OnAccount) needs invoice number, date and a total above zero. Any other expense needs all three once any one is entered. Missing fields get "Enter the vendor's invoice number.", "Enter the invoice date." or "Enter the invoice total.". The overall message is "An on-account expense needs its vendor invoice details." for on-account, else "Enter the vendor invoice details."
+An on-account expense (payment type OnAccount) must have an invoice number, date and total. On other payment types the details are optional, but if you enter any one (number, date or a nonzero total), you must enter all three. A missing number gives "Enter the vendor's invoice number.", a missing date "Enter the invoice date." and a total of 0 or less "Enter the invoice total." The overall message is "An on-account expense needs its vendor invoice details." for on-account and "Enter the vendor invoice details." otherwise.
 
 ## Invoice vendor and currency come from the expense
 
-Lines 305-309
+Lines 307-311
 
-Asked as: invoice currency set from expense; invoice vendor changed automatically; where invoice vendor comes from
+Asked as: invoice vendor wrong; invoice currency not updating; fix vendor on invoice; invoice follows expense vendor
 
-While the expense is the only one on the document (or the document has no vendor), Turbo sets the invoice's vendor and currency from the expense. Once the invoice is shared, every expense on it must use the document's vendor and currency.
+While the expense is the only one on the invoice document, or the document has no vendor, Turbo copies the expense's vendor and currency onto the invoice. Correcting the expense therefore corrects the invoice.
 
 ## Invoice needs a vendor
 
-Lines 310-312
+Lines 312-314
 
-Asked as: no vendor on invoice; select vendor invoice error; invoice vendor missing
+Asked as: no vendor on invoice; invoice missing supplier; pick vendor for invoice; vendor required invoice
 
-If no vendor is known for the invoice, Turbo shows "Select the vendor that issued this invoice."
+If no vendor is set, Turbo refuses with "Select the vendor that issued this invoice."
 
-## Vendor mismatch on shared invoice
+## Expenses on a shared invoice must match its vendor and currency
 
-Lines 313-321
+Lines 315-328
 
-Asked as: different vendor same invoice; wrong supplier on invoice; invoice from another vendor
+Asked as: expense different vendor from invoice; currency differs from shared invoice; expense does not match invoice vendor; invoice vendor mismatch
 
-If an expense on the invoice has a different vendor, Turbo shows "This invoice is from <vendor name>. Every expense on it must use that vendor."
+Once an invoice is shared, every expense on it must use the invoice's vendor and currency. A different vendor gives "This invoice is from [vendor name]. Every expense on it must use that vendor." A different currency gives "Every expense on this invoice must use the invoice's currency."
 
-## Currency mismatch on shared invoice
+## Duplicate vendor invoice refused
 
-Lines 322-325
+Lines 332-353
 
-Asked as: wrong currency on invoice; invoice currency differs; expense currency mismatch invoice
+Asked as: invoice already entered; duplicate invoice; same invoice twice; invoice number already used
 
-If an expense on the invoice has a different currency, Turbo shows "Every expense on this invoice must use the invoice's currency."
+Turbo refuses a second invoice document with the same vendor and invoice number (compared ignoring case and punctuation). The message is "Invoice [number] from this vendor has already been entered". It adds "against PO [number]" and "by [name]" when known.
 
-## Duplicate invoice number for a vendor is refused
+## Expenses cannot total more than the invoice
 
-Lines 330-351
+Lines 366-385
 
-Asked as: invoice already entered; duplicate invoice number vendor; invoice number used before; vendor invoice already exists
+Asked as: expenses exceed invoice; over invoice amount; expenses more than invoice total; invoice total used up
 
-Two documents cannot have the same vendor and invoice number key. Turbo shows "Invoice <number> from this vendor has already been entered", adding "against PO <po number>" and "by <name>" of the first expense's creator when known.
-
-## Expenses cannot exceed invoice total
-
-Lines 364-383
-
-Asked as: expenses exceed invoice total; claims over invoice amount; expenses more than invoice
-
-The expenses on one invoice cannot total more than the invoice total. Rejected expenses are not counted, and amounts are compared in whole cents, so an equal total passes. Otherwise Turbo shows "The expenses on this invoice would total X, more than the invoice total of Y."
+The expenses on one invoice cannot together exceed the invoice total. Turbo compares in whole cents, so 16.26 + 0.01 matches a 16.27 invoice. Rejected expenses do not count. Otherwise Turbo refuses with "The expenses on this invoice would total X, more than the invoice total of Y." A total equal to the invoice is allowed.

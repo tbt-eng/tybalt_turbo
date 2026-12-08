@@ -1,148 +1,132 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"ui/src/lib/docsFormat.ts","sha256":"0801e208752413cf5c6f3564ed6284e0c75b8bd8ba542f9e243ee9b311777387","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"ui/src/lib/docsFormat.ts","sha256":"db95e24dcd59776145e6120609272d267d20971229cc2289f8861fa47127368b","model":"claude-sonnet-5-5"} -->
 
 # Rules in ui/src/lib/docsFormat.ts
 
-## Help links are built as styled links
+## Links in help pages render with the link style
 
 Lines 33-39
 
-Asked as: help link styling; markdown link class; help page links look plain; link formatting in help
+Asked as: link style in help; help page link looks plain; markdown link anchor class; links not styled in help
 
-Turbo renders every Markdown link in a help page as a link with the class "link". The link text is parsed inline.
+Turbo renders every Markdown link in a help page as an anchor with the class "link" and the given address (href). The link text keeps its inline formatting.
 
-## Commit links in What's new point to GitHub
+## Commit links in What's new point to the tbt-eng repository
 
 Lines 45-49
 
-Asked as: commit link in whats new; github commit link; whats new commit url; link to commit on github
+Asked as: commit link goes to wrong repo; what's new commit url; github link for commit; commit link in release notes
 
-A commit link in What's new is the base address https://github.com/tbt-eng/tybalt_turbo/commit followed by a slash and the commit ID.
+Turbo builds the link for a What's new commit from the address https://github.com/tbt-eng/tybalt_turbo/commit followed by a slash and the commit hash.
 
-## Section links come from the heading text
+## Doc heading ids are lowercase with dashes and no apostrophes
 
 Lines 51-57
 
-Asked as: section anchor link; heading link broken; section id from heading; jump to section link
+Asked as: section anchor id wrong; heading id with apostrophe; help section link not working; slug from heading title
 
-Turbo builds a section's ID (the link anchor) from its heading. It makes the text lower case, removes apostrophes (' and ’), turns each run of other characters outside a-z and 0-9 into one hyphen, and trims a hyphen at the start or end.
+Turbo builds a doc section's id (slugify) from its title. It lowercases the title, removes apostrophes (' and ’), and turns each run of other characters that are not a-z or 0-9 into one dash. It trims a dash from the start and end. A help reference such as page#section uses this id.
 
-## Word count of a help page or section
+## Word count of docs counts only English words
 
 Lines 59-61
 
-Asked as: word count wrong; how words are counted; help page word total; numbers not counted as words
+Asked as: word count wrong on doc; doc counts numbers as words; how words are counted in docs; count of words in help page
 
-Turbo counts a word as a run that starts with a letter and continues with letters, digits, underscores, apostrophes or hyphens. Numbers alone do not count. Each section count uses its own raw text, and the page count uses the full source.
+Turbo counts a doc's words (countWords) as runs that begin with a letter A-Z or a-z and continue with letters, digits, underscores, apostrophes or hyphens. A number alone does not count as a word.
 
-## Flow blocks need Actor | Step | Detail lines
+## Flow step lines need three parts
 
-Lines 64-80
+Lines 63-80
 
-Asked as: flow block error; flow code block not working; actor step detail format; flow block showing error
+Asked as: flow step error message; flow line needs three parts; flow step missing detail; actor step detail format error
 
-A code block marked 'flow' becomes a step list. Each line needs exactly three non-empty parts split by '|': actor, step and detail. Otherwise the parser throws 'A flow line needs "Actor | Step | Detail"'. Blank lines are skipped.
+In a flow block, each line is either "Note: text" or "Actor | Step | Detail". A line without exactly three non-empty parts fails with the error that a flow line needs "Actor | Step | Detail".
 
-## Blank lines in a flow block are skipped
+## Flow note lines start with Note:
 
-Lines 67-78
+Lines 67-72
 
-Asked as: empty lines in flow; blank line in flow block; flow block spacing; markdown in flow details
+Asked as: note in flow shows as step; flow note line not showing; note prefix in flow block; blank lines in flow
 
-Turbo trims each line of a flow block and ignores the empty ones. The Detail of a step and the text of a note are rendered as inline Markdown.
+In a flow block, a line that starts with "Note:" is a note and not a step. Turbo trims the text after "Note:" and shows it as a note. Blank lines are skipped.
 
-## Flow lines starting with Note: are notes
-
-Lines 69-72
-
-Asked as: note in flow block; flow note line; note line treated as step; flow note not splitting
-
-A flow line that starts with 'Note:' becomes a note and not a step. The note is not split on '|'.
-
-## A flow line with a missing part is rejected
-
-Lines 73-76
-
-Asked as: flow line error message; missing part in flow line; empty field in flow step; flow step rejected
-
-A flow line that does not have exactly three parts separated by "|" is an error. A flow line with an empty part is also an error. The message is `A flow line needs "Actor | Step | Detail": ` followed by the line.
-
-## Only code blocks marked flow become flow steps
+## Only a flow code block becomes a flow
 
 Lines 82-100
 
-Asked as: code block not becoming steps; flow code block language; flow block not rendering; plain code block as steps
+Asked as: code block not rendering as flow; flow code block shows as text; flow block language tag; text in flow block wrong
 
-A code block with the language "flow" becomes a flow block of steps and notes. Blank space between blocks is dropped. Other content is grouped into HTML blocks.
+In a doc, a code block with the language "flow" becomes a flow of steps and notes. It also ends the text block before it. Other tokens stay as ordinary text, and blank space tokens are dropped.
 
-## Help page needs a level-1 title
+## First level-1 heading is the page title; later ones are text
 
-Lines 102-121
+Lines 106-108
 
-Asked as: help page won't load; missing page title error; doc needs title line; help page no heading
+Asked as: page title changed by second heading; two h1 headings in doc; wrong title on help page; second main heading in doc
 
-Turbo's docs parser refuses a help page that has no level-1 heading ('# Title'). The error is 'Doc <slug> needs a "# Title" line'. Only the first level-1 heading becomes the page title.
+The first heading of depth 1 sets the doc page title. A later level-1 heading does not replace it and stays as page content.
 
-## Level-2 headings split a help page into sections
-
-Lines 102-135
-
-Asked as: help page sections split; new section in help page; level 2 heading section; help page intro text
-
-Each level-2 heading starts a new section of a help page. Content before the first level-2 heading is the page intro. The section id is the heading in lowercase, apostrophes removed and other characters turned into hyphens.
-
-## Only the first level-1 heading is the page title
-
-Lines 107-108
-
-Asked as: second title in help page; two h1 headings; extra big heading help; which heading is the title
-
-The first level-1 heading is the page title. Any later level-1 heading is treated as ordinary content.
-
-## What's new heading carries its last commit
+## What's new heading ends with commit hash
 
 Lines 109-116
 
-Asked as: commit shown in whats new title; whats new hash in heading; commit id removed from title; to commit heading suffix
+Asked as: commit hash in whats new title; whats new heading shows hash; last commit of the week; (to hash in release title
 
-A section heading that ends with '(to ' plus 8 to 40 hex characters and ')' sets the section's last commit (commit). The commit text is cut from the displayed title. Other headings have no commit.
+A What's new section heading can end with "(to " and a commit hash of 8 to 40 hexadecimal characters. Turbo removes that part from the title and keeps the hash as the last commit that the week covers.
 
-## Content before the first level-2 heading is the intro
+## Level-2 headings start sections; earlier content is the intro
 
-Lines 117-119
+Lines 109-132
 
-Asked as: text above first section; help page intro content; content before heading; where intro text goes
+Asked as: sections split in help page; text before first heading in help; intro text of help page; where a section starts in doc
 
-Content before the first level-2 heading goes into the page's intro. Content after a level-2 heading goes into that section.
+Each level-2 heading starts a new section, and the content after it belongs to that section until the next level-2 heading. Content before the first level-2 heading is the page intro. Each section gets an id from its title and a word count.
 
-## Order of pages in Help
+## A doc page needs a title line
 
-Lines 145-198
+Lines 121-121
 
-Asked as: help page order; help pages sorted wrong; which order help lists pages; new page position in help
+Asked as: help page fails to load; doc page won't open; doc error needs title; missing heading on help page
 
-Help lists pages in the fixed order of docPageOrder: start-here, time, purchase-orders, expenses, proposals, project-requests, division-proposals, rate-sheets, clients, absorb-proposals, computers, profile, glossary, whats-new. A page not in the list goes just before What's new, sorted by title.
+A help doc page without a level-1 "# Title" heading fails to load, with the error that the doc needs a "# Title" line.
 
-## Child pages follow their parent in Help
+## Page word count covers the whole source
 
-Lines 164-211
+Lines 133-133
 
-Asked as: subpage indent in help; child page not indented; child page label short; nested help pages order
+Asked as: page word count too low; word count ignores sections; total words on help page; word count of whole page
 
-Pages in childDocPages show under their parent page, indented, with a shorter label (for example 'Child POs' for child-purchase-orders). Children keep the order of that list. A page with no entry shows its full title with no indent.
+A doc page's word count counts the whole source text, not only its sections.
+
+## Help page order and unlisted pages
+
+Lines 137-207
+
+Asked as: help page order wrong; page missing from help menu; where unlisted help page goes; help sidebar order
+
+Help lists pages in the order of docPageOrder, starting with start-here and ending with glossary and whats-new. A page that is not in that list appears just before What's new, sorted by title.
+
+## Child pages appear under their parent page
+
+Lines 162-213
+
+Asked as: child page not under parent; sub page in help menu; indented page in side menu; child page label in help
+
+Help shows a child page directly after its parent page in the side navigation. Child pages are indented and use a shorter label, such as "Child POs" or "Your own small PO". Children keep the order of the childDocPages list.
 
 ## Help popover links open in a new tab
 
-Lines 213-226
+Lines 215-228
 
-Asked as: help popover link new tab; help link opens new window; popup link closes form; link in help popup target
+Asked as: help link replaces my form; link in popover opens same tab; lose my work clicking help link; help link opens new window
 
-In help popovers over forms, every link opens in a new tab (target _blank, rel noopener) so that unsaved work is not lost. This covers links in text, flow step details and notes.
+Links in a help popover open in a new tab (target="_blank"), so a person does not lose unsaved work on a form. This applies to links in text blocks and in flow steps and notes.
 
-## Help reference needs a real page and section
+## Help reference needs both page and section
 
-Lines 228-237
+Lines 230-239
 
-Asked as: help link to section not working; broken help reference; section link goes nowhere; hash link help page missing
+Asked as: help link to section does nothing; section link returns nothing; help reference not finding section; broken page#section link
 
-A help reference like 'project-requests#approve-a-request' finds a section only if both the page slug and the section id exist. Otherwise Turbo finds nothing. A reference with no '#' part finds nothing.
+A help reference such as "project-requests#approve-a-request" finds a section only when both the page and the section id exist. Otherwise Turbo returns nothing.

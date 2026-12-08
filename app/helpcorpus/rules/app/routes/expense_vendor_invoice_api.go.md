@@ -1,92 +1,164 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/expense_vendor_invoice_api.go","sha256":"a8d31084ecfd7b9031c62b9dc31efd39be37c2cf0b1d43fc03d374ca9d42c9ce","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/expense_vendor_invoice_api.go","sha256":"54ab09743690ee452c016593d6d8b04aedab9f0975dd555d3c6e1dac1d929062","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/expense_vendor_invoice_api.go
 
-## Vendor invoice view shows invoice details and each expense's status
+## Vendor invoice part shows its tax regime and taxes
 
-Lines 16-42
+Lines 16-31
 
-Asked as: vendor invoice details; expense status on invoice; invoice expenses list; allocated amount on invoice
+Asked as: tax regime on invoice part; HST GST PST on expense; tax shows as zero; no taxes recorded
 
-The vendor invoice view shows the invoice number, date, total, currency code, who recorded it and when. It lists each expense on the invoice with its PO number, date, total, who it is for, who entered it, and whether it is submitted, approved, committed or rejected. It also shows the allocated total (allocated) and whether the viewer can open each expense (can_open).
+Each expense listed on a vendor invoice shows its tax regime (tax_regime), HST, GST and PST. An empty tax regime means no taxes are recorded for that expense. Missing tax amounts show as 0.
 
-## Vendor invoice view lists every expense sharing the invoice
+## Only some invoice parts can be opened
 
-Lines 44-77
+Lines 32-34
 
-Asked as: all expenses same invoice; expenses sharing invoice; invoice number lists expenses; other expenses on this invoice
+Asked as: can't open invoice part; link missing on expense; cannot click expense on invoice; why no link to expense
 
-Turbo shows the invoice number, date, total, currency, who recorded it and when. It lists every expense that uses the same invoice document, ordered by expense date and then by creation time. Each part shows its PO number, date, total, who the expense is for, who entered it, and its submitted, approved, committed and rejected states.
+Each expense on the invoice has a can-open flag (can_open). It is true when the viewer can see that expense under the normal expense visibility rule. It is also true for an admin (the admin claim) when the expense is committed. Other parts appear in the list without a link.
 
-## Parts the viewer cannot open are listed without a link
+## Allocated taxes count only expenses with a tax regime
 
-Lines 58-70
+Lines 46-54
 
-Asked as: expense listed but no link; cannot open expense on invoice; greyed out expense; can't click invoice expense
+Asked as: tax totals don't match invoice; untaxed parts; allocated tax wrong; expense with no tax
 
-A part can be opened (can_open) when the viewer passes the same visibility check as the expense list and details. A holder of the admin claim can also open any committed expense. Other parts are still listed but cannot be opened.
+Turbo adds HST, GST and PST across the non-rejected expenses that have a tax regime. An expense with no tax regime adds nothing to the tax sums. Turbo counts it in untaxed parts (untaxed_parts) instead, so staff can compare the sums with the tax printed on the invoice. Its total still counts toward the allocated amount.
 
-## Vendor invoice lookup by expense requires sign-in
+## Vendor invoice view lists all expenses sharing the invoice
 
-Lines 83-86
+Lines 56-93
 
-Asked as: lookup invoice behind expense; not logged in invoice; unauthorized invoice lookup; invoice needs sign in
+Asked as: all expenses on same invoice; other parts of invoice; list of invoice lines; see every expense on invoice
 
-Looking up the vendor invoice behind an expense requires a signed-in user. Turbo refuses an unauthenticated request with "unauthorized".
+The vendor invoice view shows the invoice number, date, total, currency code, who recorded it and when. It lists every expense on the same invoice document, ordered by date and then creation time. Each part shows its PO number, date, total, the person it is for, who entered it, status dates, and taxes (HST, GST, PST).
 
-## Who can open an expense's vendor invoice
+## Vendor invoice view shows the invoice's recorded details
 
-Lines 98-106
+Lines 56-68
 
-Asked as: who can see vendor invoice; expense not found or not authorized; can't open expense invoice; admin see committed expense
+Asked as: invoice number missing; who recorded the invoice; invoice total is zero; invoice details blank
 
-Turbo returns the vendor invoice only for an expense the viewer can see, using the same visibility rule as the expense list and details (expenseVisibilityPredicate). Staff with the admin claim can also see any committed expense (committed is not empty). Otherwise Turbo answers "expense not found or not authorized".
+The vendor invoice view gives the invoice's number, date, total, currency code, the name of the person who recorded it and when it was recorded. Missing values come back as empty text, or 0 for the total (vendor_invoice_total).
 
-## Expense with no vendor invoice returns an empty result
+## Invoice parts are listed oldest date first
 
-Lines 107-109
+Lines 71-93
 
-Asked as: expense has no invoice; no vendor invoice attached; empty invoice result; missing invoice file
+Asked as: order of expenses on invoice; sort invoice parts by date; PO number blank on part; which parts are rejected
 
-When the expense the viewer may see has no vendor invoice document (attachment_document), Turbo returns an empty invoice with no parts. It does not give an error.
+The expenses on a vendor invoice are listed by expense date, then by the time they were created. Each shows its PO number (blank if no PO), who it is for, who entered it, and its submitted, approved, committed and rejected status.
 
-## Vendor invoice that cannot be loaded shows an error
+## Admins can open committed expenses on an invoice
 
-Lines 110-114
+Lines 86-86
 
-Asked as: failed to load the invoice; invoice won't load; invoice error on expense details; invoice details error
+Asked as: admin cannot open expense; admin view committed expense; manager can't open invoice part; admin access to invoice part
 
-When Turbo finds the expense's vendor invoice document but cannot load the invoice details or its expenses, it answers "failed to load the invoice". It returns no partial view. A person sees this error on the expense details lookup. The file hash lookup shows it too.
+An admin (the admin claim) can open a part when the expense is committed, even if the normal expense visibility rule would not let them. Other viewers can open a part only when the normal expense visibility rule passes (expenseVisibilityPredicate).
 
-## Allocated total excludes rejected expenses
+## Vendor invoice lookup by expense needs sign-in
 
-Lines 131-137
+Lines 99-102
 
-Asked as: allocated total wrong; rejected expenses in total; allocated amount math; why allocated lower
+Asked as: invoice not loading logged out; view invoice while signed out; session expired invoice error; invoice behind expense login
 
-The allocated amount (allocated) on a vendor invoice adds up the totals of the expenses on it that are not rejected. Turbo sums them in cents and shows the result in currency units. Rejected expenses are listed but do not count.
+Turbo refuses the request to view the vendor invoice behind an expense when the person is not signed in. The message is "unauthorized".
 
-## Only bookkeepers can look up a vendor invoice by file hash
+## Who can view an expense's vendor invoice
 
-Lines 148-158
+Lines 103-122
 
-Asked as: search invoice by file hash; book_keeper claim required; bookkeeper invoice lookup; file hash access denied
+Asked as: cannot see invoice for expense; view invoice from expense; expense not found invoice; who can open the invoice
 
-Looking up an invoice by file hash requires sign-in and the bookkeeper claim (book_keeper). Without sign-in Turbo answers "unauthorized". Without the claim it answers "book_keeper claim required".
+Turbo shows the vendor invoice behind an expense only to a person who can see that expense, using the same visibility rule as the expense list and details. An admin (the admin claim) can also view it when the expense is committed. Otherwise Turbo says "expense not found or not authorized".
 
-## File hash lookup returns empty when the file is new
+## Missing invoice or expense lookup fails with not-found message
 
-Lines 169-178
+Lines 117-122
 
-Asked as: file hash no results; new file not found; invoice hash empty result; file not on any expense
+Asked as: expense not found error; can't find expense; no permission to see expense; expense not authorized message
 
-The file hash lookup matches an expense document by its SHA-256 hash (attachment_hash), and only when at least one expense uses it. If no document matches, Turbo returns an empty invoice with no parts and no error. This tells the editor that the file is new or is on no expense.
+If the expense does not exist, or the viewer may not see it, Turbo refuses with "expense not found or not authorized".
 
-## File hash lookup shows all expenses on the invoice
+## Expense with no invoice document returns empty invoice
 
-Lines 179-183
+Lines 123-125
 
-Asked as: hash shows all expenses; find invoice by file checksum; bookkeeper sees hidden expenses; same file other expenses
+Asked as: expense has no invoice file; no attachment on expense; empty invoice showing; missing invoice document
 
-When the hash matches, Turbo returns the invoice with every expense that shares it. This is not limited to expenses the bookkeeper can open. Parts the bookkeeper cannot open are listed without a link, by the usual visibility check.
+When the expense has no attached invoice document (attachment_document), Turbo returns an empty vendor invoice with no parts. It does not give an error.
+
+## Allocated totals skip rejected expenses
+
+Lines 147-161
+
+Asked as: allocated total wrong; rejected expense in total; invoice total off; allocated amount mismatch
+
+Turbo adds up the allocated amount (allocated) from the totals of the expenses on the invoice, in cents. It leaves out rejected expenses. The sums are not limited to the expenses the viewer can open.
+
+## Allocated amounts are summed in cents
+
+Lines 147-164
+
+Asked as: rounding error invoice total; cents rounding allocated; penny difference allocated; total off by cents
+
+Turbo adds each part's total, HST, GST and PST in whole cents, then divides by 100. This avoids rounding drift in the allocated total and allocated taxes.
+
+## Allocated taxes calculation
+
+Lines 148-164
+
+Asked as: allocated HST wrong; allocated GST PST sums; tax sum excludes expense; tax totals incorrect
+
+The allocated HST, GST and PST sums skip rejected expenses and expenses with no tax regime. Each sum is converted to cents and divided by 100.
+
+## File hash invoice lookup needs sign-in
+
+Lines 176-178
+
+Asked as: upload invoice lookup failed; search invoice by file; check if file already uploaded; file hash search signed out
+
+Turbo refuses the lookup of an uploaded invoice by file hash when the person is not signed in. The message is "unauthorized".
+
+## Bookkeeper file hash lookup refusal message
+
+Lines 176-185
+
+Asked as: book keeper claim message; why can't I check file; bookkeeper access error; unauthorized file lookup
+
+A viewer without the bookkeeper claim (book_keeper) gets the message "book_keeper claim required". A signed-out viewer gets "unauthorized".
+
+## Only bookkeepers can look up an invoice by file hash
+
+Lines 179-185
+
+Asked as: who can search uploaded invoice; bookkeeper only invoice search; duplicate invoice check permission; need bookkeeper rights
+
+Only a bookkeeper (the book_keeper claim) can look up an already uploaded invoice by its file hash. Anyone else gets "book_keeper claim required".
+
+## File hash lookup finds invoice already used on an expense
+
+Lines 196-205
+
+Asked as: invoice already entered; duplicate uploaded invoice; prefill invoice from file; invoice already on expense
+
+Turbo finds the invoice document with the given SHA-256 file hash, only if at least one expense uses it. The expense editor uses the result to show and prefill the invoice before a bookkeeper saves another expense on it. When the file is new or on no expense, Turbo returns an empty invoice, not an error.
+
+## File hash lookup ignores documents with no expenses
+
+Lines 199-205
+
+Asked as: uploaded file not matched; file not linked to expense; no match for uploaded invoice; empty invoice on upload
+
+The file hash lookup matches only an uploaded file (by attachment_hash) that at least one expense uses. If no match exists, Turbo returns an empty invoice with no parts and no error.
+
+## File hash lookup returns full invoice with all parts
+
+Lines 206-210
+
+Asked as: same file other expenses; all invoice parts from upload; full invoice from file; see other parts after upload
+
+When the file hash matches, Turbo returns the same invoice view as the expense lookup, with every expense on the invoice. The viewer's expense visibility decides which parts they can open.

@@ -1,68 +1,100 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/expenses_write_api.go","sha256":"2d24560a4d5faea776acadc0d2dabe256a44f3330e5ceda33b2740b9afdf461a","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/expenses_write_api.go","sha256":"90896c5c21fabdf9cdc5f7bb9c8336b2e9931bcab25cea1eb3f5feef10dbb939","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/expenses_write_api.go
 
-## Only listed expense fields can be written through this endpoint
+## Only listed fields can be written on an expense
 
-Lines 15-167
+Lines 15-44
 
-Asked as: field not editable; can't change this field; unknown field in expense request; not_editable error; expense field refused
+Asked as: field not allowed; unknown field on expense; which expense fields can I set; extra field in expense request
 
-The create and update endpoints accept only these fields: uid, date, division, description, total, payment_type, attachment, job, category, kind, allowance_types, distance, cc_last_4_digits, currency, settled_total, purchase_order, vendor, source_expense, vendor_invoice_number, vendor_invoice_date and vendor_invoice_total. A request that has any other field is refused with "expense field is not editable through this endpoint". The error names the field with the code "not_editable" and the message "field is not editable through this endpoint".
+The expense endpoints accept only these fields: uid, date, division, description, total, payment_type, attachment, job, category, kind, allowance_types, distance, cc_last_4_digits, currency, settled_total, purchase_order, vendor and source_expense. They also accept the tax fields (tax_regime, subtotal, hst, gst, pst) and the vendor invoice fields (vendor_invoice_number, vendor_invoice_date, vendor_invoice_total).
 
-## Vendor invoice details are written with the expense
+## Creating an expense needs a signed-in user
 
-Lines 34-38
+Lines 47-59
 
-Asked as: vendor invoice number; vendor invoice date; save invoice details on expense; invoice total on expense; attach invoice info to expense
+Asked as: add expense logged out; new expense unauthorized; create expense not signed in; expense creation error unauthorized
 
-The vendor invoice number, date and total (vendor_invoice_number, vendor_invoice_date, vendor_invoice_total) are accepted on the expense request. Turbo applies them to the expense's document.
+The create-expense endpoint refuses a request with no signed-in user and answers "unauthorized". The same endpoint then starts a new record in the expenses collection and saves it from the request.
 
 ## Only signed-in users can create or update expenses through the API
 
-Lines 42-44
+Lines 48-50
 
-Asked as: unauthorized expense update; not signed in expense api; can't create expense via api; expense api login required; unauthorized create expense
+Asked as: api expense unauthorized; expense api login required; can't save expense via api; unauthorized expense api call
 
-Turbo refuses a create or update request for an expense when the caller is not signed in. The message is "unauthorized".
+The expense create and update endpoints refuse a request with no signed-in user. The error message is "unauthorized".
 
-## Updating a missing expense is refused
+## Updating an expense needs a signed-in user
 
-Lines 62-70
+Lines 63-66
 
-Asked as: missing expense id; expense not found; update expense with no id; wrong expense id; can't find expense to update
+Asked as: edit expense unauthorized; update expense signed out; can't edit expense logged out; expense change unauthorized
 
-When a caller updates an expense, Turbo needs an expense id in the path and an existing expense with that id. If the id is missing, Turbo says "missing expense id". If no expense has that id, Turbo says "expense not found".
+The update-expense endpoint refuses a request with no signed-in user and answers "unauthorized". It checks this before it looks for the expense.
 
-## Fields such as status and approval or commit data cannot be set through this endpoint
+## Updating an expense needs an id of an existing expense
 
-Lines 86-88
+Lines 68-76
 
-Asked as: set expense status via api; approve expense through api; commit expense api; workflow field refused; can't set approval status
+Asked as: missing expense id; expense not found; can't find expense to update; update expense no id
 
-The allowed list has no approval, commit or other workflow fields. A request that sends one is refused as not editable. This check runs before Turbo processes or saves the expense.
+The update endpoint refuses a request with no expense id, with the message "missing expense id". It refuses an id that matches no expense, with the message "expense not found".
 
-## Expense validation and save run together in one transaction
+## Update loads the expense and saves the request on it
 
-Lines 100-120
+Lines 73-78
 
-Asked as: expense save rolled back; expense validation fails nothing saved; uploaded files deleted after failure; expense transaction failed; expense save all or nothing
+Asked as: edit saves over expense; changes go to existing expense; updating expense overwrites data; edited expense saved same record
 
-Turbo runs the expense rules (hooks.ProcessExpense) and then saves the record in a single transaction. If either step fails, nothing is saved. Turbo then cleans up the document files uploaded with the request (CleanupExpenseDocumentUploads).
+After Turbo finds the existing expense, it saves the request data onto that expense with the same save path as create.
 
-## File uploads become the expense attachment
+## Field check runs before the expense is processed
 
-Lines 133-145
+Lines 83-99
 
-Asked as: upload receipt to expense; attachment not replaced; file upload as attachment; expense attachment from upload; receipt file missing on expense
+Asked as: failed to read request; failed to read expense data; expense data unreadable; request can't be read
 
-When the request is multipart/form-data and has uploaded files in "attachment", those files replace the attachment value in the request data. When no file is uploaded, the attachment value is not replaced.
+Turbo checks the fields of the request before it runs the expense checks or saves. A field that is not allowed stops the save with no change to the expense. If Turbo cannot read the request or its expense data, it answers "failed to read request" or "failed to read expense data".
 
-## Expense save errors are returned with their own message
+## Expense checks run before the save, inside one transaction
 
-Lines 169-181
+Lines 101-119
 
-Asked as: failed to save expense; expense error message; expense rule rejected; why expense save failed; field errors expense save
+Asked as: expense checks before saving; expense processing order; checks run before expense save; expense transaction checks first
 
-When an expense rule fails, Turbo returns that rule's status and message. Other validation errors are returned as "failed to save expense" with the field errors.
+Turbo runs the expense processing (hooks.ProcessExpense) first, and then submits the record form. This happens inside one transaction, so the processing and the save succeed or fail together.
+
+## Expense save runs checks and saves in one transaction
+
+Lines 106-126
+
+Asked as: expense not saved after error; failed save removes uploads; expense save rolled back; leftover documents after failed expense
+
+Turbo runs the expense checks (hooks.ProcessExpense) and then saves the expense, all in one transaction. If either step fails, Turbo saves nothing. It also cleans up the document files uploaded in that request (CleanupExpenseDocumentUploads).
+
+## Expense save errors come back as a message
+
+Lines 123-187
+
+Asked as: failed to save expense; why expense save failed; expense validation error details; expense rule error message
+
+When a check fails with a rule error, Turbo returns that error's message and details. Other validation failures return "failed to save expense" with the details of the invalid fields. When the save succeeds, Turbo returns the saved expense.
+
+## Expense attachments upload as multipart files
+
+Lines 139-151
+
+Asked as: attach file to expense; expense attachment upload; file not attached to expense; multipart expense attachment
+
+When a request is multipart/form-data, Turbo takes the uploaded files in the "attachment" field as the expense's attachments. If the request has no files, Turbo leaves the attachment data from the request body unchanged.
+
+## Expense write refuses fields that are not editable
+
+Lines 156-173
+
+Asked as: expense field is not editable; field not editable this endpoint; not_editable expense error; can't edit this expense field
+
+If a request has any field outside the allowed list, Turbo refuses the whole save. The message is "expense field is not editable through this endpoint". The error on that field says "field is not editable through this endpoint" (code not_editable). Turbo checks this before it runs the expense checks or saves anything.
