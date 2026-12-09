@@ -88,6 +88,18 @@ export function defaultTaxCents(regime: TaxRegime, totalCents: number, pstCents 
   }
 }
 
+// Whether the amounts are the ones Turbo fills in for the total, so the user
+// has corrected nothing. Under GST_PST the entered PST is taken as given.
+export function taxesAreDefault(regime: TaxRegime, totalCents: number, taxes: TaxCents) {
+  const expected = defaultTaxCents(regime, totalCents, regime === "GST_PST" ? taxes.pst : 0);
+  return (
+    expected.subtotal === taxes.subtotal &&
+    expected.hst === taxes.hst &&
+    expected.gst === taxes.gst &&
+    expected.pst === taxes.pst
+  );
+}
+
 // The subtotal that makes the amounts add up after a tax amount changes.
 export function followingSubtotalCents(regime: TaxRegime, totalCents: number, taxes: TaxCents) {
   switch (regime) {

@@ -17,19 +17,19 @@ Turbo selects **HST** on a CAD expense and **No Canadian tax** on other currenci
 1. Enter the **Total**, with taxes.
 2. Select the **Tax regime**.
 3. For **GST and PST**, enter the **PST (TVQ/QST)**.
-4. Compare the amounts with the receipt or invoice.
+4. Compare the taxes under the total with the receipt or invoice.
 5. Select **Save**.
 
 Turbo calculates HST as 13/113 of the total. It calculates GST/TPS as 5/105 of the total less PST. The subtotal is the remainder.
 
 ## Correct the amounts
 
-Change a tax amount to match the receipt, such as HST at another rate. The subtotal follows.
+Select **Change taxes**, then change a tax amount to match the receipt. The subtotal follows.
 
 - **A tip:** a tip has no tax. Lower the tax.
 - **PST only, such as insurance in Ontario:** select **GST and PST**, enter the PST and set **GST/TPS** to 0.
 
-Turbo shows the difference if the amounts don't add up, and doesn't save them.
+Turbo doesn't save amounts that don't add up.
 
 ## One invoice on several expenses
 

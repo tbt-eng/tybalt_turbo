@@ -8,6 +8,7 @@ import {
   paymentTypeHasTaxes,
   taxProblems,
   toCents,
+  taxesAreDefault,
 } from "../src/lib/expenseTaxes.ts";
 
 test("HST on a total of 113.00 is 13.00, with a subtotal of 100.00", () => {
@@ -124,4 +125,27 @@ test("amounts become cents without float error", () => {
   assert.equal(toCents("0.29"), 29);
   assert.equal(toCents(""), 0);
   assert.equal(toCents(16.26 + 0.01), 1627);
+});
+
+test("taxesAreDefault tells filled-in amounts from corrected ones", () => {
+  // The amounts Turbo fills in for 113.00.
+  assert.equal(taxesAreDefault("HST", 11300, { subtotal: 10000, hst: 1300, gst: 0, pst: 0 }), true);
+  // HST corrected for a tip.
+  assert.equal(
+    taxesAreDefault("HST", 11300, { subtotal: 10300, hst: 1000, gst: 0, pst: 0 }),
+    false,
+  );
+  // Under GST and PST the entered PST is taken as given.
+  assert.equal(
+    taxesAreDefault("GST_PST", 11200, { subtotal: 10000, hst: 0, gst: 500, pst: 700 }),
+    true,
+  );
+  assert.equal(
+    taxesAreDefault("GST_PST", 11200, { subtotal: 10100, hst: 0, gst: 400, pst: 700 }),
+    false,
+  );
+  assert.equal(
+    taxesAreDefault("NO_CAD_TAX", 5000, { subtotal: 5000, hst: 0, gst: 0, pst: 0 }),
+    true,
+  );
 });

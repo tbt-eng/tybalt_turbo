@@ -23,6 +23,8 @@
   import DSCallout from "$lib/components/DSCallout.svelte";
   import DSHelp from "$lib/components/DSHelp.svelte";
   import VendorInvoiceParts from "$lib/components/expenses/VendorInvoiceParts.svelte";
+  import ExpenseTaxFields from "$lib/components/expenses/ExpenseTaxFields.svelte";
+  import DSCard from "$lib/components/DSCard.svelte";
   import {
     invoiceIsBlank,
     loadVendorInvoice,
@@ -70,7 +72,6 @@
     fromCents,
     paymentTypeHasTaxes,
     regimeFields,
-    taxFieldLabels,
     taxProblems,
     taxRegimeOptions,
     toCents,
@@ -229,26 +230,17 @@
     for (const field of shownTaxFields) cents[field] = toCents(taxAmounts[field]);
     return cents;
   });
-  const taxErrors = $derived.by(() => {
-    if (!hasTaxes) return {};
-    const problems = taxProblems(taxRegime, toCents(item.total), taxCents);
-    return Object.fromEntries(
-      Object.entries(problems).map(([field, message]) => [field, { message: message as string }]),
-    ) as Record<string, { message: string }>;
-  });
-  const taxHelp = $derived.by(() => {
-    switch (taxRegime) {
-      case "HST":
-        return "HST is 13/113 of the total. For a tip or another rate, correct the HST and the subtotal follows. For PST only, such as insurance in Ontario, select GST and PST.";
-      case "GST_PST":
-        return "Enter the PST. GST/TPS is 5/105 of the total less PST. For a tip, lower GST/TPS. For PST only, such as insurance in Ontario, set GST/TPS to 0.";
-      case "NO_CAD_TAX":
-        return "No Canadian tax: the subtotal is the total. If the receipt shows Canadian tax, select HST or GST and PST.";
-      default:
-        return "";
-    }
-  });
-
+  const taxProblemMessages = $derived(
+    hasTaxes ? taxProblems(taxRegime, toCents(item.total), taxCents) : {},
+  );
+  const taxErrors = $derived(
+    Object.fromEntries(
+      Object.entries(taxProblemMessages).map(([field, message]) => [
+        field,
+        { message: message as string },
+      ]),
+    ) as Record<string, { message: string }>,
+  );
   function setTaxCents(cents: TaxCents) {
     taxAmounts = {
       subtotal: fromCents(cents.subtotal),
@@ -973,65 +965,68 @@
     />
 
     {#if item.payment_type !== "Mileage"}
-      <DSCurrencyInput
-        bind:amount={() => item.total, setTotal}
-        bind:currency={item.currency}
-        items={$currencies.items}
-        {errors}
-        amountFieldName="total"
-        currencyFieldName="currency"
-        uiName="Total"
-        required
-        disabledCurrency={currencySelectionDisabled}
-        homeEquivalent={selectedCurrency && selectedCurrency.code !== "CAD"
-          ? Number(item.total ?? 0) * Number(selectedCurrency.rate ?? 1)
-          : null}
-        rate={selectedCurrency?.rate}
-        rateDate={selectedCurrency?.rate_date}
-        warning={currencyWarning}
-        oncurrencychange={() => currencyPrefill.markTouched()}
-      >
-        {#snippet trailing()}
-          {#if showVendorCurrencyPin}
-            <DSDefaultPin
-              pinned={item.currency === vendorDefaultCurrency}
-              pinnedTitle={vendorCurrencyPinTitles.pinned}
-              unpinnedTitle={vendorCurrencyPinTitles.unpinned}
-              action={pinVendorCurrency}
-            />
-          {/if}
-          {#if hasTaxes}
-            <div class="shrink-0 md:pl-2">
-              <DsSelector
-                bind:value={() => taxRegime, setTaxRegime}
-                items={taxRegimeOptions}
-                errors={{ ...errors, ...taxErrors }}
-                fieldName="tax_regime"
-                uiName="Tax regime"
-                required
-              >
-                {#snippet optionTemplate(option)}{option.name}{/snippet}
-              </DsSelector>
-            </div>
-          {/if}
-        {/snippet}
-      </DSCurrencyInput>
+      {#snippet totalField()}
+        <DSCurrencyInput
+          bind:amount={() => item.total, setTotal}
+          bind:currency={item.currency}
+          items={$currencies.items}
+          {errors}
+          amountFieldName="total"
+          currencyFieldName="currency"
+          uiName="Total"
+          required
+          disabledCurrency={currencySelectionDisabled}
+          homeEquivalent={selectedCurrency && selectedCurrency.code !== "CAD"
+            ? Number(item.total ?? 0) * Number(selectedCurrency.rate ?? 1)
+            : null}
+          rate={selectedCurrency?.rate}
+          rateDate={selectedCurrency?.rate_date}
+          warning={currencyWarning}
+          oncurrencychange={() => currencyPrefill.markTouched()}
+        >
+          {#snippet trailing()}
+            {#if showVendorCurrencyPin}
+              <DSDefaultPin
+                pinned={item.currency === vendorDefaultCurrency}
+                pinnedTitle={vendorCurrencyPinTitles.pinned}
+                unpinnedTitle={vendorCurrencyPinTitles.unpinned}
+                action={pinVendorCurrency}
+              />
+            {/if}
+            {#if hasTaxes}
+              <div class="shrink-0 md:pl-2">
+                <DsSelector
+                  bind:value={() => taxRegime, setTaxRegime}
+                  items={taxRegimeOptions}
+                  errors={{ ...errors, ...taxErrors }}
+                  fieldName="tax_regime"
+                  uiName="Tax regime"
+                  required
+                >
+                  {#snippet optionTemplate(option)}{option.name}{/snippet}
+                </DsSelector>
+              </div>
+            {/if}
+          {/snippet}
+        </DSCurrencyInput>
+      {/snippet}
       {#if hasTaxes}
-        <!-- The subtotal and the tax fields of the regime. The others are 0. -->
-        {#each shownTaxFields as field, index (field)}
-          <DSCurrencyInput
-            bind:amount={() => taxAmounts[field], (value) => setTaxAmount(field, value)}
-            currency={item.currency}
-            items={$currencies.items}
-            errors={{ ...errors, ...taxErrors }}
-            amountFieldName={field}
-            currencyFieldName={`${field}_currency`}
-            uiName={taxFieldLabels[field]}
-            required
-            disabledCurrency={true}
-            helperText={index === shownTaxFields.length - 1 ? taxHelp : ""}
-          />
-        {/each}
+        <!-- The total and the taxes in it are one group, the width of the form. -->
+        <div class="w-full">
+          <DSCard>
+            {@render totalField()}
+            <ExpenseTaxFields
+              regime={taxRegime}
+              amounts={taxAmounts}
+              totalCents={toCents(item.total)}
+              currencyCode={selectedCurrencyCode}
+              problems={taxProblemMessages}
+              onamount={setTaxAmount}
+            />
+          </DSCard>
+        </div>
+      {:else}
+        {@render totalField()}
       {/if}
       {#if showSettledTotalInput}
         <DSCurrencyInput
