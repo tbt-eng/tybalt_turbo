@@ -59,7 +59,7 @@
   const money = (value: number) => formatCurrencyAmount(fromCents(value), currencyCode);
   const hint = $derived(
     regime === "GST_PST"
-      ? "Enter the PST from the receipt. GST/TPS and the subtotal follow."
+      ? "Enter the PST from the receipt, or leave it at 0 for GST only. For PST only, set GST/TPS to 0."
       : "HST is 13/113 of the total. Correct it if the receipt differs.",
   );
 

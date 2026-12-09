@@ -4,13 +4,20 @@ An expense records the taxes in its total. Allowance, Mileage and Personal Reimb
 
 ## Tax regimes
 
-| Tax regime      | Use it for                                      |
-| --------------- | ----------------------------------------------- |
-| HST             | A purchase with HST                             |
-| GST and PST     | A purchase with GST/TPS, PST or TVQ/QST         |
-| No Canadian tax | A purchase with no Canadian tax, such as in USD |
+| Tax regime      | Use it for                                                  |
+| --------------- | ----------------------------------------------------------- |
+| HST             | A purchase with HST                                         |
+| GST and PST     | A purchase with GST/TPS, PST (TVQ/QST), or only one of them |
+| No Canadian tax | A purchase with no Canadian tax, such as in USD             |
 
 Turbo selects **HST** on a CAD expense and **No Canadian tax** on other currencies. You can select a different regime.
+
+## GST only or PST only
+
+Select **GST and PST** for a purchase with only one of the two taxes.
+
+- **GST only, such as in Alberta:** select **GST and PST** and leave the PST at 0.
+- **PST only, such as insurance in Ontario:** select **GST and PST**, enter the PST and set **GST/TPS** to 0.
 
 ## Enter the taxes
 
@@ -27,7 +34,7 @@ Turbo calculates HST as 13/113 of the total. It calculates GST/TPS as 5/105 of t
 Select **Change taxes**, then change a tax amount to match the receipt. The subtotal follows.
 
 - **A tip:** a tip has no tax. Lower the tax.
-- **PST only, such as insurance in Ontario:** select **GST and PST**, enter the PST and set **GST/TPS** to 0.
+- **GST only or PST only:** see [GST only or PST only](/docs/expense-taxes#gst-only-or-pst-only).
 
 Turbo doesn't save amounts that don't add up.
 
