@@ -5,10 +5,62 @@ import (
 
 	validation "github.com/pocketbase/ozzo-validation/v4"
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/types"
 )
+
+// submissionBlockFields change only through the submission block route
+// (routes/submission_block.go), which validates them, moves pending items and
+// records who set them. The profiles update rule refuses them too.
+var submissionBlockFields = []string{
+	"do_not_accept_submissions",
+	"block_alternate",
+	"block_set_by",
+	"block_set",
+	"block_alternate_set_by",
+	"block_alternate_set",
+	"block_notice_sent",
+}
+
+// rejectSubmissionBlockWrites refuses a collection API create or update that
+// sets or changes a submission block field.
+func rejectSubmissionBlockWrites(record *core.Record) error {
+	original := record.Original()
+	for _, field := range submissionBlockFields {
+		changed := false
+		if record.IsNew() || original == nil {
+			changed = !isZeroFieldValue(record.Get(field))
+		} else {
+			changed = record.GetString(field) != original.GetString(field)
+		}
+		if changed {
+			return validation.Errors{
+				field: validation.NewError("set_by_submission_block", "use the submission block controls to change this"),
+			}
+		}
+	}
+	return nil
+}
+
+func isZeroFieldValue(value any) bool {
+	switch v := value.(type) {
+	case nil:
+		return true
+	case bool:
+		return !v
+	case string:
+		return v == ""
+	case types.DateTime:
+		return v.IsZero()
+	}
+	return false
+}
 
 // ProcessProfile enforces business rules for profile create/update.
 func ProcessProfile(app core.App, e *core.RecordRequestEvent) error {
+	if err := rejectSubmissionBlockWrites(e.Record); err != nil {
+		return err
+	}
+
 	defaultDivision := e.Record.GetString("default_division")
 	if err := EnsureActiveDivision(app, defaultDivision, "default_division"); err != nil {
 		if ve, ok := err.(validation.Errors); ok {

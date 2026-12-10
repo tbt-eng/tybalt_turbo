@@ -81,13 +81,13 @@ Select **Recall** to change a submitted expense before approval, or a rejected e
 
 ## Expense statuses
 
-| Status    | What happens next                     |
-| --------- | ------------------------------------- |
-| Draft     | You edit and submit it.               |
-| Submitted | Your manager approves or rejects it.  |
-| Approved  | A committer commits or rejects it.    |
-| Rejected  | You recall, edit and submit it again. |
-| Committed | It is final. It can close its PO.     |
+| Status    | What happens next                                                                        |
+| --------- | ---------------------------------------------------------------------------------------- |
+| Draft     | You edit and submit it.                                                                  |
+| Submitted | Your manager, or their [cover](/docs/profile#block-submissions), approves or rejects it. |
+| Approved  | A committer commits or rejects it.                                                       |
+| Rejected  | You recall, edit and submit it again.                                                    |
+| Committed | It is final. It can close its PO.                                                        |
 
 ## Before and after commit
 

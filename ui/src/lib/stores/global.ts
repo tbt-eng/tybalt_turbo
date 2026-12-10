@@ -21,6 +21,14 @@ interface ErrorMessage {
   source?: "auth-session";
 }
 
+// A message that tells the user something without being an error, such as
+// where a submission went. It stays until the user dismisses it, so it
+// survives the navigation that often follows the action.
+interface NoticeMessage {
+  message: string;
+  id: string;
+}
+
 interface StoreState {
   isLoading: boolean;
   claims: string[];
@@ -65,6 +73,7 @@ interface StoreState {
   };
   error: ClientResponseError | null;
   errorMessages: ErrorMessage[];
+  noticeMessages: NoticeMessage[];
 }
 
 const createStore = () => {
@@ -148,6 +157,7 @@ const createStore = () => {
     },
     error: null,
     errorMessages: [],
+    noticeMessages: [],
   });
 
   const loadUserClaimsSummary = async () => {
@@ -453,6 +463,20 @@ const createStore = () => {
     }));
   };
 
+  const addNotice = (message: string) => {
+    update((state) => ({
+      ...state,
+      noticeMessages: [...state.noticeMessages, { message, id: crypto.randomUUID() }],
+    }));
+  };
+
+  const dismissNotice = (id: string) => {
+    update((state) => ({
+      ...state,
+      noticeMessages: state.noticeMessages.filter((notice) => notice.id !== id),
+    }));
+  };
+
   const toggleShowAllUi = () => {
     update((state) => {
       const next = !state.showAllUi;
@@ -490,6 +514,8 @@ const createStore = () => {
     addError,
     dismissError,
     clearErrors,
+    addNotice,
+    dismissNotice,
     toggleShowAllUi,
     setDefaultExpensePaymentType,
     refreshAttentionCounts,
@@ -513,6 +539,8 @@ const wrappedStore: Readable<StoreState> & {
   addError: typeof _globalStore.addError;
   dismissError: typeof _globalStore.dismissError;
   clearErrors: typeof _globalStore.clearErrors;
+  addNotice: typeof _globalStore.addNotice;
+  dismissNotice: typeof _globalStore.dismissNotice;
   toggleShowAllUi: typeof _globalStore.toggleShowAllUi;
   setDefaultExpensePaymentType: typeof _globalStore.setDefaultExpensePaymentType;
   refreshAttentionCounts: typeof _globalStore.refreshAttentionCounts;
@@ -528,6 +556,8 @@ const wrappedStore: Readable<StoreState> & {
   addError: _globalStore.addError,
   dismissError: _globalStore.dismissError,
   clearErrors: _globalStore.clearErrors,
+  addNotice: _globalStore.addNotice,
+  dismissNotice: _globalStore.dismissNotice,
   toggleShowAllUi: _globalStore.toggleShowAllUi,
   setDefaultExpensePaymentType: _globalStore.setDefaultExpensePaymentType,
   refreshAttentionCounts: _globalStore.refreshAttentionCounts,

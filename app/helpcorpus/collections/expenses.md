@@ -168,6 +168,7 @@ committed = "" &&
 | `settled` | date |  |
 | `attachment_document` | relation | maxSelect 1; to `expense_documents` |
 | `attachment_missing_reason` | text |  |
+| `reassigned_from` | relation | maxSelect 1; to `users` |
 
 ## Indexes: expenses
 

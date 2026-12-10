@@ -22,7 +22,7 @@ func TestTheCollectionFilesMatchTheMigrations(t *testing.T) {
 	profiles := files["profiles.md"]
 	for _, part := range []string{
 		"# Collection: profiles",
-		"## Who can update a record (update rule): profiles\n\n```\n@request.auth.id != \"\" &&\nuid = @request.auth.id &&\n@request.body.uid:changed = false\n```",
+		"## Who can update a record (update rule): profiles\n\n```\n@request.auth.id != \"\" &&\nuid = @request.auth.id &&\n@request.body.uid:changed = false &&\n// the submission block fields change only through the submission block route\n@request.body.do_not_accept_submissions:changed = false &&",
 		"## Who can delete a record (delete rule): profiles\n\nNo rule. Nobody can do this through the API, except a PocketBase superuser.",
 		"| `manager` | relation | required; maxSelect 1; to `users` |",
 		"These rules do not limit Turbo's own server code",

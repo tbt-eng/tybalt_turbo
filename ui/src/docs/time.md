@@ -22,7 +22,7 @@ Note: Rejected? Select **Recall**, edit the entries and submit the week again.
 1. Open **Entries**.
 2. Select **Submit** on the week.
 
-Turbo moves the entries to a time sheet and sends it to your manager. You can find it under **Sheets**.
+Turbo moves the entries to a time sheet and sends it to your manager. You can find it under **Sheets**. If your manager [blocks submissions](/docs/profile#your-manager), a note tells you who received it.
 
 ## Approve a time sheet
 

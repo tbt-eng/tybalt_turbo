@@ -18,6 +18,7 @@
   import { expensesEditingEnabled } from "$lib/stores/appConfig";
   import { onMount, onDestroy, untrack, type Snippet } from "svelte";
   import { proxySubscriptionWithLoader } from "$lib/utilities";
+  import { noticeSubmissionRoute, type SubmissionRoute } from "$lib/submissionBlock";
   import { type UnsubscribeFunc } from "pocketbase";
   import type { ExpensesListData } from "$lib/svelte-types";
 
@@ -113,9 +114,10 @@
   }
   async function submit(id: string) {
     try {
-      await pb.send(`/api/expenses/${id}/submit`, {
+      const route: SubmissionRoute = await pb.send(`/api/expenses/${id}/submit`, {
         method: "POST",
       });
+      noticeSubmissionRoute(route, "expense");
       await globalStore.refreshAttentionCounts();
     } catch (error: unknown) {
       globalStore.addError(apiErrorMessage(error, "Submit failed"));

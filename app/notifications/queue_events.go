@@ -339,3 +339,65 @@ func QueueAbsorbProposalOutcomeNotification(app core.App, proposal *core.Record)
 	)
 	return nil
 }
+
+// QueueBlockAlternateUnavailableNotifications tells HR and a blocked manager
+// that the manager's block_alternate can no longer approve, so Turbo refuses
+// the submissions of the manager's staff. Recipients are the manager and every
+// active hr claim holder. HR gets a link to the manager's admin profile, where
+// HR chooses a new block_alternate; the manager gets a link to their profile.
+//
+// The caller sends this once per problem (utilities.ClaimBlockNotice).
+func QueueBlockAlternateUnavailableNotifications(app core.App, managerUID string, alternateUID string, problem string) error {
+	managerName, _, err := getProfileDisplayName(app, managerUID)
+	if err != nil {
+		return fmt.Errorf("error finding blocked manager profile: %v", err)
+	}
+	alternateName := utilities.UserDisplayName(app, alternateUID)
+	if alternateName == "" {
+		alternateName = "No one"
+	}
+
+	hrRows := []struct {
+		UID string `db:"uid"`
+	}{}
+	if err := app.DB().NewQuery(`
+		SELECT DISTINCT uc.uid AS uid
+		FROM user_claims uc
+		JOIN claims c ON c.id = uc.cid
+		JOIN admin_profiles ap ON ap.uid = uc.uid
+		WHERE c.name = 'hr' AND ap.active = 1
+		ORDER BY uc.uid
+	`).All(&hrRows); err != nil {
+		return fmt.Errorf("error finding hr claim holders: %v", err)
+	}
+	hrRecipients := []string{}
+	for _, row := range hrRows {
+		if row.UID != managerUID {
+			hrRecipients = append(hrRecipients, row.UID)
+		}
+	}
+
+	data := func(actionPath string) map[string]any {
+		return map[string]any{
+			"ManagerName":   managerName,
+			"AlternateName": alternateName,
+			"Reason":        utilities.BlockAlternateProblemText(problem),
+			"ActionURL":     BuildActionURL(app, actionPath),
+		}
+	}
+	logContext := map[string]any{"manager_uid": managerUID, "problem": problem}
+
+	adminProfilePath := "/admin_profiles/list"
+	if adminProfile, err := app.FindFirstRecordByData("admin_profiles", "uid", managerUID); err == nil {
+		adminProfilePath = fmt.Sprintf("/admin_profiles/%s/details", adminProfile.Id)
+	}
+	created := createAndSendToRecipients(app, "submission_block_alternate_unavailable", hrRecipients, data(adminProfilePath), true, "", logContext)
+	created += createAndSendToRecipients(app, "submission_block_alternate_unavailable", []string{managerUID}, data("/profile/"+managerUID), true, "", logContext)
+
+	app.Logger().Info(
+		"created block alternate unavailable notifications",
+		"manager_uid", managerUID,
+		"created_count", created,
+	)
+	return nil
+}

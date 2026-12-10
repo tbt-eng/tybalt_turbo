@@ -278,3 +278,10 @@ Description: {{.JobDescription}}
 Accept or decline the proposal here:
 
 {{.ActionURL}}",2026-12-04 00:00:00.000Z
+submission_block_alternate_unavailable,2026-12-10 00:00:00.000Z,Tells HR and a blocked manager that the person covering for the manager can no longer approve,,sbaltunavail001,{{.ManagerName}}'s staff can't submit time sheets or expenses,"Hello {{.RecipientName}},
+
+{{.ManagerName}} isn't accepting submissions. {{.AlternateName}} covers for {{.ManagerName}}, but can't approve now: {{.Reason}}.
+
+Until someone chooses a new person to cover, {{.ManagerName}}'s staff can't submit time sheets or expenses. Turbo refuses them and tells the staff to contact HR.
+
+{{.ActionURL}}",2026-12-10 00:00:00.000Z

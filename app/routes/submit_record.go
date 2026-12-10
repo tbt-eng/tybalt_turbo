@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -31,6 +32,10 @@ func createSubmitRecordHandler(app core.App, collectionName string) func(e *core
 		userId := authRecord.Id
 
 		var httpResponseStatusCode int
+		// routing is where the expense went. refused is set when the
+		// manager's block refused it.
+		var routing utilities.SubmissionRoute
+		var refused *utilities.SubmissionRefusal
 
 		err := app.RunInTransaction(func(txApp core.App) error {
 			record, err := txApp.FindRecordById(collectionName, e.Request.PathValue("id"))
@@ -128,7 +133,23 @@ func createSubmitRecordHandler(app core.App, collectionName string) func(e *core
 				}
 			}
 
-			// Set submitted to true
+			if collectionName == "expenses" {
+				route, status, routeErr := routeExpenseSubmission(txApp, record)
+				var refusal *utilities.SubmissionRefusal
+				if errors.As(routeErr, &refusal) {
+					refused = refusal
+					httpResponseStatusCode = http.StatusBadRequest
+					return &CodeError{Code: utilities.SubmissionRefusedCode, Message: refusal.Error()}
+				}
+				if routeErr != nil {
+					httpResponseStatusCode = status
+					return routeErr
+				}
+				routing = route
+			}
+
+			// Set submitted to true. The self-approval check reads the approver
+			// that routing chose.
 			record.Set("submitted", true)
 			if collectionName == "expenses" && record.GetString("uid") == userId && record.GetString("approver") == userId {
 				record.Set("approved", time.Now())
@@ -147,9 +168,23 @@ func createSubmitRecordHandler(app core.App, collectionName string) func(e *core
 		})
 
 		if err != nil {
-			return e.JSON(httpResponseStatusCode, map[string]string{"error": err.Error()})
+			if refused != nil {
+				notifySubmissionRefused(app, refused)
+			}
+			body := map[string]string{"error": err.Error()}
+			var codeErr *CodeError
+			if errors.As(err, &codeErr) {
+				body["code"] = codeErr.Code
+				body["message"] = codeErr.Message
+			}
+			if httpResponseStatusCode == 0 {
+				httpResponseStatusCode = http.StatusInternalServerError
+			}
+			return e.JSON(httpResponseStatusCode, body)
 		}
 
-		return e.JSON(http.StatusOK, map[string]string{"message": "Record submitted successfully"})
+		response := submissionRouteResponse(app, routing)
+		response["message"] = "Record submitted successfully"
+		return e.JSON(http.StatusOK, response)
 	}
 }

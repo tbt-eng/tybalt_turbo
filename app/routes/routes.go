@@ -147,6 +147,11 @@ func AddRoutes(app core.App) {
 		// claims (approver_limits.go).
 		bindApproverLimitRoutes(app, se)
 
+		// Submission block: a manager, HR or admin turns the block on or off
+		// and chooses who receives the manager's staff's time sheets and
+		// expenses while it is on (submission_block.go).
+		bindSubmissionBlockRoutes(app, se)
+
 		expensesGroup := se.Router.Group("/api/expenses")
 		expensesGroup.Bind(apis.RequireAuth("users"))
 		expensesGroup.POST("", createCreateExpenseHandler(app))

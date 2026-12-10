@@ -24,7 +24,6 @@ Verified against the current implementation on 2026-04-15.
    - given name
    - surname
    - manager
-   - alternate manager, if needed
    - default division
    - default role, if used
 
@@ -49,6 +48,8 @@ Verified against the current implementation on 2026-04-15.
    - `opening_op`
 
 ## Important Notes
+
+- Alternate Manager is not a backup approver for the new user. Only users who approve time sheets (`tapr`) see it: it is who they usually choose to cover for them when they turn on Do Not Accept Submissions. A new user who doesn't approve time sheets leaves it blank.
 
 - If the user has never signed in, there will be no Admin Profile for HR to edit yet.
 - The placeholder payroll ID is expected until HR or the time-off manager replaces it with the real payroll ID.

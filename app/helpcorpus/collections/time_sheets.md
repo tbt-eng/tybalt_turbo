@@ -57,6 +57,7 @@ No rule. Nobody can do this through the API, except a PocketBase superuser.
 | `created` | autodate | onCreate |
 | `updated` | autodate | onCreate; onUpdate |
 | `_imported` | bool |  |
+| `reassigned_from` | relation | maxSelect 1; to `users` |
 
 ## Indexes: time_sheets
 

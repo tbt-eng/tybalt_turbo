@@ -2,6 +2,7 @@
   import DsActionButton from "$lib/components/DSActionButton.svelte";
   import DsLabel from "$lib/components/DsLabel.svelte";
   import DSHelp from "$lib/components/DSHelp.svelte";
+  import SubmissionBlockEditor from "$lib/components/SubmissionBlockEditor.svelte";
   import { globalStore } from "$lib/stores/global";
 
   let { data } = $props();
@@ -157,6 +158,10 @@
         </div>
       {/if}
     </section>
+
+    {#if (isAdmin || hasHrClaim) && data.item.uid}
+      <SubmissionBlockEditor uid={data.item.uid} />
+    {/if}
 
     {#if isAdmin}
       <!-- Claims, styled like the profile page -->

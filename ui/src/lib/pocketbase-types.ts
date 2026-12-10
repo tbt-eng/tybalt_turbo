@@ -452,6 +452,7 @@ export type ExpensesRecord = {
   pay_period_ending: string;
   payment_type: ExpensesPaymentTypeOptions;
   purchase_order: RecordIdString;
+  reassigned_from: RecordIdString;
   rejected: IsoDateString;
   rejection_reason: string;
   rejector: RecordIdString;
@@ -767,6 +768,12 @@ export enum ProfilesDefaultExpensePaymentTypeOptions {
 export type ProfilesRecord = {
   _imported: boolean;
   alternate_manager: RecordIdString;
+  block_alternate: RecordIdString;
+  block_alternate_set: IsoDateString;
+  block_alternate_set_by: RecordIdString;
+  block_notice_sent: IsoDateString;
+  block_set: IsoDateString;
+  block_set_by: RecordIdString;
   created: IsoDateString;
   default_division: RecordIdString;
   default_expense_payment_type: ProfilesDefaultExpensePaymentTypeOptions;
@@ -1058,6 +1065,7 @@ export type TimeSheetsRecord = {
   created: IsoDateString;
   id: string;
   payroll_id: string;
+  reassigned_from: RecordIdString;
   rejected: IsoDateString;
   rejection_reason: string;
   rejector: RecordIdString;

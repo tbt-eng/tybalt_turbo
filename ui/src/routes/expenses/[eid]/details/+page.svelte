@@ -19,6 +19,7 @@
   import { advanceExpenseApprovalQueue } from "$lib/expenseApprovalQueue";
   import { expenseTitle } from "$lib/expenseTitle";
   import { getApiErrorMessage } from "$lib/errors";
+  import { noticeSubmissionRoute, type SubmissionRoute } from "$lib/submissionBlock";
   import Icon from "@iconify/svelte";
   import {
     formatCurrencyAmount,
@@ -72,7 +73,10 @@
 
   async function submitExpense() {
     try {
-      await pb.send(`/api/expenses/${expense.id}/submit`, { method: "POST" });
+      const route: SubmissionRoute = await pb.send(`/api/expenses/${expense.id}/submit`, {
+        method: "POST",
+      });
+      noticeSubmissionRoute(route, "expense");
       await globalStore.refreshAttentionCounts();
       await refreshExpense();
     } catch (error: any) {

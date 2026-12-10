@@ -17,7 +17,7 @@
   import { divisions } from "$lib/stores/divisions";
   import { managers } from "$lib/stores/managers";
   import { rateRoles } from "$lib/stores/rateRoles";
-  import DsCheck from "$lib/components/DsCheck.svelte";
+  import SubmissionBlockEditor from "$lib/components/SubmissionBlockEditor.svelte";
   import DsSelector from "$lib/components/DSSelector.svelte";
   import { untrack } from "svelte";
   import { defaultableExpensePaymentTypeOptions } from "$lib/expensePaymentTypes";
@@ -51,13 +51,28 @@
     }
   });
 
+  // Do Not Accept Submissions and who receives submissions while it is on
+  // change only through SubmissionBlockEditor; the server refuses them here.
+  const blockFields = [
+    "do_not_accept_submissions",
+    "block_alternate",
+    "block_set_by",
+    "block_set",
+    "block_alternate_set_by",
+    "block_alternate_set",
+    "block_notice_sent",
+  ];
+  const isApprover = $derived($globalStore.claims.includes("tapr"));
+
   async function save() {
     saving = true;
     saveSuccess = false;
     try {
       if (data.editing && data.id !== null) {
         // update the item
-        await pb.collection("profiles").update(data.id, item);
+        const changes: Record<string, unknown> = { ...item };
+        for (const field of blockFields) delete changes[field];
+        await pb.collection("profiles").update(data.id, changes);
       } else {
         // create a new item
         const record = await pb.collection("profiles").create(item, { returnRecord: true });
@@ -119,15 +134,17 @@
     >
       {#snippet resultTemplate(item)}{item.surname}, {item.given_name}{/snippet}
     </DSAutoComplete>
-    <DSAutoComplete
-      bind:value={item.alternate_manager as string}
-      index={$managers.index}
-      {errors}
-      fieldName="alternate_manager"
-      uiName="Alternate Manager"
-    >
-      {#snippet resultTemplate(item)}{item.surname}, {item.given_name}{/snippet}
-    </DSAutoComplete>
+    {#if isApprover}
+      <DSAutoComplete
+        bind:value={item.alternate_manager as string}
+        index={$managers.index}
+        {errors}
+        fieldName="alternate_manager"
+        uiName="Alternate Manager"
+      >
+        {#snippet resultTemplate(item)}{item.surname}, {item.given_name}{/snippet}
+      </DSAutoComplete>
+    {/if}
   {/if}
   {#if $divisions.index !== null}
     <DSAutoComplete
@@ -163,12 +180,6 @@
       {item.name}
     {/snippet}
   </DsSelector>
-  <DsCheck
-    bind:value={item.do_not_accept_submissions as boolean}
-    {errors}
-    fieldName="do_not_accept_submissions"
-    uiName="Do Not Accept Submissions"
-  />
   <p>Token expiration date: {authStore.tokenExpirationDate() ?? "No token"}</p>
   <span class="flex w-full items-center gap-2">
     <DsActionButton action={save} loading={saving}>Save</DsActionButton>
@@ -187,3 +198,9 @@
   <p>User PO Approver Profile:</p>
   <p>{JSON.stringify($globalStore.user_po_approver_profile)}</p>
 </form>
+
+{#if data.editing && item.uid}
+  <div class="p-2">
+    <SubmissionBlockEditor uid={item.uid} />
+  </div>
+{/if}

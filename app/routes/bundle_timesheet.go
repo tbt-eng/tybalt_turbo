@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -52,6 +53,10 @@ func createBundleTimesheetHandler(app core.App) func(e *core.RequestEvent) error
 		// transaction. If no error occurs, it will be nil.
 		var transactionError error
 		var httpResponseStatusCode int
+		// routing is where the new time sheet went. refused is set when the
+		// manager's block refused it.
+		var routing utilities.SubmissionRoute
+		var refused *utilities.SubmissionRefusal
 
 		// Start a transaction
 		err = app.RunInTransaction(func(txApp core.App) error {
@@ -146,44 +151,65 @@ func createBundleTimesheetHandler(app core.App) func(e *core.RequestEvent) error
 			}
 
 			// manager is mandatory on the profiles collection in pocketbase
-			// rules so there is no need to check if it exists. Verify that the
-			// manager has the `tapr` claim (server-side enforcement mirrors UI).
-			approverUID := profile.GetString("manager")
+			// rules so there is no need to check if it exists.
+			managerUID := profile.GetString("manager")
 
-			// Check that the approver (manager) is an active user
-			active, activeErr := utilities.IsUserActive(txApp, approverUID)
-			if activeErr != nil {
-				return fmt.Errorf("error checking manager active status: %v", activeErr)
-			}
-			if !active {
-				transactionError = &CodeError{
-					Code:    "approver_not_active",
-					Message: "the approver (your manager) is not an active user",
-				}
+			// A manager with the submission block on sends the time sheet to
+			// their block_alternate, or refuses it when that person can't
+			// approve (utilities.RouteSubmission).
+			route, routeErr := utilities.RouteSubmission(txApp, userId, managerUID)
+			var refusal *utilities.SubmissionRefusal
+			if errors.As(routeErr, &refusal) {
+				refused = refusal
+				transactionError = &CodeError{Code: utilities.SubmissionRefusedCode, Message: refusal.Error()}
 				httpResponseStatusCode = http.StatusBadRequest
 				return transactionError
 			}
-
-			hasTapr, claimErr := utilities.HasClaimByUserID(txApp, approverUID, "tapr")
-			if claimErr != nil {
-				return fmt.Errorf("error checking manager tapr claim: %v", claimErr)
+			if routeErr != nil {
+				return fmt.Errorf("error routing the time sheet: %v", routeErr)
 			}
-			if !hasTapr {
-				transactionError = &CodeError{
-					Code:    "unqualified_approver",
-					Message: "the approver must have the tapr claim",
+			routing = route
+
+			// A redirected time sheet goes to a block_alternate that
+			// RouteSubmission checked. Otherwise verify that the manager is
+			// active and has the `tapr` claim (server-side enforcement mirrors
+			// UI).
+			if !route.Redirected {
+				active, activeErr := utilities.IsUserActive(txApp, managerUID)
+				if activeErr != nil {
+					return fmt.Errorf("error checking manager active status: %v", activeErr)
 				}
-				httpResponseStatusCode = http.StatusBadRequest
-				return transactionError
+				if !active {
+					transactionError = &CodeError{
+						Code:    "approver_not_active",
+						Message: "the approver (your manager) is not an active user",
+					}
+					httpResponseStatusCode = http.StatusBadRequest
+					return transactionError
+				}
+
+				hasTapr, claimErr := utilities.HasClaimByUserID(txApp, managerUID, "tapr")
+				if claimErr != nil {
+					return fmt.Errorf("error checking manager tapr claim: %v", claimErr)
+				}
+				if !hasTapr {
+					transactionError = &CodeError{
+						Code:    "unqualified_approver",
+						Message: "the approver must have the tapr claim",
+					}
+					httpResponseStatusCode = http.StatusBadRequest
+					return transactionError
+				}
 			}
 
-			approver := approverUID
+			approverUID := route.Approver
 
 			// Create new time sheet
 			newTimeSheet := core.NewRecord(time_sheets_collection)
 			newTimeSheet.Set("uid", userId)
 			newTimeSheet.Set("week_ending", weekEnding)
-			newTimeSheet.Set("approver", approver)
+			newTimeSheet.Set("approver", approverUID)
+			newTimeSheet.Set("reassigned_from", route.ReassignedFrom)
 			newTimeSheet.Set("submitted", true)
 
 			// If the user is their own manager (and thus the approver), auto-approve
@@ -223,6 +249,9 @@ func createBundleTimesheetHandler(app core.App) func(e *core.RequestEvent) error
 		})
 
 		if err != nil {
+			if refused != nil {
+				notifySubmissionRefused(app, refused)
+			}
 			// Check if the error is a CodeError and return the appropriate JSON response
 			if codeError, ok := transactionError.(*CodeError); ok {
 				body := map[string]interface{}{
@@ -234,6 +263,8 @@ func createBundleTimesheetHandler(app core.App) func(e *core.RequestEvent) error
 			return e.JSON(http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		}
 
-		return e.JSON(http.StatusOK, map[string]string{"message": "Time sheet processed successfully"})
+		response := submissionRouteResponse(app, routing)
+		response["message"] = "Time sheet processed successfully"
+		return e.JSON(http.StatusOK, response)
 	}
 }

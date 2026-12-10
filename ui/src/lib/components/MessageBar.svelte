@@ -5,8 +5,9 @@
   import DSMessageBar from "./DSMessageBar.svelte";
 
   // The app's message area, rendered once by the root layout above every page.
-  // It shows errors from the global store, then the flash message the previous
-  // page left in page state (see $lib/flash), each with a way to dismiss it.
+  // It shows errors from the global store, then its notices, then the flash
+  // message the previous page left in page state (see $lib/flash), each with
+  // a way to dismiss it.
   //
   // This decides what to show; DSMessageBar decides how it looks. The two are
   // separate because DS components own all colour and styling and hold no app
@@ -22,6 +23,12 @@
 {#each $globalStore.errorMessages as error (error.id)}
   <DSMessageBar tone="danger" onDismiss={() => globalStore.dismissError(error.id)}>
     {error.message}
+  </DSMessageBar>
+{/each}
+
+{#each $globalStore.noticeMessages as notice (notice.id)}
+  <DSMessageBar tone="info" onDismiss={() => globalStore.dismissNotice(notice.id)}>
+    {notice.message}
   </DSMessageBar>
 {/each}
 

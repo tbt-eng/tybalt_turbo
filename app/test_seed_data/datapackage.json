@@ -2240,6 +2240,11 @@
             "x-sqlite-type": "TEXT"
           },
           {
+            "name": "block_alternate",
+            "type": "string",
+            "x-sqlite-type": "TEXT"
+          },
+          {
             "name": "created",
             "type": "string",
             "x-sqlite-type": "TEXT"

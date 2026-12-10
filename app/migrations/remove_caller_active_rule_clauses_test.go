@@ -150,10 +150,12 @@ func TestRemoveCallerActiveRuleClauses(t *testing.T) {
 	// changes a rule, so the checks of the rules below still hold.
 	// 1796770672 nulls the create and update rules of
 	// project_authorization_props (HR sets limits through a route), so it is
-	// left out here; its own test checks it.
+	// left out here; its own test checks it. 1796944024 adds the submission
+	// block fields to the profiles update rule, so it is left out too; its
+	// own test checks it.
 	later := core.MigrationsList{}
 	for _, item := range core.AppMigrations.Items() {
-		if item.File > removeCallerActiveMigration && item.File != approverLimitsMigration {
+		if item.File > removeCallerActiveMigration && item.File != approverLimitsMigration && item.File != submissionBlockMigration {
 			later.Add(item)
 		}
 	}

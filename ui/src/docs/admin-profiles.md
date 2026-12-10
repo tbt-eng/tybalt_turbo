@@ -31,6 +31,17 @@ Only HR can do this. A person with limits is an approver.
 
 To remove an approver, clear the box and select **Save**. Turbo removes their limits too.
 
+## Block submissions for a manager
+
+HR and admins can do this for a manager who is away. See [Block submissions](/docs/profile#block-submissions).
+
+1. Find the manager in **Admin Profiles**.
+2. Under **Submissions**, select **Do Not Accept Submissions**.
+3. Select a person in **Send Submissions To**.
+4. Select **Save Submissions**.
+
+A warning shows when that person can't approve. Select another person and save.
+
 ## Who can change what
 
 - An admin changes every value and the person's claims, but not approval limits.

@@ -17,6 +17,7 @@
   import DsEditingDisabledBanner from "$lib/components/DsEditingDisabledBanner.svelte";
   import { timeEditingDisabledMessage, timeEditingEnabled } from "$lib/stores/appConfig";
   import { getApiErrorMessage } from "$lib/errors";
+  import { noticeSubmissionRoute, type SubmissionRoute } from "$lib/submissionBlock";
   let { data }: { data: PageData } = $props();
 
   // Local state for items that can be mutated by real-time subscriptions.
@@ -90,12 +91,13 @@
 
   async function bundle(weekEnding: string) {
     try {
-      await pb.send(`/api/time_sheets/${weekEnding}/bundle`, {
+      const route: SubmissionRoute = await pb.send(`/api/time_sheets/${weekEnding}/bundle`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
       });
+      noticeSubmissionRoute(route, "time sheet");
       await globalStore.refreshAttentionCounts();
 
       // navigate to the time sheets list to show the bundled time sheets
