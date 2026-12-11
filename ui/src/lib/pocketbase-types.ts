@@ -768,9 +768,9 @@ export enum ProfilesDefaultExpensePaymentTypeOptions {
 export type ProfilesRecord = {
   _imported: boolean;
   alternate_manager: RecordIdString;
-  block_alternate: RecordIdString;
-  block_alternate_set: IsoDateString;
-  block_alternate_set_by: RecordIdString;
+  cover: RecordIdString;
+  cover_set: IsoDateString;
+  cover_set_by: RecordIdString;
   block_notice_sent: IsoDateString;
   block_set: IsoDateString;
   block_set_by: RecordIdString;

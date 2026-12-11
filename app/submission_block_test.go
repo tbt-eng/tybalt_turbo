@@ -25,8 +25,8 @@ import (
 //   - Dave Cover (sbdave000000001, tapr): no alternate_manager.
 //   - Erin Gone (sberin000000001, tapr): inactive.
 //   - Frank Plain (sbfrank00000001): active, no tapr.
-//   - Gina Away (sbgina000000001, tapr): blocked, block_alternate Dave.
-//   - Mona Stuck (sbmona000000001, tapr): blocked, block_alternate Erin
+//   - Gina Away (sbgina000000001, tapr): blocked, cover Dave.
+//   - Mona Stuck (sbmona000000001, tapr): blocked, cover Erin
 //     (inactive), so her staff's submissions are refused.
 //   - Mike Staff (sbmonastaff0001): Mona's staff.
 //   - Bea Staff (sbbobstaff00001): Bob's staff.
@@ -129,7 +129,7 @@ func sbJSON(t testing.TB, res *httptest.ResponseRecorder) map[string]any {
 // sbSetBlock saves uid's block as the user with email and expects success.
 func sbSetBlock(t testing.TB, app *tests.TestApp, email string, uid string, on bool, alternate string) map[string]any {
 	t.Helper()
-	body, _ := json.Marshal(map[string]any{"do_not_accept_submissions": on, "block_alternate": alternate})
+	body, _ := json.Marshal(map[string]any{"do_not_accept_submissions": on, "cover": alternate})
 	res := sbAs(t, app, email, http.MethodPost, sbBlockEndpoint+uid, string(body))
 	mustStatus(t, res, http.StatusOK)
 	return sbJSON(t, res)
@@ -192,7 +192,7 @@ func sbExpectRecent(t testing.TB, record *core.Record, field string) {
 }
 
 func TestSubmissionBlockProfileSave(t *testing.T) {
-	t.Run("turning the block on copies alternate_manager into block_alternate", func(t *testing.T) {
+	t.Run("turning the block on copies alternate_manager into cover", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
 		response := sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, true, "")
 
@@ -200,42 +200,42 @@ func TestSubmissionBlockProfileSave(t *testing.T) {
 		if !profile.GetBool("do_not_accept_submissions") {
 			t.Fatal("expected the block to be on")
 		}
-		if got := profile.GetString("block_alternate"); got != sbBob {
-			t.Fatalf("block_alternate = %q, want Bob", got)
+		if got := profile.GetString("cover"); got != sbBob {
+			t.Fatalf("cover = %q, want Bob", got)
 		}
-		// Who set the block and block_alternate is recorded.
+		// Who set the block and cover is recorded.
 		if got := profile.GetString("block_set_by"); got != sbAlice {
 			t.Fatalf("block_set_by = %q, want Alice", got)
 		}
-		if got := profile.GetString("block_alternate_set_by"); got != sbAlice {
-			t.Fatalf("block_alternate_set_by = %q, want Alice", got)
+		if got := profile.GetString("cover_set_by"); got != sbAlice {
+			t.Fatalf("cover_set_by = %q, want Alice", got)
 		}
 		sbExpectRecent(t, profile, "block_set")
-		sbExpectRecent(t, profile, "block_alternate_set")
+		sbExpectRecent(t, profile, "cover_set")
 		state := response["state"].(map[string]any)
-		if state["block_alternate"].(map[string]any)["name"] != "Bob Cover" {
-			t.Fatalf("state block_alternate = %v", state["block_alternate"])
+		if state["cover"].(map[string]any)["name"] != "Bob Cover" {
+			t.Fatalf("state cover = %v", state["cover"])
 		}
 	})
 
-	t.Run("with no alternate_manager a chosen block_alternate is required and stored", func(t *testing.T) {
+	t.Run("with no alternate_manager a chosen cover is required and stored", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
 		res := sbAs(t, app, sbEmails[sbDave], http.MethodPost, sbBlockEndpoint+sbDave, `{"do_not_accept_submissions":true}`)
 		mustStatus(t, res, http.StatusBadRequest)
-		if !strings.Contains(res.Body.String(), `"block_alternate":{"code":"required"`) {
-			t.Fatalf("expected a required block_alternate error, got %s", res.Body.String())
+		if !strings.Contains(res.Body.String(), `"cover":{"code":"required"`) {
+			t.Fatalf("expected a required cover error, got %s", res.Body.String())
 		}
 		if sbProfile(t, app, sbDave).GetBool("do_not_accept_submissions") {
 			t.Fatal("a refused save must not turn the block on")
 		}
 
 		sbSetBlock(t, app, sbEmails[sbDave], sbDave, true, sbBob)
-		if got := sbProfile(t, app, sbDave).GetString("block_alternate"); got != sbBob {
-			t.Fatalf("block_alternate = %q, want Bob", got)
+		if got := sbProfile(t, app, sbDave).GetString("cover"); got != sbBob {
+			t.Fatalf("cover = %q, want Bob", got)
 		}
 	})
 
-	t.Run("turning the block off clears block_alternate", func(t *testing.T) {
+	t.Run("turning the block off clears cover", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
 		sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, true, "")
 		sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, false, "")
@@ -244,7 +244,7 @@ func TestSubmissionBlockProfileSave(t *testing.T) {
 		if profile.GetBool("do_not_accept_submissions") {
 			t.Fatal("expected the block to be off")
 		}
-		for _, field := range []string{"block_alternate", "block_alternate_set_by", "block_alternate_set", "block_notice_sent"} {
+		for _, field := range []string{"cover", "cover_set_by", "cover_set", "block_notice_sent"} {
 			if got := profile.GetString(field); got != "" {
 				t.Fatalf("%s = %q, want blank", field, got)
 			}
@@ -254,7 +254,7 @@ func TestSubmissionBlockProfileSave(t *testing.T) {
 		}
 	})
 
-	t.Run("changing alternate_manager while blocked leaves block_alternate unchanged", func(t *testing.T) {
+	t.Run("changing alternate_manager while blocked leaves cover unchanged", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
 		sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, true, "")
 		profile := sbProfile(t, app, sbAlice)
@@ -266,36 +266,36 @@ func TestSubmissionBlockProfileSave(t *testing.T) {
 		if got := profile.GetString("alternate_manager"); got != sbDave {
 			t.Fatalf("alternate_manager = %q, want Dave", got)
 		}
-		if got := profile.GetString("block_alternate"); got != sbBob {
-			t.Fatalf("block_alternate = %q, want Bob", got)
+		if got := profile.GetString("cover"); got != sbBob {
+			t.Fatalf("cover = %q, want Bob", got)
 		}
 	})
 
-	t.Run("block_alternate is rejected when the block is off", func(t *testing.T) {
+	t.Run("cover is rejected when the block is off", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
-		res := sbAs(t, app, sbEmails[sbAlice], http.MethodPost, sbBlockEndpoint+sbAlice, `{"do_not_accept_submissions":false,"block_alternate":"`+sbBob+`"}`)
+		res := sbAs(t, app, sbEmails[sbAlice], http.MethodPost, sbBlockEndpoint+sbAlice, `{"do_not_accept_submissions":false,"cover":"`+sbBob+`"}`)
 		mustStatus(t, res, http.StatusBadRequest)
-		if !strings.Contains(res.Body.String(), `"code":"block_alternate_without_block"`) {
+		if !strings.Contains(res.Body.String(), `"code":"cover_without_block"`) {
 			t.Fatalf("unexpected body %s", res.Body.String())
 		}
-		if got := sbProfile(t, app, sbAlice).GetString("block_alternate"); got != "" {
-			t.Fatalf("block_alternate = %q, want blank", got)
+		if got := sbProfile(t, app, sbAlice).GetString("cover"); got != "" {
+			t.Fatalf("cover = %q, want blank", got)
 		}
 	})
 
-	t.Run("block_alternate is rejected if it is the user, inactive, lacks tapr or is blocked", func(t *testing.T) {
+	t.Run("cover is rejected if it is the user, inactive, lacks tapr or is blocked", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
 		cases := map[string]string{
-			sbAlice: "block_alternate_self",
-			sbErin:  "block_alternate_not_active",
-			sbFrank: "block_alternate_not_approver",
-			sbGina:  "block_alternate_blocked",
+			sbAlice: "cover_self",
+			sbErin:  "cover_not_active",
+			sbFrank: "cover_not_approver",
+			sbGina:  "cover_blocked",
 		}
 		for alternate, code := range cases {
-			res := sbAs(t, app, sbEmails[sbAlice], http.MethodPost, sbBlockEndpoint+sbAlice, `{"do_not_accept_submissions":true,"block_alternate":"`+alternate+`"}`)
+			res := sbAs(t, app, sbEmails[sbAlice], http.MethodPost, sbBlockEndpoint+sbAlice, `{"do_not_accept_submissions":true,"cover":"`+alternate+`"}`)
 			mustStatus(t, res, http.StatusBadRequest)
 			if !strings.Contains(res.Body.String(), `"code":"`+code+`"`) {
-				t.Fatalf("block_alternate %s: want %s, got %s", alternate, code, res.Body.String())
+				t.Fatalf("cover %s: want %s, got %s", alternate, code, res.Body.String())
 			}
 		}
 		if sbProfile(t, app, sbAlice).GetBool("do_not_accept_submissions") {
@@ -308,7 +308,7 @@ func TestSubmissionBlockProfileSave(t *testing.T) {
 		profile := sbProfile(t, app, sbAlice)
 		for _, body := range []string{
 			`{"do_not_accept_submissions":true}`,
-			`{"block_alternate":"` + sbBob + `"}`,
+			`{"cover":"` + sbBob + `"}`,
 			`{"block_set_by":"` + sbBob + `"}`,
 		} {
 			res := sbAs(t, app, sbEmails[sbAlice], http.MethodPatch, "/api/collections/profiles/records/"+profile.Id, body)
@@ -317,7 +317,7 @@ func TestSubmissionBlockProfileSave(t *testing.T) {
 			}
 		}
 		profile = sbProfile(t, app, sbAlice)
-		if profile.GetBool("do_not_accept_submissions") || profile.GetString("block_alternate") != "" || profile.GetString("block_set_by") != "" {
+		if profile.GetBool("do_not_accept_submissions") || profile.GetString("cover") != "" || profile.GetString("block_set_by") != "" {
 			t.Fatal("a collection update changed a block field")
 		}
 	})
@@ -335,10 +335,10 @@ func TestSubmissionBlockPermissions(t *testing.T) {
 
 			sbSetBlock(t, app, email, sbAlice, true, sbDave)
 			profile := sbProfile(t, app, sbAlice)
-			if !profile.GetBool("do_not_accept_submissions") || profile.GetString("block_alternate") != sbDave {
+			if !profile.GetBool("do_not_accept_submissions") || profile.GetString("cover") != sbDave {
 				t.Fatal("expected Alice's block on, with Dave")
 			}
-			if profile.GetString("block_set_by") != actor.Id || profile.GetString("block_alternate_set_by") != actor.Id {
+			if profile.GetString("block_set_by") != actor.Id || profile.GetString("cover_set_by") != actor.Id {
 				t.Fatal("expected the HR or admin user to be recorded as who set the block")
 			}
 			if sbProfileBlocked(t, app, actor.Id) != actorBlockedBefore {
@@ -346,8 +346,8 @@ func TestSubmissionBlockPermissions(t *testing.T) {
 			}
 
 			sbSetBlock(t, app, email, sbAlice, true, sbBob)
-			if got := sbProfile(t, app, sbAlice).GetString("block_alternate"); got != sbBob {
-				t.Fatalf("block_alternate = %q, want Bob", got)
+			if got := sbProfile(t, app, sbAlice).GetString("cover"); got != sbBob {
+				t.Fatalf("cover = %q, want Bob", got)
 			}
 
 			sbSetBlock(t, app, email, sbAlice, false, "")
@@ -366,7 +366,7 @@ func TestSubmissionBlockPermissions(t *testing.T) {
 				t.Fatalf("%s changed another user's profile through the collection API", email)
 			}
 			// The route reads only the block fields.
-			res = sbAs(t, app, email, http.MethodPost, sbBlockEndpoint+sbAlice, `{"do_not_accept_submissions":true,"block_alternate":"`+sbBob+`","given_name":"Changed","manager":"`+sbDave+`","alternate_manager":"`+sbDave+`"}`)
+			res = sbAs(t, app, email, http.MethodPost, sbBlockEndpoint+sbAlice, `{"do_not_accept_submissions":true,"cover":"`+sbBob+`","given_name":"Changed","manager":"`+sbDave+`","alternate_manager":"`+sbDave+`"}`)
 			mustStatus(t, res, http.StatusOK)
 		}
 		profile = sbProfile(t, app, sbAlice)
@@ -416,7 +416,7 @@ func TestSubmissionBlockMovesPendingItems(t *testing.T) {
 			sbExpectApprover(t, app, "expenses", sbExCarolDraft, sbAlice, "")
 			// A bookkeeper-entered expense goes to its creator and never moves.
 			sbExpectApprover(t, app, "expenses", sbExCarolBookkeeper, sbAlice, "")
-			// block_alternate's own submissions stay with Alice.
+			// cover's own submissions stay with Alice.
 			sbExpectApprover(t, app, "time_sheets", sbTSBobPending, sbAlice, "")
 			sbExpectApprover(t, app, "expenses", sbExBobPending, sbAlice, "")
 
@@ -430,7 +430,7 @@ func TestSubmissionBlockMovesPendingItems(t *testing.T) {
 		})
 	}
 
-	t.Run("changing block_alternate moves items redirected from Alice and leaves Bob's other items", func(t *testing.T) {
+	t.Run("changing cover moves items redirected from Alice and leaves Bob's other items", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
 		sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, true, "")
 		// Carol submits a time sheet while Alice is blocked: it goes to Bob.
@@ -455,10 +455,10 @@ func TestSubmissionBlockMovesPendingItems(t *testing.T) {
 		}
 	})
 
-	t.Run("the new block_alternate's own redirected items go back to Alice", func(t *testing.T) {
+	t.Run("the new cover's own redirected items go back to Alice", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
 		sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, true, sbDave)
-		// Bob's pending items moved to Dave. Making Bob block_alternate
+		// Bob's pending items moved to Dave. Making Bob cover
 		// returns them to Alice, because nobody approves their own work.
 		sbExpectApprover(t, app, "time_sheets", sbTSBobPending, sbDave, sbAlice)
 		response := sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, true, sbBob)
@@ -484,7 +484,7 @@ func TestSubmissionBlockMovesPendingItems(t *testing.T) {
 }
 
 func TestSubmissionBlockSubmitting(t *testing.T) {
-	t.Run("a time sheet goes to block_alternate when the manager is blocked", func(t *testing.T) {
+	t.Run("a time sheet goes to cover when the manager is blocked", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
 		sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, true, "")
 
@@ -509,7 +509,7 @@ func TestSubmissionBlockSubmitting(t *testing.T) {
 		sbExpectApprover(t, app, "time_sheets", sbBundledSheet(t, app, sbCarol).Id, sbAlice, "")
 	})
 
-	t.Run("an expense draft saved before the block and submitted after it goes to block_alternate", func(t *testing.T) {
+	t.Run("an expense draft saved before the block and submitted after it goes to cover", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
 		// The draft was saved with Alice as approver, before the block.
 		sbExpectApprover(t, app, "expenses", sbExCarolDraft, sbAlice, "")
@@ -538,7 +538,7 @@ func TestSubmissionBlockSubmitting(t *testing.T) {
 		sbExpectApprover(t, app, "expenses", sbExCarolDraft, sbAlice, "")
 	})
 
-	t.Run("a submission from block_alternate stays with the manager", func(t *testing.T) {
+	t.Run("a submission from cover stays with the manager", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
 		sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, true, "")
 
@@ -605,31 +605,31 @@ func sbExpectRefused(t testing.TB, app *tests.TestApp) {
 }
 
 func TestSubmissionBlockRefusing(t *testing.T) {
-	t.Run("submissions are refused when block_alternate is inactive", func(t *testing.T) {
+	t.Run("submissions are refused when cover is inactive", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
 		sbExpectRefused(t, app)
 	})
 
-	t.Run("submissions are refused when block_alternate lacks tapr", func(t *testing.T) {
+	t.Run("submissions are refused when cover lacks tapr", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
-		// Test-time change to fixture data: Mona's block_alternate becomes
+		// Test-time change to fixture data: Mona's cover becomes
 		// Frank, who has no tapr. The route refuses such a choice, so the
 		// test writes the profile directly to model Frank losing tapr.
 		mona := sbProfile(t, app, sbMona)
-		mona.Set("block_alternate", sbFrank)
+		mona.Set("cover", sbFrank)
 		if err := app.SaveNoValidate(mona); err != nil {
 			t.Fatal(err)
 		}
 		sbExpectRefused(t, app)
 	})
 
-	t.Run("submissions are refused when block_alternate is blocked, and never chain", func(t *testing.T) {
+	t.Run("submissions are refused when cover is blocked, and never chain", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
-		// Test-time change to fixture data: Mona's block_alternate becomes
+		// Test-time change to fixture data: Mona's cover becomes
 		// Gina, who is blocked herself with Dave covering. Dave can approve,
 		// but Turbo must not follow Gina's block on to him.
 		mona := sbProfile(t, app, sbMona)
-		mona.Set("block_alternate", sbGina)
+		mona.Set("cover", sbGina)
 		if err := app.SaveNoValidate(mona); err != nil {
 			t.Fatal(err)
 		}
@@ -654,7 +654,7 @@ func TestSubmissionBlockRefusing(t *testing.T) {
 		// HR chooses Dave. Submissions go through to Dave.
 		sbSetBlock(t, app, sbEmails[sbHana], sbMona, true, sbDave)
 		if !sbProfile(t, app, sbMona).GetDateTime("block_notice_sent").IsZero() {
-			t.Fatal("a new block_alternate must clear block_notice_sent")
+			t.Fatal("a new cover must clear block_notice_sent")
 		}
 		res := sbAs(t, app, sbEmails[sbMike], http.MethodPost, "/api/time_sheets/"+sbWeek+"/bundle", "")
 		mustStatus(t, res, http.StatusOK)
@@ -677,13 +677,13 @@ func TestSubmissionBlockRefusing(t *testing.T) {
 		}
 	})
 
-	t.Run("the block state warns when block_alternate can no longer approve", func(t *testing.T) {
+	t.Run("the block state warns when cover can no longer approve", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
 		res := sbAs(t, app, sbEmails[sbHana], http.MethodGet, sbBlockEndpoint+sbMona, "")
 		mustStatus(t, res, http.StatusOK)
 		state := sbJSON(t, res)
-		if state["block_alternate_problem"] != "inactive" {
-			t.Fatalf("block_alternate_problem = %v, want inactive", state["block_alternate_problem"])
+		if state["cover_problem"] != "inactive" {
+			t.Fatalf("cover_problem = %v, want inactive", state["cover_problem"])
 		}
 		for _, candidate := range state["candidates"].([]any) {
 			id := candidate.(map[string]any)["id"]

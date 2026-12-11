@@ -66,7 +66,7 @@ func cleanExpense(app core.App, expenseRecord *core.Record, poRecord *core.Recor
 		return err
 	}
 	// A draft goes to the manager. Submitting it may redirect it to the
-	// block_alternate of a blocked manager, and only the submit route writes
+	// cover of a blocked manager, and only the submit route writes
 	// reassigned_from (routes/submission_block.go).
 	expenseRecord.Set("reassigned_from", "")
 

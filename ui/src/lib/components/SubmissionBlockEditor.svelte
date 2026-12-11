@@ -39,7 +39,7 @@
   function reset(next: SubmissionBlockState) {
     block = next;
     blocked = next.do_not_accept_submissions;
-    alternate = next.block_alternate?.id ?? "";
+    alternate = next.cover?.id ?? "";
   }
 
   onMount(async () => {
@@ -70,7 +70,7 @@
   const changed = $derived(
     block !== null &&
       (blocked !== block.do_not_accept_submissions ||
-        (blocked && alternate !== (block.block_alternate?.id ?? ""))),
+        (blocked && alternate !== (block.cover?.id ?? ""))),
   );
 
   function setBy(person: SubmissionBlockPerson | null, when: string): string {
@@ -89,7 +89,7 @@
     } catch (error: unknown) {
       errors = error instanceof ClientResponseError ? (error.data?.data ?? {}) : {};
       if (Object.keys(errors).length === 0) {
-        errors = { block_alternate: { message: getApiErrorMessage(error, "Save failed") } };
+        errors = { cover: { message: getApiErrorMessage(error, "Save failed") } };
       }
     } finally {
       saving = false;
@@ -104,11 +104,10 @@
     {#snippet actions()}
       <DSHelp doc="profile#block-submissions" label="Help" />
     {/snippet}
-    {#if block.do_not_accept_submissions && block.block_alternate_problem}
+    {#if block.do_not_accept_submissions && block.cover_problem}
       <DSCallout tone="warning" title="Submissions are refused">
-        {block.block_alternate?.name ?? "No one"} can't approve now: {block.block_alternate_problem_text}.
-        Staff who report to {block.name} can't submit time sheets or expenses until you choose another
-        person.
+        {block.cover?.name ?? "No one"} can't approve now: {block.cover_problem_text}. Staff who
+        report to {block.name} can't submit time sheets or expenses until you choose another person.
       </DSCallout>
     {/if}
     <DsCheck
@@ -123,7 +122,7 @@
         items={candidateManagers}
         index={$managers.index}
         {errors}
-        fieldName="block_alternate"
+        fieldName="cover"
         uiName="Send Submissions To"
         empty
         required
@@ -133,12 +132,9 @@
     {/if}
     {#if block.do_not_accept_submissions}
       <DSFieldList columns={2}>
-        <DSField label="Submissions Go To" value={block.block_alternate?.name} />
+        <DSField label="Submissions Go To" value={block.cover?.name} />
         <DSField label="Blocked By" value={setBy(block.block_set_by, block.block_set)} />
-        <DSField
-          label="Cover Chosen By"
-          value={setBy(block.block_alternate_set_by, block.block_alternate_set)}
-        />
+        <DSField label="Cover Chosen By" value={setBy(block.cover_set_by, block.cover_set)} />
       </DSFieldList>
     {/if}
     {#if summary}

@@ -55,11 +55,11 @@
   // change only through SubmissionBlockEditor; the server refuses them here.
   const blockFields = [
     "do_not_accept_submissions",
-    "block_alternate",
+    "cover",
     "block_set_by",
     "block_set",
-    "block_alternate_set_by",
-    "block_alternate_set",
+    "cover_set_by",
+    "cover_set",
     "block_notice_sent",
   ];
   const isApprover = $derived($globalStore.claims.includes("tapr"));

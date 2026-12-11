@@ -13,7 +13,7 @@ import (
 const submissionBlockMigration = "1796944024_submission_block.go"
 
 // The migration turns off every block that legacy Tybalt left, because a
-// block now needs a block_alternate and none has one. It runs here against
+// block now needs a cover and none has one. It runs here against
 // the seeded fixtures; the seeded template ran it before the fixtures were
 // loaded, so the fixture blocks are as the CSV files set them: Gina
 // (sbgina000000001) and Mona (sbmona000000001) are blocked. The fields and
@@ -48,8 +48,8 @@ func TestSubmissionBlockMigrationClearsLegacyBlocks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if profiles.UpdateRule == nil || !strings.Contains(*profiles.UpdateRule, "@request.body.block_alternate:changed = false") {
-		t.Fatal("the profiles update rule must refuse block_alternate")
+	if profiles.UpdateRule == nil || !strings.Contains(*profiles.UpdateRule, "@request.body.cover:changed = false") {
+		t.Fatal("the profiles update rule must refuse cover")
 	}
 	enabled, err := utilities.IsNotificationFeatureEnabled(app, "submission_block_alternate_unavailable")
 	if err != nil || !enabled {

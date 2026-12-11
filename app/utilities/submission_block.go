@@ -13,13 +13,13 @@ import (
 
 // Submission block (issue 143). A manager who is away turns on
 // do_not_accept_submissions on their own profile, or HR or admin does it for
-// them, and chooses block_alternate: the person who receives the time sheets
+// them, and chooses cover: the person who receives the time sheets
 // and expenses of the manager's staff while the block is on. Turbo sets the
-// approver of each item to block_alternate when it is submitted, and moves
+// approver of each item to cover when it is submitted, and moves
 // the items that already wait on the manager when the block is saved. Who may
 // approve is still decided by the approver field alone.
 
-// Reasons that block_alternate can't approve. Empty means it can.
+// Reasons that cover can't approve. Empty means it can.
 const (
 	BlockAlternateMissing  = "missing"
 	BlockAlternateInactive = "inactive"
@@ -29,10 +29,10 @@ const (
 )
 
 // SubmissionRefusedCode is the error code of a submission refused because
-// the manager is blocked and their block_alternate can't approve.
+// the manager is blocked and their cover can't approve.
 const SubmissionRefusedCode = "manager_blocked_alternate_unavailable"
 
-// BlockAlternateProblemText says in plain words why block_alternate can't
+// BlockAlternateProblemText says in plain words why cover can't
 // approve.
 func BlockAlternateProblemText(problem string) string {
 	switch problem {
@@ -101,15 +101,15 @@ type SubmissionRoute struct {
 	Approver string
 	// Blocked is true when the manager has the block on.
 	Blocked bool
-	// Redirected is true when Approver is the manager's block_alternate.
+	// Redirected is true when Approver is the manager's cover.
 	// ReassignedFrom is then the manager.
 	Redirected     bool
 	ReassignedFrom string
 }
 
 // SubmissionRefusal is the error RouteSubmission returns when the manager is
-// blocked and their block_alternate can't approve. Turbo never follows the
-// block_alternate of a blocked block_alternate.
+// blocked and their cover can't approve. Turbo never follows the
+// cover of a blocked cover.
 type SubmissionRefusal struct {
 	ManagerUID   string
 	ManagerName  string
@@ -127,11 +127,11 @@ func (r *SubmissionRefusal) Error() string {
 
 // RouteSubmission decides the approver of an item that submitterUID submits
 // and that would go to managerUID. When the manager has the block on, the
-// item goes to their block_alternate, except:
-//   - the block_alternate's own item stays with the manager, because nobody
+// item goes to their cover, except:
+//   - the cover's own item stays with the manager, because nobody
 //     approves their own work;
 //   - the manager's own item is not covered by their block;
-//   - when the block_alternate can't approve, the submission is refused with
+//   - when the cover can't approve, the submission is refused with
 //     a *SubmissionRefusal.
 func RouteSubmission(app core.App, submitterUID string, managerUID string) (SubmissionRoute, error) {
 	route := SubmissionRoute{Approver: managerUID}
@@ -149,7 +149,7 @@ func RouteSubmission(app core.App, submitterUID string, managerUID string) (Subm
 		return route, nil
 	}
 	route.Blocked = true
-	alternateUID := profile.GetString("block_alternate")
+	alternateUID := profile.GetString("cover")
 	if alternateUID == submitterUID {
 		return route, nil
 	}
@@ -192,10 +192,10 @@ func UserDisplayName(app core.App, uid string) string {
 }
 
 // ClaimBlockNotice marks that HR and the blocked manager were told that the
-// manager's block_alternate can't approve. It returns true for the one caller
+// manager's cover can't approve. It returns true for the one caller
 // that should send the notice: the mark is set only where it was blank, in one
 // statement, so two refused submissions at once send one notice. Saving a new
-// block_alternate, or turning the block off, clears the mark.
+// cover, or turning the block off, clears the mark.
 func ClaimBlockNotice(app core.App, managerUID string) (bool, error) {
 	result, err := app.DB().NewQuery(`
 		UPDATE profiles

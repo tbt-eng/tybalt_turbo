@@ -341,10 +341,10 @@ func QueueAbsorbProposalOutcomeNotification(app core.App, proposal *core.Record)
 }
 
 // QueueBlockAlternateUnavailableNotifications tells HR and a blocked manager
-// that the manager's block_alternate can no longer approve, so Turbo refuses
+// that the manager's cover can no longer approve, so Turbo refuses
 // the submissions of the manager's staff. Recipients are the manager and every
 // active hr claim holder. HR gets a link to the manager's admin profile, where
-// HR chooses a new block_alternate; the manager gets a link to their profile.
+// HR chooses a new cover; the manager gets a link to their profile.
 //
 // The caller sends this once per problem (utilities.ClaimBlockNotice).
 func QueueBlockAlternateUnavailableNotifications(app core.App, managerUID string, alternateUID string, problem string) error {

@@ -9,11 +9,11 @@ import (
 // Route time and expenses to a covering approver when a manager blocks
 // submissions (issue 143).
 //
-// profiles.block_alternate is the person who receives the submissions of a
+// profiles.cover is the person who receives the submissions of a
 // blocked manager's staff. The other new profile fields are written only by
 // the server: who last turned the block on or off and when, who last chose
-// block_alternate and when, and when HR and the manager were last told that
-// block_alternate can no longer approve (so the notice goes once).
+// cover and when, and when HR and the manager were last told that
+// cover can no longer approve (so the notice goes once).
 //
 // time_sheets.reassigned_from and expenses.reassigned_from name the blocked
 // manager that an item was moved or redirected away from.
@@ -22,7 +22,7 @@ import (
 // (routes/submission_block.go), so the profiles update rule refuses them.
 //
 // do_not_accept_submissions came from legacy Tybalt, and Turbo never read it.
-// A block now needs a block_alternate, which no profile has yet, and a block
+// A block now needs a cover, which no profile has yet, and a block
 // without one refuses the submissions of the manager's staff. So this turns
 // every existing block off. A manager who wants it turns it on again.
 var submissionBlockProfileUpdateRule = `@request.auth.id != "" &&
@@ -30,11 +30,11 @@ uid = @request.auth.id &&
 @request.body.uid:changed = false &&
 // the submission block fields change only through the submission block route
 @request.body.do_not_accept_submissions:changed = false &&
-@request.body.block_alternate:changed = false &&
+@request.body.cover:changed = false &&
 @request.body.block_set_by:changed = false &&
 @request.body.block_set:changed = false &&
-@request.body.block_alternate_set_by:changed = false &&
-@request.body.block_alternate_set:changed = false &&
+@request.body.cover_set_by:changed = false &&
+@request.body.cover_set:changed = false &&
 @request.body.block_notice_sent:changed = false`
 
 const submissionBlockPreviousProfileUpdateRule = `@request.auth.id != "" &&
@@ -54,11 +54,11 @@ Until someone chooses a new person to cover, {{.ManagerName}}'s staff can't subm
 }
 
 var submissionBlockProfileFields = []string{
-	"block_alternate",
+	"cover",
 	"block_set_by",
 	"block_set",
-	"block_alternate_set_by",
-	"block_alternate_set",
+	"cover_set_by",
+	"cover_set",
 	"block_notice_sent",
 }
 
@@ -74,11 +74,11 @@ func init() {
 			return err
 		}
 		profiles.Fields.Add(
-			&core.RelationField{Id: "relation1796944024", Name: "block_alternate", CollectionId: users.Id, MaxSelect: 1},
+			&core.RelationField{Id: "relation1796944024", Name: "cover", CollectionId: users.Id, MaxSelect: 1},
 			&core.RelationField{Id: "relation1796944025", Name: "block_set_by", CollectionId: users.Id, MaxSelect: 1},
 			&core.DateField{Id: "date1796944026", Name: "block_set"},
-			&core.RelationField{Id: "relation1796944027", Name: "block_alternate_set_by", CollectionId: users.Id, MaxSelect: 1},
-			&core.DateField{Id: "date1796944028", Name: "block_alternate_set"},
+			&core.RelationField{Id: "relation1796944027", Name: "cover_set_by", CollectionId: users.Id, MaxSelect: 1},
+			&core.DateField{Id: "date1796944028", Name: "cover_set"},
 			&core.DateField{Id: "date1796944029", Name: "block_notice_sent"},
 		)
 		profiles.UpdateRule = types.Pointer(submissionBlockProfileUpdateRule)

@@ -17,15 +17,15 @@ import (
 )
 
 // Submission block routes (issue 143). A manager turns the block on or off
-// on their own profile and chooses block_alternate, the person who receives
+// on their own profile and chooses cover, the person who receives
 // their staff's time sheets and expenses while it is on. HR and admin can do
 // the same for another person. These routes are the only way to change
-// do_not_accept_submissions and block_alternate: the profiles update rule
+// do_not_accept_submissions and cover: the profiles update rule
 // refuses both, and the server writes who set the block and when.
 //
 // Saving the block moves the time sheets and expenses that wait on the
-// manager to block_alternate, in the same transaction. Submissions made while
-// the block is on go to block_alternate at submit time
+// manager to cover, in the same transaction. Submissions made while
+// the block is on go to cover at submit time
 // (utilities.RouteSubmission). Turning the block off moves nothing back.
 //
 //	GET  /api/submission_block/{uid}   the person, hr or admin
@@ -51,23 +51,23 @@ type submissionBlockCandidate struct {
 	Surname   string `db:"surname" json:"surname"`
 }
 
-// submissionBlockState is a person's block. block_alternate_problem says why
-// block_alternate can no longer approve ("" when it can), so a page can warn
+// submissionBlockState is a person's block. cover_problem says why
+// cover can no longer approve ("" when it can), so a page can warn
 // before anyone submits. candidates are the people who may be chosen as
-// block_alternate.
+// cover.
 type submissionBlockState struct {
 	UID                       string                     `json:"uid"`
 	Name                      string                     `json:"name"`
 	IsApprover                bool                       `json:"is_approver"`
 	DoNotAcceptSubmissions    bool                       `json:"do_not_accept_submissions"`
 	AlternateManager          *submissionBlockPerson     `json:"alternate_manager"`
-	BlockAlternate            *submissionBlockPerson     `json:"block_alternate"`
-	BlockAlternateProblem     string                     `json:"block_alternate_problem"`
-	BlockAlternateProblemText string                     `json:"block_alternate_problem_text"`
+	BlockAlternate            *submissionBlockPerson     `json:"cover"`
+	BlockAlternateProblem     string                     `json:"cover_problem"`
+	BlockAlternateProblemText string                     `json:"cover_problem_text"`
 	BlockSetBy                *submissionBlockPerson     `json:"block_set_by"`
 	BlockSet                  string                     `json:"block_set"`
-	BlockAlternateSetBy       *submissionBlockPerson     `json:"block_alternate_set_by"`
-	BlockAlternateSet         string                     `json:"block_alternate_set"`
+	BlockAlternateSetBy       *submissionBlockPerson     `json:"cover_set_by"`
+	BlockAlternateSet         string                     `json:"cover_set"`
 	Candidates                []submissionBlockCandidate `json:"candidates"`
 }
 
@@ -77,7 +77,7 @@ type submissionBlockCounts struct {
 }
 
 // submissionBlockSaveResponse is the block after a save, with the items it
-// moved to block_alternate and the items of block_alternate's own that it
+// moved to cover and the items of cover's own that it
 // left with the manager.
 type submissionBlockSaveResponse struct {
 	State submissionBlockState  `json:"state"`
@@ -87,7 +87,7 @@ type submissionBlockSaveResponse struct {
 
 type saveSubmissionBlockRequest struct {
 	DoNotAcceptSubmissions *bool  `json:"do_not_accept_submissions"`
-	BlockAlternate         string `json:"block_alternate"`
+	BlockAlternate         string `json:"cover"`
 }
 
 // requireSubmissionBlockAccess lets the person, hr and admin through.
@@ -131,7 +131,7 @@ func createSaveSubmissionBlockHandler(app core.App) func(e *core.RequestEvent) e
 		if err := e.BindBody(&req); err != nil || req.DoNotAcceptSubmissions == nil {
 			return e.JSON(http.StatusBadRequest, map[string]any{
 				"code":    "invalid_request_body",
-				"message": "send do_not_accept_submissions and, when it is true, block_alternate",
+				"message": "send do_not_accept_submissions and, when it is true, cover",
 			})
 		}
 		var response submissionBlockSaveResponse
@@ -168,8 +168,8 @@ func findProfileByUID(app core.App, uid string) (*core.Record, error) {
 }
 
 // saveSubmissionBlock turns the block of uid on or off, or changes its
-// block_alternate, and moves the items that wait on uid. actorUID is who
-// saved it. Turning the block on without a block_alternate uses the person's
+// cover, and moves the items that wait on uid. actorUID is who
+// saved it. Turning the block on without a cover uses the person's
 // alternate_manager.
 func saveSubmissionBlock(app core.App, actorUID string, uid string, on bool, alternateUID string) (submissionBlockCounts, submissionBlockCounts, error) {
 	moved := submissionBlockCounts{}
@@ -179,21 +179,21 @@ func saveSubmissionBlock(app core.App, actorUID string, uid string, on bool, alt
 		return moved, kept, err
 	}
 	wasOn := profile.GetBool("do_not_accept_submissions")
-	oldAlternate := profile.GetString("block_alternate")
+	oldAlternate := profile.GetString("cover")
 	now := types.NowDateTime()
 
 	if !on {
 		if alternateUID != "" {
-			return moved, kept, submissionBlockFieldError(http.StatusBadRequest, "block_alternate", "block_alternate_without_block",
+			return moved, kept, submissionBlockFieldError(http.StatusBadRequest, "cover", "cover_without_block",
 				"Choose who receives submissions only while submissions are blocked.")
 		}
 		if !wasOn {
 			return moved, kept, nil
 		}
 		profile.Set("do_not_accept_submissions", false)
-		profile.Set("block_alternate", "")
-		profile.Set("block_alternate_set_by", "")
-		profile.Set("block_alternate_set", "")
+		profile.Set("cover", "")
+		profile.Set("cover_set_by", "")
+		profile.Set("cover_set", "")
 		profile.Set("block_notice_sent", "")
 		profile.Set("block_set_by", actorUID)
 		profile.Set("block_set", now)
@@ -216,7 +216,7 @@ func saveSubmissionBlock(app core.App, actorUID string, uid string, on bool, alt
 		}
 	}
 	if alternateUID == "" {
-		return moved, kept, submissionBlockFieldError(http.StatusBadRequest, "block_alternate", "required",
+		return moved, kept, submissionBlockFieldError(http.StatusBadRequest, "cover", "required",
 			"Choose who receives submissions while they are blocked.")
 	}
 	if wasOn && alternateUID == oldAlternate {
@@ -231,9 +231,9 @@ func saveSubmissionBlock(app core.App, actorUID string, uid string, on bool, alt
 		profile.Set("block_set_by", actorUID)
 		profile.Set("block_set", now)
 	}
-	profile.Set("block_alternate", alternateUID)
-	profile.Set("block_alternate_set_by", actorUID)
-	profile.Set("block_alternate_set", now)
+	profile.Set("cover", alternateUID)
+	profile.Set("cover_set_by", actorUID)
+	profile.Set("cover_set", now)
 	profile.Set("block_notice_sent", "")
 	if err := app.SaveNoValidate(profile); err != nil {
 		return moved, kept, err
@@ -246,28 +246,28 @@ func saveSubmissionBlock(app core.App, actorUID string, uid string, on bool, alt
 	return moveBlockedItems(app, uid, alternateUID, previous)
 }
 
-// validateBlockAlternate refuses a block_alternate who can't receive
+// validateBlockAlternate refuses a cover who can't receive
 // submissions: the manager themselves, an inactive person, a person without
 // tapr or a person who is blocked themselves.
 func validateBlockAlternate(app core.App, managerUID string, alternateUID string) error {
 	if alternateUID == managerUID {
-		return submissionBlockFieldError(http.StatusBadRequest, "block_alternate", "block_alternate_self",
+		return submissionBlockFieldError(http.StatusBadRequest, "cover", "cover_self",
 			"Choose another person. A manager can't cover for themselves.")
 	}
 	if _, err := app.FindRecordById("users", alternateUID); err != nil {
-		return submissionBlockFieldError(http.StatusBadRequest, "block_alternate", "not_found", "This person doesn't exist.")
+		return submissionBlockFieldError(http.StatusBadRequest, "cover", "not_found", "This person doesn't exist.")
 	}
 	problem, err := utilities.BlockAlternateProblem(app, alternateUID)
 	if err != nil {
 		return err
 	}
 	codes := map[string]string{
-		utilities.BlockAlternateInactive: "block_alternate_not_active",
-		utilities.BlockAlternateNoTapr:   "block_alternate_not_approver",
-		utilities.BlockAlternateBlocked:  "block_alternate_blocked",
+		utilities.BlockAlternateInactive: "cover_not_active",
+		utilities.BlockAlternateNoTapr:   "cover_not_approver",
+		utilities.BlockAlternateBlocked:  "cover_blocked",
 	}
 	if code, ok := codes[problem]; ok {
-		return submissionBlockFieldError(http.StatusBadRequest, "block_alternate", code,
+		return submissionBlockFieldError(http.StatusBadRequest, "cover", code,
 			"Choose another person: "+utilities.BlockAlternateProblemText(problem)+".")
 	}
 	return nil
@@ -279,7 +279,7 @@ const pendingFilter = `submitted = true && approved = "" && rejected = "" && com
 
 // moveBlockedItems gives the pending items of a blocked manager to
 // alternateUID. It moves the items that wait on the manager directly, and,
-// when block_alternate changed from previousUID, the items that an earlier
+// when cover changed from previousUID, the items that an earlier
 // move or redirect gave to previousUID. Items assigned to previousUID for
 // other reasons, such as previousUID's own staff, stay. alternateUID's own
 // items go to, or stay with, the manager, because nobody approves their own
@@ -367,13 +367,13 @@ func loadSubmissionBlockState(app core.App, uid string) (submissionBlockState, e
 	}
 	state.DoNotAcceptSubmissions = profile.GetBool("do_not_accept_submissions")
 	state.AlternateManager = submissionBlockPersonFor(app, profile.GetString("alternate_manager"))
-	state.BlockAlternate = submissionBlockPersonFor(app, profile.GetString("block_alternate"))
+	state.BlockAlternate = submissionBlockPersonFor(app, profile.GetString("cover"))
 	state.BlockSetBy = submissionBlockPersonFor(app, profile.GetString("block_set_by"))
 	state.BlockSet = dateString(profile, "block_set")
-	state.BlockAlternateSetBy = submissionBlockPersonFor(app, profile.GetString("block_alternate_set_by"))
-	state.BlockAlternateSet = dateString(profile, "block_alternate_set")
+	state.BlockAlternateSetBy = submissionBlockPersonFor(app, profile.GetString("cover_set_by"))
+	state.BlockAlternateSet = dateString(profile, "cover_set")
 	if state.DoNotAcceptSubmissions {
-		state.BlockAlternateProblem, err = utilities.BlockAlternateProblem(app, profile.GetString("block_alternate"))
+		state.BlockAlternateProblem, err = utilities.BlockAlternateProblem(app, profile.GetString("cover"))
 		if err != nil {
 			return state, err
 		}
@@ -395,7 +395,7 @@ func submissionBlockResponseError(e *core.RequestEvent, err error) error {
 
 // routeExpenseSubmission sets the approver of an expense that is being
 // submitted. An expense that goes to the submitter's manager goes to the
-// manager's block_alternate when the manager is blocked
+// manager's cover when the manager is blocked
 // (utilities.RouteSubmission). An expense redirected earlier and then
 // recalled goes back to the manager once the block is off. Otherwise the
 // approver that the draft save set stays. A bookkeeper-entered expense goes
@@ -459,7 +459,7 @@ func submissionRouteResponse(app core.App, route utilities.SubmissionRoute) map[
 }
 
 // notifySubmissionRefused tells HR and the blocked manager, once, that the
-// manager's block_alternate can't approve. It runs after the refused
+// manager's cover can't approve. It runs after the refused
 // submission's transaction, so the mark it sets is kept.
 func notifySubmissionRefused(app core.App, refusal *utilities.SubmissionRefusal) {
 	claimed, err := utilities.ClaimBlockNotice(app, refusal.ManagerUID)

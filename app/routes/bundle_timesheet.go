@@ -155,7 +155,7 @@ func createBundleTimesheetHandler(app core.App) func(e *core.RequestEvent) error
 			managerUID := profile.GetString("manager")
 
 			// A manager with the submission block on sends the time sheet to
-			// their block_alternate, or refuses it when that person can't
+			// their cover, or refuses it when that person can't
 			// approve (utilities.RouteSubmission).
 			route, routeErr := utilities.RouteSubmission(txApp, userId, managerUID)
 			var refusal *utilities.SubmissionRefusal
@@ -170,7 +170,7 @@ func createBundleTimesheetHandler(app core.App) func(e *core.RequestEvent) error
 			}
 			routing = route
 
-			// A redirected time sheet goes to a block_alternate that
+			// A redirected time sheet goes to a cover that
 			// RouteSubmission checked. Otherwise verify that the manager is
 			// active and has the `tapr` claim (server-side enforcement mirrors
 			// UI).

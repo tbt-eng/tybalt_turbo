@@ -2240,7 +2240,7 @@
             "x-sqlite-type": "TEXT"
           },
           {
-            "name": "block_alternate",
+            "name": "cover",
             "type": "string",
             "x-sqlite-type": "TEXT"
           },

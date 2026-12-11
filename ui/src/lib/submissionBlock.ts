@@ -16,14 +16,14 @@ export type SubmissionBlockState = {
   is_approver: boolean;
   do_not_accept_submissions: boolean;
   alternate_manager: SubmissionBlockPerson | null;
-  block_alternate: SubmissionBlockPerson | null;
-  // Why block_alternate can no longer approve; empty when they can.
-  block_alternate_problem: string;
-  block_alternate_problem_text: string;
+  cover: SubmissionBlockPerson | null;
+  // Why cover can no longer approve; empty when they can.
+  cover_problem: string;
+  cover_problem_text: string;
   block_set_by: SubmissionBlockPerson | null;
   block_set: string;
-  block_alternate_set_by: SubmissionBlockPerson | null;
-  block_alternate_set: string;
+  cover_set_by: SubmissionBlockPerson | null;
+  cover_set: string;
   // The people who may cover: active approvers who aren't blocked.
   candidates: SubmissionBlockCandidate[];
 };
@@ -47,7 +47,7 @@ export function saveSubmissionBlock(
 ): Promise<SubmissionBlockSaveResult> {
   return pb.send(`/api/submission_block/${uid}`, {
     method: "POST",
-    body: { do_not_accept_submissions: blocked, block_alternate: blocked ? blockAlternate : "" },
+    body: { do_not_accept_submissions: blocked, cover: blocked ? blockAlternate : "" },
   });
 }
 
@@ -65,7 +65,7 @@ function itemCount(counts: SubmissionBlockCounts): string {
 // The result of a save in words: what moved to the covering person, and what
 // stayed because it is that person's own.
 export function submissionBlockSaveSummary(result: SubmissionBlockSaveResult): string {
-  const alternate = result.state.block_alternate?.name ?? "";
+  const alternate = result.state.cover?.name ?? "";
   const lines: string[] = [];
   const moved = itemCount(result.moved);
   if (moved) lines.push(`Moved ${moved} to ${alternate}.`);

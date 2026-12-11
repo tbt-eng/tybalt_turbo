@@ -13,11 +13,11 @@ import (
 // records who set them. The profiles update rule refuses them too.
 var submissionBlockFields = []string{
 	"do_not_accept_submissions",
-	"block_alternate",
+	"cover",
 	"block_set_by",
 	"block_set",
-	"block_alternate_set_by",
-	"block_alternate_set",
+	"cover_set_by",
+	"cover_set",
 	"block_notice_sent",
 }
 

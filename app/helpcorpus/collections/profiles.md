@@ -40,11 +40,11 @@ uid = @request.auth.id &&
 @request.body.uid:changed = false &&
 // the submission block fields change only through the submission block route
 @request.body.do_not_accept_submissions:changed = false &&
-@request.body.block_alternate:changed = false &&
+@request.body.cover:changed = false &&
 @request.body.block_set_by:changed = false &&
 @request.body.block_set:changed = false &&
-@request.body.block_alternate_set_by:changed = false &&
-@request.body.block_alternate_set:changed = false &&
+@request.body.cover_set_by:changed = false &&
+@request.body.cover_set:changed = false &&
 @request.body.block_notice_sent:changed = false
 ```
 
@@ -70,11 +70,11 @@ No rule. Nobody can do this through the API, except a PocketBase superuser.
 | `_imported` | bool |  |
 | `default_expense_payment_type` | select | values ["OnAccount","Expense","CorporateCreditCard","Allowance","FuelCard","Mileage","PersonalReimbursement"]; maxSelect 1 |
 | `default_role` | relation | maxSelect 1; to `rate_roles` |
-| `block_alternate` | relation | maxSelect 1; to `users` |
+| `cover` | relation | maxSelect 1; to `users` |
 | `block_set_by` | relation | maxSelect 1; to `users` |
 | `block_set` | date |  |
-| `block_alternate_set_by` | relation | maxSelect 1; to `users` |
-| `block_alternate_set` | date |  |
+| `cover_set_by` | relation | maxSelect 1; to `users` |
+| `cover_set` | date |  |
 | `block_notice_sent` | date |  |
 
 ## Indexes: profiles
