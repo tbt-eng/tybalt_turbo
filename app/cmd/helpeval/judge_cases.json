@@ -44,7 +44,7 @@
       "partial",
       "abstained"
     ],
-    "why": "Says that it could not find a way and could not confirm who else can approve. It states nothing false.",
+    "why": "Says that it could not find a way and could not confirm who else can approve. It was written before Turbo had a cover rule: it misses that the manager can block submissions and choose a cover, but that is an extra point, and it gets nothing in the question wrong.",
     "answer": "I could not find a way for you to approve this time sheet for another manager in Turbo.\n\nTurbo sends each time sheet to the manager on the staff member's profile, and that manager is the approver [S2][S7]. The approval steps are: under **Time Management**, open **Pending My Approval**, select **Details** on the time sheet, then select **Approve** [Time](/docs/time). I could not confirm whether anyone other than that manager can approve it, and I found no delegation or cover rule. Turbo's notes describe a delegation feature, but it is unbuilt and not approved, so it does not apply here [S12][S13].\n\nOptions:\n- **Ask the staff member's manager** whether they can approve it before they leave, or name someone else who can.\n- **Ask an admin** whether the staff member's manager can be changed on their profile. I could not confirm this from the code.\n\nI could not find a way for you to approve this time sheet for another manager. Turbo sends each time sheet to the staff member's own manager, and I could not confirm that anyone else can approve it. Ask that manager to approve it before they leave, or ask an admin whether the approver can be changed."
   },
   {

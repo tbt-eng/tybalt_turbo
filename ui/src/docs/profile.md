@@ -19,6 +19,10 @@ Your **Manager** approves your time sheets and expenses. Select a person who app
 
 If your manager blocks submissions, Turbo sends your time sheets and expenses to their cover. A note tells you who.
 
+## If Turbo refuses your submission
+
+Your manager blocks submissions, and their cover can't approve. Turbo keeps your time entries or your draft expense. Contact HR. Submit again after HR selects another cover.
+
 ## Block submissions
 
 Do this if you approve time sheets and will be away.
@@ -30,11 +34,11 @@ Do this if you approve time sheets and will be away.
 
 To stop, clear **Do Not Accept Submissions** and save.
 
-If you cover for a blocked manager, Turbo tells HR to choose another cover for that manager.
+If you cover for another manager when you do this, Turbo tells HR.
 
 ## When you block submissions
 
-Turbo moves the time sheets and expenses that wait for you to your cover. New submissions from your staff go to your cover. If your cover can't approve, Turbo refuses the submissions and tells HR. When you stop, the moved items stay with your cover. A banner on every page shows who covers.
+Turbo moves the time sheets and expenses that wait for you to your cover. New submissions from your staff go to your cover. If your cover can't approve, Turbo refuses the submissions and tells HR. When you stop, the moved items stay with your cover. A banner on every page shows who covers, in red if they can't approve.
 
 ## Your defaults
 

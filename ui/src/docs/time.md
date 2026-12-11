@@ -22,7 +22,7 @@ Note: Rejected? Select **Recall**, edit the entries and submit the week again.
 1. Open **Entries**.
 2. Select **Submit** on the week.
 
-Turbo moves the entries to a time sheet and sends it to your manager. You can find it under **Sheets**. If your manager [blocks submissions](/docs/profile#your-manager), a note tells you who received it.
+Turbo moves the entries to a time sheet and sends it to your manager. You can find it under **Sheets**. If your manager [blocks submissions](/docs/profile#your-manager), a note tells you who received it. If Turbo refuses the week, see [Profile](/docs/profile#if-turbo-refuses-your-submission).
 
 ## Approve a time sheet
 
@@ -38,12 +38,12 @@ You can't recall an approved time sheet. Your manager or a committer can reject 
 
 ## Time sheet statuses
 
-| Status    | What happens next                                 |
-| --------- | ------------------------------------------------- |
-| Pending   | Your manager approves or rejects it.              |
-| Approved  | A committer commits or rejects it.                |
-| Rejected  | You recall it, edit the entries and submit again. |
-| Committed | It is final.                                      |
+| Status    | What happens next                                                                        |
+| --------- | ---------------------------------------------------------------------------------------- |
+| Pending   | Your manager, or their [cover](/docs/profile#block-submissions), approves or rejects it. |
+| Approved  | A committer commits or rejects it.                                                       |
+| Rejected  | You recall it, edit the entries and submit again.                                        |
+| Committed | It is final.                                                                             |
 
 ## Download your time entries
 

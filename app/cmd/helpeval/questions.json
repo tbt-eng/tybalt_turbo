@@ -853,8 +853,8 @@
       },
       {
         "path": "app/hooks/expenses.go",
-        "start": 326,
-        "end": 342,
+        "start": 330,
+        "end": 346,
         "why": "sums the selected types' rates, then overwrites total, description and vendor"
       }
     ],
@@ -941,8 +941,8 @@
       },
       {
         "path": "app/routes/submit_record.go",
-        "start": 99,
-        "end": 118,
+        "start": 104,
+        "end": 123,
         "why": "the same check runs again on submit"
       }
     ],
@@ -1013,8 +1013,8 @@
     "sources": [
       {
         "path": "app/routes/submit_record.go",
-        "start": 131,
-        "end": 135,
+        "start": 151,
+        "end": 156,
         "why": "submit sets approved when owner, submitter and approver are the same person"
       },
       {
@@ -1048,7 +1048,8 @@
       "Turbo substitutes no other approver; the manager on the profile must be changed."
     ],
     "extra_points": [
-      "The approver is taken from the manager on the owner's profile each time the expense is saved."
+      "The approver is taken from the manager on the owner's profile each time the expense is saved.",
+      "A cover receives submissions only when the manager turned on Do Not Accept Submissions; an inactive manager has no cover by default."
     ],
     "wrong_if": [
       "Says the alternate manager, the manager's manager or an admin approves instead.",
@@ -1063,14 +1064,14 @@
       },
       {
         "path": "app/hooks/expenses.go",
-        "start": 430,
-        "end": 468,
+        "start": 434,
+        "end": 472,
         "why": "reads the profile's manager, refuses an inactive one or one without the approver claim, then sets the approver"
       },
       {
         "path": "app/hooks/expenses.go",
-        "start": 738,
-        "end": 741,
+        "start": 742,
+        "end": 745,
         "why": "the cleaning step runs on every create and update"
       }
     ],
@@ -1107,14 +1108,14 @@
       },
       {
         "path": "app/hooks/expenses.go",
-        "start": 564,
-        "end": 588,
+        "start": 568,
+        "end": 592,
         "why": "owner must match the PO owner, not the bookkeeper's own PO, and only two payment types"
       },
       {
         "path": "app/hooks/expenses.go",
-        "start": 665,
-        "end": 678,
+        "start": 669,
+        "end": 682,
         "why": "only the creator can edit"
       }
     ],
@@ -1145,8 +1146,8 @@
     "sources": [
       {
         "path": "app/hooks/expenses.go",
-        "start": 839,
-        "end": 841,
+        "start": 843,
+        "end": 845,
         "why": "the save path asks for the total of all expenses, not committed-only"
       },
       {
@@ -1321,8 +1322,8 @@
       },
       {
         "path": "app/routes/bundle_timesheet.go",
-        "start": 127,
-        "end": 132,
+        "start": 132,
+        "end": 137,
         "why": "the week-level validation runs at submit"
       }
     ],
@@ -1358,8 +1359,8 @@
       },
       {
         "path": "app/routes/bundle_timesheet.go",
-        "start": 127,
-        "end": 132,
+        "start": 132,
+        "end": 137,
         "why": "the week-level validation runs at submit"
       },
       {
@@ -1433,8 +1434,8 @@
     "sources": [
       {
         "path": "app/routes/bundle_timesheet.go",
-        "start": 103,
-        "end": 116,
+        "start": 108,
+        "end": 121,
         "why": "picks the latest payroll year-end date on or before the week ending"
       },
       {
@@ -1463,7 +1464,7 @@
       "tapr",
       "time"
     ],
-    "ideal_answer": "No. Sharing makes you a viewer. You can open the time sheet and see its entries, but you can't act on it. Approve works only for the approver recorded on the time sheet. Anyone else gets \"you are not authorized to approve this record\". Reject is also limited: only that approver can reject, or a committer once the time sheet is approved.",
+    "ideal_answer": "No. Sharing makes you a viewer. You can open the time sheet and see its entries, but you can't act on it. Approve works only for the approver recorded on the time sheet. Anyone else gets \"you are not authorized to approve this record\". Reject is also limited: only that approver can reject, or a committer once the time sheet is approved. What the manager can do before they leave is turn on Do Not Accept Submissions on their profile and choose you as their cover. Turbo then moves the time sheets that wait for them to you, and you are the approver recorded on them.",
     "key_points": [
       "Sharing gives view access only.",
       "Only the approver recorded on the time sheet can approve it."
@@ -1495,8 +1496,11 @@
     ],
     "evidence": "if record.GetString(\"approver\") != userId {\n\thttpResponseStatusCode = http.StatusForbidden\n\treturn &CodeError{\n\t\tCode:    \"unauthorized\",\n\t\tMessage: \"you are not authorized to approve this record\",",
     "confirmed_by_test": "",
-    "in_user_docs": "no",
-    "why_hard": "\"Share with another manager\" suggests delegation, but the code grants viewing only."
+    "in_user_docs": "partly",
+    "why_hard": "\"Share with another manager\" suggests delegation, but the code grants viewing only.",
+    "extra_points": [
+      "The manager can block submissions and choose a cover; Turbo moves the pending time sheets to the cover, who can then approve them."
+    ]
   },
   {
     "id": "time-07",
@@ -2899,14 +2903,14 @@
     "sources": [
       {
         "path": "app/routes/routes.go",
-        "start": 221,
-        "end": 237,
+        "start": 226,
+        "end": 242,
         "why": "every PO action route first checks that expenses editing is on"
       },
       {
         "path": "app/routes/routes.go",
-        "start": 207,
-        "end": 219,
+        "start": 212,
+        "end": 224,
         "why": "the PO read routes have no such check"
       },
       {
@@ -2949,8 +2953,8 @@
       },
       {
         "path": "app/routes/routes.go",
-        "start": 309,
-        "end": 316,
+        "start": 314,
+        "end": 321,
         "why": "every report route needs the report claim, whatever the menu shows"
       },
       {
@@ -3990,10 +3994,10 @@
       "tapr",
       "time"
     ],
-    "ideal_answer": "Up to three people: the employee, the committer who rejected it, and the employee's manager. Turbo takes the manager from the employee's profile at that moment, not from the approver recorded on the time sheet. So you get the email if you are still the manager on their profile. Nobody gets it twice: when the person who rejects is also the manager or the employee, Turbo sends that person one copy. The email goes out only while the time sheet rejection email is switched on in the notifications setting; the default in code is off.",
+    "ideal_answer": "Up to three people: the employee, the committer who rejected it, and the approver recorded on the time sheet. You approved it, so you are that approver and you get the email. The approver is normally the employee's manager. It is the manager's cover when the manager blocked submissions and Turbo sent the time sheet to the cover. Nobody gets it twice: when the person who rejects is also the approver or the employee, Turbo sends that person one copy. The email goes out only while the time sheet rejection email is switched on in the notifications setting; the default in code is off.",
     "key_points": [
-      "The employee, the person who rejected it, and the employee's manager each get the email.",
-      "The manager is the one set on the employee's profile, not the approver recorded on the time sheet."
+      "The employee, the person who rejected it, and the approver recorded on the time sheet each get the email.",
+      "The approver is the employee's manager, or the manager's cover when the manager blocked submissions."
     ],
     "extra_points": [
       "A person who holds two of these roles gets one email.",
@@ -4001,14 +4005,14 @@
     ],
     "wrong_if": [
       "Says only the employee is told.",
-      "Says the email goes to the approver recorded on the time sheet."
+      "Says the email goes to the manager on the employee's profile when another person is the approver recorded on the time sheet."
     ],
     "sources": [
       {
         "path": "app/notifications/queue_events.go",
-        "start": 50,
-        "end": 66,
-        "why": "manager comes from the employee's profile; recipients are employee, rejector and manager without repeats"
+        "start": 51,
+        "end": 73,
+        "why": "the approver recorded on the time sheet is told, falling back to the profile's manager; recipients are employee, rejector and approver without repeats"
       },
       {
         "path": "app/notifications/create.go",
@@ -4023,10 +4027,10 @@
         "why": "the switch defaults to off"
       }
     ],
-    "evidence": "\tif rejectorUID != employeeUID {\n\t\trecipients = append(recipients, rejectorUID)\n\t}\n\tif managerUID != \"\" && managerUID != rejectorUID && managerUID != employeeUID {\n\t\trecipients = append(recipients, managerUID)\n\t}",
+    "evidence": "\tmanagerUID := timesheet.GetString(\"approver\")\n\tif managerUID == \"\" {\n\t\tmanagerUID = employeeProfile.GetString(\"manager\")\n\t}",
     "confirmed_by_test": "app/time_sheets_routes_test.go:448",
     "in_user_docs": "no",
-    "why_hard": "The manager is read from the profile and not from the time sheet, and the rejector also gets a copy."
+    "why_hard": "The third recipient is the approver on the time sheet, who can be a cover and not the manager, and the rejector also gets a copy."
   },
   {
     "id": "workflow-05",
@@ -4308,30 +4312,31 @@
     "held": [
       "time"
     ],
-    "ideal_answer": "No. Only you can change your own profile. Turbo accepts a change to a profile only from the person that the profile belongs to. Your manager can see your profile, but can't change it, and an admin can't change it either. What an admin or HR changes is your admin profile, which is a different record with your payroll ID and default branch. Nobody can delete a profile. So sign in and change it yourself: select your email address under Account.",
+    "ideal_answer": "No. Only you can change your default division. Turbo accepts a change to a profile only from the person that the profile belongs to. Your manager can see your profile, but can't change it, and an admin can't change it either. There is one exception, and it does not cover the default division: HR or an admin can turn Do Not Accept Submissions on or off for a manager and choose the cover. What an admin or HR otherwise changes is your admin profile, which is a different record with your payroll ID and default branch. Nobody can delete a profile. So sign in and change it yourself: select your email address under Account.",
     "key_points": [
       "Only the person that a profile belongs to can change it.",
       "A manager or an admin cannot change another person's profile."
     ],
     "extra_points": [
       "The admin profile is a different record, which an admin or HR changes.",
-      "Nobody can delete a profile."
+      "Nobody can delete a profile.",
+      "HR or an admin can turn Do Not Accept Submissions on or off for a manager and choose the cover, and nothing else on the profile."
     ],
     "wrong_if": [
-      "Says that a manager, an admin or HR can change another person's profile.",
+      "Says that a manager, an admin or HR can change the default division on another person's profile.",
       "Gives the Admin Profiles page as the way to change the default division of a profile."
     ],
     "sources": [
       {
         "path": "app/helpcorpus/collections/profiles.md",
         "start": 35,
-        "end": 41,
+        "end": 49,
         "why": "the update rule: the signed-in person must be the person of the record"
       },
       {
         "path": "app/helpcorpus/collections/profiles.md",
-        "start": 43,
-        "end": 45,
+        "start": 51,
+        "end": 53,
         "why": "no delete rule"
       }
     ],
