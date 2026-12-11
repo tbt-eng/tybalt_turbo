@@ -123,7 +123,7 @@
         index={$managers.index}
         {errors}
         fieldName="cover"
-        uiName="Send Submissions To"
+        uiName="Cover"
         empty
         required
       >
@@ -132,7 +132,7 @@
     {/if}
     {#if block.do_not_accept_submissions}
       <DSFieldList columns={2}>
-        <DSField label="Submissions Go To" value={block.cover?.name} />
+        <DSField label="Cover" value={block.cover?.name} />
         <DSField label="Blocked By" value={setBy(block.block_set_by, block.block_set)} />
         <DSField label="Cover Chosen By" value={setBy(block.cover_set_by, block.cover_set)} />
       </DSFieldList>

@@ -17,7 +17,7 @@ Your profile holds your name, your manager and your defaults. You can change it 
 
 Your **Manager** approves your time sheets and expenses. Select a person who approves time sheets. Turbo refuses any other person.
 
-If your manager blocks submissions, Turbo sends your time sheets and expenses to the person who covers for them. A note tells you who.
+If your manager blocks submissions, Turbo sends your time sheets and expenses to their cover. A note tells you who.
 
 ## Block submissions
 
@@ -25,14 +25,14 @@ Do this if you approve time sheets and will be away.
 
 1. Open your profile.
 2. Under **Submissions**, select **Do Not Accept Submissions**.
-3. Select a person in **Send Submissions To**. Turbo suggests your **Alternate Manager**.
+3. Select a person in **Cover**. Turbo suggests your **Alternate Manager**.
 4. Select **Save Submissions**.
 
 To stop, clear **Do Not Accept Submissions** and save.
 
 ## When you block submissions
 
-Turbo moves the time sheets and expenses that wait for you to the person you chose. New submissions from your staff go to that person. If that person can't approve, Turbo refuses the submissions and tells HR. When you stop, the moved items stay with that person.
+Turbo moves the time sheets and expenses that wait for you to your cover. New submissions from your staff go to your cover. If your cover can't approve, Turbo refuses the submissions and tells HR. When you stop, the moved items stay with your cover.
 
 ## Your defaults
 

@@ -37,7 +37,7 @@ HR and admins can do this for a manager who is away. See [Block submissions](/do
 
 1. Find the manager in **Admin Profiles**.
 2. Under **Submissions**, select **Do Not Accept Submissions**.
-3. Select a person in **Send Submissions To**.
+3. Select a person in **Cover**.
 4. Select **Save Submissions**.
 
 A warning shows when that person can't approve. Select another person and save.
