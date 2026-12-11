@@ -106,6 +106,8 @@
       errors = {};
       reset(result.state);
       summary = submissionBlockSaveSummary(result);
+      // A save moves pending items, so the counts in the menu change.
+      void globalStore.refreshAttentionCounts();
       if (uid === $authStore?.model?.id) {
         globalStore.setSubmissionBlock(
           result.state.do_not_accept_submissions,
