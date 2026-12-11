@@ -1,76 +1,76 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/helpcorpus/collections/profiles.md","sha256":"0d59206aaf689bbc429e8102a1ffcdd172b51f9e11382a5af1c820265089d1c1","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/helpcorpus/collections/profiles.md","sha256":"28a0dc173a3c2d1f9759312b1d4cd111bc9f38fc0dd6a10cd6604681813dc1dc","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/helpcorpus/collections/profiles.md
 
 ## Who can list profiles
 
-Lines 9-20
+Lines 7-20
 
-Asked as: see someone's profile list; who can list profiles; profiles missing from my list; manager can't see profile
+Asked as: see other people's profiles; profile list empty; who can list profiles; list shows no profiles
 
-A signed-in person can list a profile if it is their own (uid), or if they are its manager (manager). A holder of the tame claim or the job claim (procurement) can list all profiles. A holder of the legacy_po_create_update claim can list only profiles whose user has an active admin profile (admin_profiles_via_uid.active = true).
+A signed-in person can list profiles only if one of these is true. The profile is their own (uid), or they are its manager. They hold the tame claim or the job claim (procurement). Or they hold the legacy_po_create_update claim and the profile's user has an active admin profile (active = true). Everyone else gets no profiles in a list.
 
 ## Who can view one profile
 
-Lines 24-26
+Lines 22-26
 
-Asked as: open another person's profile; view colleague profile; can't see profile page; look up staff profile
+Asked as: open someone else's profile; view a single profile; can I see a profile; profile record access
 
-Any signed-in person can view any single profile record. The view rule checks only that the person is signed in, so it is wider than the list rule.
+Any signed-in person can view any single profile record. The list filter (own profile, manager, claims) does not apply to viewing one record.
 
 ## Who can create a profile
 
-Lines 30-33
+Lines 28-33
 
-Asked as: create my profile; add new profile for me; make profile for myself; can't add profile for colleague
+Asked as: add a profile for someone; create profile for colleague; make a new profile; create profile for another user
 
-A signed-in person can create a profile only for themselves. The uid of the new record must be their own user id.
+A signed-in person can create a profile only for themselves, with uid set to their own user id. They cannot create a profile for someone else through the API.
 
-## Who can update a profile
+## Who can update a profile and which fields are locked
 
-Lines 37-41
+Lines 35-49
 
-Asked as: edit my profile; change my profile details; manager can't edit profile; update someone else's profile
+Asked as: edit my profile; change profile details; profile fields locked; manager cannot edit profile
 
-A signed-in person can update only their own profile (uid is their id). A request must not change uid. Managers and admins cannot update another person's profile through the API.
+Only the person whose profile it is (uid) can update it through the API. The request must not change uid. It must not change the submission block fields: do_not_accept_submissions, cover, block_set_by, block_set, cover_set_by, cover_set or block_notice_sent. Those fields change only through the submission block route. Not even the person's manager can update the profile through the API.
 
 ## Nobody can delete a profile through the API
 
-Lines 45-45
+Lines 51-53
 
-Asked as: delete my profile; remove profile; can't delete profile; get rid of old profile
+Asked as: remove a profile; delete profile through api; profile deletion not allowed; get rid of profile
 
-The profiles collection has no delete rule, so nobody can delete a profile through the API. Only a PocketBase superuser can delete one.
+No delete rule exists, so nobody can delete a profile through the API. Only a PocketBase superuser, or Turbo's own server code, can delete one.
 
 ## Name format limits on a profile
 
-Lines 52-53
+Lines 59-61
 
-Asked as: name rejected by profile; hyphen in surname; apostrophe in name; name too short or long
+Asked as: surname rejected; apostrophe in name; name too long; invalid characters in name
 
-The surname and the given name are required and must have 2 to 48 characters. They allow letters only (a-z, A-Z). A surname can also have hyphens or apostrophes between letter groups (for example O'Neil). A given name allows hyphens but no apostrophes. Spaces and digits are refused.
+Surname and given name are required and must be 2 to 48 characters. Letters only, with hyphens. A surname may also contain an apostrophe between letters (such as O'Brien). A given name may not contain an apostrophe.
 
-## Manager is required; alternate manager is optional
+## Manager is required on a profile
 
-Lines 54-55
+Lines 62-65
 
-Asked as: set profile manager; no manager on profile; optional alternate approver; backup manager field
+Asked as: profile save fails no manager; who must be the manager; profile missing manager; which profile fields are optional
 
-A profile must have one manager (manager, a user). The alternate manager (alternate_manager) is optional and is limited to one user.
+Every profile must have one manager (manager). The alternate manager, default division, default role and cover are optional, and each takes one value.
 
-## Allowed values for notification type and default expense payment type
+## Notification type and default expense payment type choices
 
-Lines 58-63
+Lines 66-71
 
-Asked as: notification type options; default payment type dropdown; expense payment type choices; email format for notifications
+Asked as: payment type dropdown options; email format choice; notification format options; allowed default payment types
 
-The notification type (notification_type) is either email_text or email_html. The default expense payment type (default_expense_payment_type) is one of OnAccount, Expense, CorporateCreditCard, Allowance, FuelCard, Mileage or PersonalReimbursement.
+Notification type (notification_type) is either email_text or email_html. Default expense payment type allows only OnAccount, Expense, CorporateCreditCard, Allowance, FuelCard, Mileage or PersonalReimbursement.
 
-## Each user has at most one profile
+## One profile per user
 
-Lines 70-70
+Lines 82-84
 
-Asked as: duplicate profile error; two profiles same person; already has a profile; profile already exists for user
+Asked as: duplicate profile for user; two profiles same person; user already has profile; profile already exists
 
-A unique index on uid means that two profiles cannot belong to the same user.
+A unique index on uid means two profiles cannot belong to the same user. Each user has at most one profile.

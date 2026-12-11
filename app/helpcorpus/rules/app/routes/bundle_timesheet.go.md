@@ -1,116 +1,116 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/bundle_timesheet.go","sha256":"884fbfe515c2d8ca39d573a7f1fdce2445d85b9d47ebd13f7a800a5335df286e","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/bundle_timesheet.go","sha256":"1fea29b81bcfe103eaba5bf404a41df49aaff07cd9467e7c16b5f62ccc15abaa","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/bundle_timesheet.go
 
-## Bundling a time sheet requires time editing and the time claim
+## Submitting a time sheet needs time editing on and the time claim
 
-Lines 16-22
+Lines 17-22
 
-Asked as: can't bundle timesheet; missing time claim; no permission to bundle; bundle button not working
+Asked as: cannot submit time sheet; time editing off; missing time claim; submit button not working
 
-Before bundling, Turbo runs requireTimeEditing and requireTimeClaim for the signed-in user. If either check fails, Turbo returns that error and bundles nothing. This file does not show what the checks require.
+Before Turbo bundles a time sheet, it calls requireTimeEditing and requireTimeClaim for the signed-in user. If either check fails, the submission stops with that error. This file does not show the checks' own messages.
 
-## Week ending date must be valid and a Saturday
+## Week ending date must be a valid Saturday
 
-Lines 24-32
+Lines 25-33
 
-Asked as: invalid week ending date; week ending not saturday; date format error; wrong date for timesheet
+Asked as: invalid week ending date; date not saturday; wrong date format; week ending error
 
-The week ending date must be in YYYY-MM-DD format. Otherwise Turbo shows "Invalid date format. Use YYYY-MM-DD". A date that is not a Saturday gets "Week ending date must be a Saturday".
+The week ending date must be written YYYY-MM-DD. Otherwise Turbo refuses with "Invalid date format. Use YYYY-MM-DD". A date that is not a Saturday is refused with "Week ending date must be a Saturday".
 
-## Only one time sheet per user per week ending
+## Only one time sheet per person per week
 
-Lines 59-68
+Lines 64-73
 
-Asked as: timesheet already exists; duplicate timesheet same week; two timesheets same week; already submitted this week
+Asked as: duplicate time sheet; already submitted this week; time sheet exists; submitted twice
 
-If the user already has a time sheet for that week ending date, Turbo refuses the bundle with "a time sheet already exists for this user and week ending date".
+If the person already has a time sheet for that week ending date, Turbo refuses to submit another. The error is "a time sheet already exists for this user and week ending date".
 
-## Bundle collects all the user's time entries for the week
+## Submitting uses the person's time entries for the week
 
-Lines 70-132
+Lines 75-137
 
-Asked as: time entries won't bundle; entries fail validation; bundle stops with error; some hours invalid
+Asked as: time entries failing validation; entries rejected on submit; why won't my timesheet submit; entry validation error
 
-Turbo gathers every time entry (time_entries) of the user with that week ending date. It validates them as a group with validateTimeEntries. If validation fails, the bundle stops and the error is returned. The details of the validation are in another file.
+Turbo gathers all of the person's time entries with that week ending date and validates them together (validateTimeEntries) before it creates the time sheet. A validation failure refuses the submission and no time sheet is created. The rules of validateTimeEntries are in another file.
 
-## Bundling needs an admin profile
+## Admin profile is required to submit a time sheet
 
-Lines 79-86
+Lines 84-91
 
-Asked as: admin profile missing; error fetching admin profile; profile not found bundling; no admin profile
+Asked as: error fetching admin profile; no admin profile; profile missing on submit; cannot read my profile
 
-Turbo reads the user's admin profile for the time sheet values. If the profile is missing, the bundle fails with "error fetching user's admin profile".
+Turbo reads the person's admin profile when it submits a time sheet. If the person has none, the submission fails with "error fetching user's admin profile".
 
-## Payroll year end date used for time off balance check
+## Payroll year end date sets the time off check
 
-Lines 103-132
+Lines 93-137
 
-Asked as: payroll year end date error; no year end date found; pptO balance check failing; vacation balance bundle error
+Asked as: payroll year end error; not a saturday contact support; no payroll year end; ppto balance submit error
 
-Turbo uses the latest payroll year end date (payroll_year_end_dates) that is on or before the week ending date, so a date equal to the week ending counts. It passes that date to the time entry validation, which checks PPTO and vacation opening balances. If no such date exists, the bundle fails with "no payroll year end dates found for the week ending" and the date. If the date is not a Saturday, it fails with "payroll year end date ... is not a Saturday, contact support".
+Turbo uses the latest payroll year end date on or before the week ending date (the date equal to the week ending counts). That date must be a Saturday, or the submission fails with "payroll year end date ... is not a Saturday, contact support". If no such date exists, it fails with "no payroll year end dates found for the week ending ...". Turbo passes the date to validateTimeEntries for the PPTO and vacation opening balance check.
 
-## Manager must be an active user to approve
+## Time sheet goes to the manager, or to the cover if the block is on
 
-Lines 140-165
+Lines 145-171
 
-Asked as: manager not active; approver inactive; manager left company; can't send to manager
+Asked as: who approves my timesheet; sheet sent to cover; timesheet went to wrong person; manager blocked submissions
 
-The approver is the manager set on the user's profile. If the manager is not an active user, Turbo refuses with "the approver (your manager) is not an active user" (code approver_not_active).
+The approver is the manager on the person's profile. If the manager has submissions blocked, Turbo routes the sheet through utilities.RouteSubmission to the cover. The new sheet records who it was reassigned from (reassigned_from).
 
-## Manager must hold the tapr claim
+## Refused routing blocks the submission and notifies
 
-Lines 167-178
+Lines 160-170
 
-Asked as: manager lacks tapr; approver not qualified; manager can't approve timesheet; tapr approver error
+Asked as: submission refused; routing refused notification; cover cannot approve; timesheet blocked reason
 
-If the manager lacks the tapr claim, Turbo refuses the bundle with "the approver must have the tapr claim" (code unqualified_approver).
+If RouteSubmission refuses the sheet, for example because the cover cannot approve, Turbo creates no time sheet. It returns the refusal message with the code from utilities.SubmissionRefusedCode and sends a refusal notification (notifySubmissionRefused).
 
-## New time sheet is created submitted with manager as approver
+## Manager must be active and hold the tapr claim
 
-Lines 182-187
+Lines 173-203
 
-Asked as: timesheet already submitted; who approves my timesheet; timesheet sent to manager; submitted automatically
+Asked as: manager not active; approver lacks tapr; manager inactive error; approver permission error
 
-A successful bundle creates a time sheet for the user and week ending. It sets the approver to the user's manager and marks it submitted (submitted = true).
+When the sheet is not redirected to a cover, the manager must be an active user. Otherwise Turbo refuses with "the approver (your manager) is not an active user". The manager must also hold the approver claim (tapr). Otherwise Turbo refuses with "the approver must have the tapr claim". These two checks are skipped for a cover, who was checked by RouteSubmission.
 
-## Self-managed user's time sheet is approved automatically
+## New time sheet copies values from the admin profile
 
-Lines 189-194
+Lines 207-225
 
-Asked as: own manager timesheet; auto approved timesheet; approve my own timesheet; self managed approval
+Asked as: hours changed after submit; salary copied to timesheet; profile change timesheet values; why timesheet shows old hours
 
-When the user is their own manager, Turbo sets the approved time on the time sheet to now at bundle time. The tapr claim check already guarantees that such a user holds the tapr claim.
+The new time sheet is created as submitted. Turbo copies work week hours, salary and payroll ID from the person's admin profile, so later profile changes do not alter it.
 
-## Time sheet copies hours, salary and payroll ID from admin profile
+## Time sheet is auto-approved when the person is their own approver
 
-Lines 196-199
+Lines 215-220
 
-Asked as: hours copied from profile; salary missing on timesheet; wrong work week hours; payroll id blank timesheet
+Asked as: approve my own timesheet; own approver auto approved; i am my own manager; self approval timesheet
 
-The new time sheet takes work_week_hours, salary and payroll_id from the user's admin profile at bundle time.
+If the approver is the submitting person, Turbo sets the approved time to the current time at submission. Any other approver must approve the sheet later.
 
 ## Skip minimum time check resets after the next bundle
 
-Lines 205-212
+Lines 231-238
 
-Asked as: skip minimum time check; min time check keeps skipping; skip check reset; minimum hours override once
+Asked as: minimum time check skip; skip min time once; min time override reset; skip check not sticking
 
-If the admin profile's skip_min_time_check is "on_next_bundle", Turbo sets it to "no" once the time sheet is saved. The skip applies to one bundle only.
+If the admin profile's skip_min_time_check is "on_next_bundle", Turbo sets it to "no" after it saves the time sheet. The skip applies to one submission only.
 
 ## Time entries are linked to the new time sheet
 
-Lines 214-223
+Lines 240-249
 
-Asked as: entries not linked to timesheet; time entries missing timesheet id; bundle didn't save entries; entries not attached
+Asked as: entries not linked to timesheet; timesheet id on entries; submission failed partway; entries missing after submit
 
-After creating the time sheet, Turbo writes its ID (tsid) to every time entry of that user and week. All the changes happen in one transaction.
+Turbo writes the new time sheet's ID (tsid) to every time entry of that person and week. The whole submission runs in one transaction, so a failure leaves no time sheet and no linked entries.
 
-## Bundle responses
+## Success response
 
-Lines 225-237
+Lines 251-268
 
-Asked as: what does bundle message mean; bundle error message; success message timesheet; timesheet processed message
+Asked as: submit success message; what does submitted mean; routing details after submit; raw error text on submit
 
-Validation failures return the validation error, and approver failures return a message and a code. Other failures return the error text. On success Turbo shows "Time sheet processed successfully".
+On success Turbo replies "Time sheet processed successfully" and adds the routing details from submissionRouteResponse. Errors without a code return the raw error text.

@@ -1,300 +1,236 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/hooks/expenses.go","sha256":"b572134660d86ce5fcd5fe049a24562c03d70a18fe4c63f6ad1b12bfd27d28ed","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/hooks/expenses.go","sha256":"ddd9afd97b9a1c0ceff7c54f9da6a0f512f0c129ba62575e396e39a67d09e9b6","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/hooks/expenses.go
 
-## Expense needs a user
+## Expense must have an owner
 
 Lines 27-38
 
-Asked as: expense has no owner; expense missing staff member; cannot clean expense; no uid error
+Asked as: expense has no owner; no uid provided; expense missing owner; save refused owner missing
 
-Turbo refuses to clean an expense that has no uid (the staff member it belongs to). The error is "no uid provided in for expense record".
+When Turbo cleans an expense, it refuses the save if the expense has no uid (the owner). The error is "no uid provided in for expense record".
 
-## Expense without a PO gets a default kind
+## Expense without a PO gets its kind from the job
 
 Lines 53-57
 
-Asked as: expense kind missing; kind set automatically; no PO kind; which expenditure kind
+Asked as: why is expense kind wrong; kind changed automatically; cannot pick expense kind; capital or project kind
 
-When an expense has no purchase order, Turbo sets its kind itself. It uses the default for a job when the expense has a job, and the default for no job (capital) when it has none (DefaultExpenditureKindIDForJob).
+An expense with no purchase order gets its kind (kind) set by Turbo. The kind depends on whether the expense has a job: Capital with no job, Project with a job. The code uses utilities.DefaultExpenditureKindIDForJob for this. The user cannot choose the kind.
 
-## Bookkeeper-created expense uses creator as approver
+## Bookkeeper-created expense is approved by its creator
 
 Lines 59-64
 
-Asked as: bookkeeper submitting for someone; approver is me; creator not approver; book keeper claim error
+Asked as: bookkeeper expense approver; approver must have book_keeper; creator is required; bookkeeper creates expense for someone
 
-When a bookkeeper creates an expense on behalf of another person, the creator must hold the book_keeper claim. Turbo sets the approver (approver) to the creator. Without the claim Turbo refuses with 'the approver must have the book_keeper claim'. A missing creator gives 'creator is required'.
+When a bookkeeper creates an expense for another person, Turbo sets the approver (approver) to the creator. The creator must hold the book_keeper claim, or Turbo refuses with 'the approver must have the book_keeper claim'. The creator must be present, or Turbo says 'creator is required'.
 
-## Approver is the submitter's manager
+## Saving a draft clears reassigned_from
 
-Lines 65-67
+Lines 68-71
 
-Asked as: who approves my expense; wrong approver; no profile found; my manager not set
+Asked as: draft lost reassigned; reassigned from cleared; saving draft removed cover; draft reassignment reset
 
-On a normal expense, Turbo sets the approver to the manager on the submitter's profile. It refuses if there is no profile ("no profile found for uid").
+Each time Turbo saves a draft expense, it clears reassigned_from. Only the submit route sets it, when a blocked manager's cover receives the expense.
 
 ## Expense with a PO takes branch and currency from the PO
 
-Lines 69-104
+Lines 73-108
 
-Asked as: branch from purchase order; currency taken from PO; PO not found; PO missing branch
+Asked as: purchase order branch missing; expense takes PO currency; referenced purchase order not found; PO has no branch
 
-When an expense links a purchase order, Turbo sets the expense branch and currency from the PO. If the PO is not found, Turbo refuses with 'referenced purchase order not found'. If the PO has no branch, it refuses with 'referenced purchase order is missing a branch'.
+An expense linked to a PO gets the PO's branch and currency. Turbo refuses with 'referenced purchase order not found' when the PO cannot be found. Turbo refuses with 'referenced purchase order is missing a branch' when the PO has no branch.
 
 ## Expense without a PO takes branch from job or default branch
 
-Lines 105-154
+Lines 109-158
 
-Asked as: which branch for expense; job branch missing; no default branch; admin profile error
+Asked as: expense branch wrong; job missing branch; default branch not set; admin profile branch error
 
-When an expense has no PO but has a job, Turbo sets the branch from the job. It refuses with 'referenced job not found' or 'referenced job is missing a branch'. With no job, Turbo uses the default branch of the person's admin profile. It refuses with 'error looking up admin profile' if there is no profile. It refuses with 'your admin_profiles record is missing a default_branch' if the default branch is empty.
+An expense with no PO but with a job takes the job's branch. Turbo refuses with 'referenced job not found' or 'referenced job is missing a branch' if the job is missing or has no branch. An expense with no job takes the owner's default branch from the admin profile. Turbo refuses with 'your admin_profiles record is missing a default_branch' when none is set, and with 'error looking up admin profile' when the profile is missing.
 
-## Mileage expense needs valid vehicle insurance
+## Mileage expense needs valid personal vehicle insurance
 
-Lines 162-217
+Lines 166-221
 
-Asked as: mileage insurance expired; car insurance date; vehicle insurance not valid; cannot claim mileage
+Asked as: mileage insurance expired; vehicle insurance expiry; cannot claim mileage insurance; insurance date invalid mileage
 
-A Mileage expense needs a personal vehicle insurance expiry date on the admin profile. If it is empty, Turbo refuses with 'cannot submit mileage expense: personal vehicle insurance expiry must be updated with a valid date'. If the expense date is after the expiry date, Turbo refuses with 'cannot submit mileage expense: personal vehicle insurance expired on <date>'. An expense dated on the expiry day passes.
+Turbo refuses a mileage expense when the owner's personal_vehicle_insurance_expiry is empty: 'cannot submit mileage expense: personal vehicle insurance expiry must be updated with a valid date'. It refuses when the expense date is after the expiry date: 'cannot submit mileage expense: personal vehicle insurance expired on <date>'. An expense dated on the expiry day is accepted.
 
-## Mileage expense fails if expense rate record cannot load
+## Expense rate record failure blocks mileage expense
 
-Lines 219-231
+Lines 223-235
 
-Asked as: mileage rate record missing; cannot load rate; mileage save failing; rate record error
+Asked as: mileage rate error; expense rate record failed; cannot load mileage rate; rate record loading error
 
-When a Mileage expense is saved and Turbo cannot load the expense rate record for it, the save fails with 'error loading expense rate record'. This check runs after the insurance check and before the distance check.
+For a Mileage expense, Turbo loads the expense rate record (GetExpenseRateRecord) after the insurance check. If it cannot load the record, the save fails with 'error loading expense rate record'.
 
 ## Mileage distance must be a whole number
 
-Lines 233-248
+Lines 237-252
 
-Asked as: mileage decimal distance; distance not whole number; fractional miles error; distance must be whole
+Asked as: mileage decimal distance; distance not whole number; fractional miles refused; mileage kilometres decimal
 
-A Mileage expense refuses a distance that is not an integer, with 'distance must be an integer for mileage expenses'.
+Turbo refuses a mileage expense when the distance is not an integer: 'distance must be an integer for mileage expenses'.
 
 ## Mileage total is calculated and vendor cleared
 
-Lines 250-278
+Lines 254-282
 
-Asked as: mileage total wrong; how mileage is calculated; vendor removed mileage; mileage recalculated at commit
+Asked as: mileage amount wrong; mileage total calculated; vendor disappeared mileage; mileage recalculated at commit
 
-For Mileage expenses, Turbo calculates the total (total) with CalculateMileageTotal from the distance and the expense rate record, and clears the vendor. At commit, Turbo recalculates the mileage with the year's committed mileage.
+Turbo calculates the total of a mileage expense from the distance and the expense rate record (CalculateMileageTotal), and clears the vendor. At commit, Turbo recalculates the mileage using the year's committed mileage.
 
-## Personal reimbursement needs permission on admin profile
+## Personal reimbursement needs permission on the profile
 
-Lines 280-304
+Lines 284-308
 
-Asked as: cannot claim personal expense; personal reimbursement blocked; reimbursement not enabled; personal reimbursement permission
+Asked as: cannot claim personal reimbursement; personal reimbursement disabled; reimbursement not allowed profile; enable personal reimbursement
 
-A PersonalReimbursement expense is refused unless the admin profile has allow_personal_reimbursement turned on. The message is 'cannot submit personal reimbursement expense: personal reimbursement is not enabled for your profile'.
+Turbo refuses a PersonalReimbursement expense unless the owner's admin profile has allow_personal_reimbursement turned on: 'cannot submit personal reimbursement expense: personal reimbursement is not enabled for your profile'.
 
-## Allowance total and description are set automatically
+## Allowance total and description are calculated
 
-Lines 306-342
+Lines 310-346
 
-Asked as: allowance amount calculated; breakfast lunch dinner total; allowance description; allowance vendor cleared
+Asked as: allowance total wrong; breakfast lunch dinner allowance; allowance description changed; allowance vendor cleared
 
-For an Allowance expense, Turbo adds the rates of the chosen allowance types (Breakfast, Lunch, Dinner, Lodging) from the expense rate record to get the total. It sets the description to 'Allowance for ' followed by the types joined with commas, and clears the vendor.
+For an Allowance expense, Turbo sets the total to the sum of the rates of the chosen allowance types (Breakfast, Lunch, Dinner, Lodging) from the expense rate record. It sets the description to 'Allowance for ' followed by the types joined by commas. It clears the vendor.
 
-## Some payment types use home currency when there is no PO
+## Home currency for non-PO allowance, fuel card, mileage and reimbursement
 
-Lines 353-362
+Lines 357-366
 
-Asked as: wrong currency without PO; expense defaults to home currency; empty currency expense; home currency default
+Asked as: wrong currency allowance; fuel card currency home; mileage currency forced; blank currency expense
 
-Without a PO, Allowance, FuelCard, Mileage and PersonalReimbursement expenses get the home currency. Any expense with an empty currency also gets the home currency, if one exists.
+An expense with no PO and payment type Allowance, FuelCard, Mileage or PersonalReimbursement gets the home currency. An expense with a blank currency also gets the home currency.
 
 ## Expense currency must exist and have a rate
 
-Lines 364-385
+Lines 368-389
 
-Asked as: currency not found; foreign currency no rate; no exchange rate; currency error on expense
+Asked as: currency not found expense; no exchange rate foreign; foreign currency refused; currency missing rate
 
-Turbo refuses an expense whose currency is not found, with 'referenced currency not found'. It refuses a foreign currency with no exchange rate, with 'selected foreign currency is missing an exchange rate'.
+Turbo refuses an expense when its currency is not found ('referenced currency not found'). It also refuses a foreign currency with no positive exchange rate: 'selected foreign currency is missing an exchange rate'.
 
-## Settlement fields reset on every expense save
+## Settlement fields reset on every save
 
-Lines 387-398
+Lines 391-402
 
-Asked as: settled total changed; settler cleared on save; settled amount zero; settlement reset
+Asked as: settled total reset; settler cleared on save; settled amount zero; expense settlement reset
 
-On every save Turbo clears the settler and settled date. For a home-currency expense, it sets the settled total (settled_total) equal to the total. For a foreign-currency expense with payment type Expense, it leaves the settled total as it is. For other foreign-currency expenses, it sets the settled total to 0.
+On save, Turbo clears the settler and the settled date. For a home currency expense, it sets settled_total equal to the total. For a foreign currency expense with a payment type other than Expense, it sets settled_total to 0. For a foreign currency expense of type Expense, settled_total stays as it is.
 
-## Manager must be active and hold the tapr claim
+## Expense approver is the owner's manager by default
 
-Lines 402-469
+Lines 406-474
 
-Asked as: manager not active; manager lacks tapr; who is my approver; approver cannot be found
+Asked as: wrong approver expense; manager not active approver; approver missing tapr; no profile manager expense
 
-For a regular expense, the approver is the manager on the submitter's profile. Turbo refuses if no profile is found ('no profile found for uid'). It refuses if the manager is not active ('your manager must be an active user to create expenses'). It refuses if the manager lacks the tapr claim ('the approver must have the tapr claim').
+When a person saves an expense, Turbo sets its approver to the manager on the owner's profile. Turbo refuses with 'your manager must be an active user to create expenses' when that manager is not an active user. Turbo refuses with 'the approver must have the tapr claim' when the manager lacks the tapr claim. Turbo also refuses when the owner has no profile.
 
-## Bookkeeper-created expense must have an approver with bookkeeper claim
+## Bookkeeper creating an expense for another person
 
-Lines 472-503
+Lines 509-577
 
-Asked as: bookkeeper approver missing; creator required error; approver needs book keeper; bookkeeper expense approver
+Asked as: bookkeeper charge other person; create expense for PO owner; OnAccount corporate card bookkeeper; bookkeeper own PO refused
 
-When a bookkeeper creates an expense for another person, Turbo checks that the creator is set and holds the bookkeeper claim (book_keeper). It refuses with 'creator is required' or 'the approver must have the book_keeper claim'.
+A bookkeeper may create an expense for the owner of a PO, with these rules. A PO is required ('purchase order is required for bookkeeper-created expenses'). The creator must hold the book_keeper claim. The PO must be Active, have a po_number and have an owner. The PO must not be the creator's own ('same-user purchase orders must use the regular expense flow'). The expense uid must match the PO owner. The payment type must be OnAccount or CorporateCreditCard ('bookkeeper-created expenses must be OnAccount or CorporateCreditCard').
 
-## Bookkeeper creating for others needs a PO
+## Bookkeeper expense needs a purchase order
 
-Lines 505-534
+Lines 509-518
 
-Asked as: bookkeeper must link PO; expense for someone else; uid not matching user; bookkeeper PO needed
+Asked as: expense for another user; bookkeeper needs PO; create expense on behalf; no PO for other person
 
-A bookkeeper who creates an expense for another person must link a PO, or Turbo refuses with 'purchase order is required for bookkeeper-created expenses'. The creator must hold the book_keeper claim. Otherwise Turbo says 'uid must be equal to the authenticated user's id'.
+When a person creates an expense for another user (the bookkeeper path), a purchase order is required. Without one, Turbo refuses with 'purchase order is required for bookkeeper-created expenses'.
 
-## Bookkeeper expense PO and payment rules
+## Expense saving requires sign-in
 
-Lines 536-572
+Lines 589-600
 
-Asked as: bookkeeper PO not active; PO owner mismatch; payment type not allowed; own PO bookkeeper
+Asked as: cannot save expense signed out; expense save not logged in; authentication required expense; session missing save
 
-For a bookkeeper-created expense, the PO must be Active ('purchase order must be active'), must have a po number ('purchase order must have a po number'), and must have an owner. The expense uid must match the PO owner ('uid must match the purchase order owner'). The payment type must be OnAccount or CorporateCreditCard ('bookkeeper-created expenses must be OnAccount or CorporateCreditCard'). If the PO belongs to the bookkeeper, Turbo refuses with 'same-user purchase orders must use the regular expense flow'.
+Turbo refuses to save an expense when nobody is signed in: 'authentication is required'.
 
-## Expense saving needs sign-in and the editing switch
+## Expense PO must exist
 
-Lines 579-596
+Lines 606-621
 
-Asked as: cannot save expense; not signed in expense; expense editing disabled; authentication required expense
+Asked as: expense PO not found; linked order missing; purchase order gone expense; PO reference broken
 
-Turbo checks whether expense editing is allowed before it processes an expense (checkExpensesEditing). It refuses an unauthenticated request with 'authentication is required'.
+Turbo refuses an expense whose linked purchase order is not found: 'purchase order not found'.
 
-## Referenced PO must exist
+## Only the creator can edit an expense, and uid and creator are fixed
 
-Lines 602-617
+Lines 626-695
 
-Asked as: PO does not exist; wrong purchase order number; missing PO reference; purchase order not found
+Asked as: cannot edit someone else's expense; change expense owner; uid locked expense; creator changed refused
 
-When an expense names a purchase order that does not exist, Turbo refuses with 'purchase order not found'.
-
-## Creating an expense for another user is bookkeeper-only
-
-Lines 622-632
-
-Asked as: submit expense for colleague; create expense for someone; bookkeeper on behalf; who is the creator
-
-On create, Turbo sets the creator (creator) to the signed-in user. If the expense uid is not the signed-in user, Turbo runs the bookkeeper on-behalf checks, and the creator becomes the approver. If the uid is the user's own, the expense follows the normal manager approval, even for a bookkeeper using their own PO.
-
-## Only the creator can edit an expense
-
-Lines 634-691
-
-Asked as: cannot edit someone else's expense; change expense owner; edit expense as bookkeeper; creator changed error
-
-On update, only the creator can edit an expense. Anyone else is refused with 'only the creator can edit this expense'. The uid cannot change ('uid cannot be changed'). The creator cannot change ('creator cannot be changed'). If the creator differs from the uid, the bookkeeper checks run again.
+On creation, Turbo sets the creator to the signed-in person. A person may create an expense for another uid only as a bookkeeper. On update, only the creator may edit: 'only the creator can edit this expense'. Turbo refuses a change of uid ('uid cannot be changed') or of creator ('creator cannot be changed').
 
 ## Submitted expenses cannot be edited
 
-Lines 693-719
+Lines 697-723
 
-Asked as: edit submitted expense; locked expense cannot change; submitted expense locked; change after submit
+Asked as: cannot change submitted expense; edit submitted expense; recall expense to edit; locked after submit
 
-Turbo refuses to edit a submitted expense, with 'cannot edit submitted expense'. The check covers both the stored record and the request.
+Turbo refuses to edit an expense that is already submitted, or one saved as submitted: 'cannot edit submitted expense'. The person must recall it first.
 
-## Expense division must be active and branch usable
+## Expense division must be active
 
-Lines 726-733
+Lines 730-737
 
-Asked as: expense division inactive; branch not allowed expense; cannot use branch; division not active
+Asked as: division inactive expense; branch access expense denied; cannot use branch expense; inactive division error
 
-After cleaning, Turbo checks that the expense division is active. It also checks that the user may use the expense's branch (EnsureUserCanUseRecordBranch).
+Turbo checks that the division of an expense is active (EnsureActiveDivision) and that the signed-in person may use the expense's branch (EnsureUserCanUseRecordBranch).
 
-## Attachment upload is read and its file name normalized
+## Explicit attachment removal
 
-Lines 749-768
+Lines 778-784
 
-Asked as: upload receipt; attach file to expense; attachment not uploading; file name problem
+Asked as: remove receipt attachment; delete expense attachment; clear receipt file; attachment removal empty
 
-Turbo reads the upload from the 'attachment' field of the request, from the body or a multipart form. It then normalizes the pending file name. An expense keeps its files on a linked document, not on the expense itself.
-
-## Source expense can be set from request to reuse an attachment
-
-Lines 769-773
-
-Asked as: reuse receipt from expense; copy attachment from expense; source expense blank; link earlier expense
-
-When the request has a non-blank 'source_expense', Turbo sets it on the expense. A blank value is ignored.
-
-## Empty attachment field removes the attachment
-
-Lines 774-780
-
-Asked as: remove receipt; delete attachment; clear attachment field; take off receipt
-
-When the request sends a blank 'attachment' with no uploaded file and no source expense, Turbo treats it as an explicit removal. It clears the linked attachment document (attachment_document).
-
-## Edits keep the original attachment document and missing reason
-
-Lines 781-788
-
-Asked as: attachment lost on edit; receipt disappears when editing; missing reason reset; keep receipt when updating
-
-On an update, Turbo remembers the stored attachment document and the attachment missing reason. It restores them unless the attachment is replaced or removed.
+An empty attachment value removes the attachment document, but only when no file is uploaded and no source_expense is set.
 
 ## Expense kind comes from its PO
 
-Lines 798-803
+Lines 802-807
 
-Asked as: cannot change expense kind; kind taken from PO; expense kind wrong; kind locked by PO
+Asked as: expense kind from PO; kind follows purchase order; cannot change kind PO; PO kind applied
 
-When an expense has a PO, it takes its kind from the PO's kind (NormalizeExpenditureKindID, with the PO's job). The user cannot choose a different one.
+When an expense has a PO, Turbo sets its kind from the PO's kind, normalized by whether the PO has a job. The user cannot change it.
 
-## Expense PO must be active
+## Expense PO must be Active
 
-Lines 805-816
+Lines 809-814
 
-Asked as: PO is closed; inactive purchase order; cannot use closed PO; PO not active expense
+Asked as: PO not active expense; purchase order closed; PO inactive can't attach; expense PO must be live
 
-Turbo refuses an expense against a PO whose status is not Active, with 'purchase order must be active'. Anyone may submit an expense against any active PO, if the other rules pass.
+Turbo refuses an expense whose PO is not Active: 'purchase order must be active'.
 
-## Cumulative PO total excludes the expense being edited
+## Cumulative PO total excludes this expense's stored total
 
-Lines 818-842
+Lines 822-846
 
-Asked as: cumulative PO total wrong; PO running total; cumulative total error; double counted expense total
+Asked as: cumulative PO total wrong; PO total double counted; cumulative purchase order limit; PO sum old expense
 
-For a Cumulative PO, Turbo adds this expense's total to the sum of the other expenses on the PO. When it updates an expense, the stored copy of that expense is left out of the sum. If the sum fails, Turbo says 'error calculating cumulative total'.
+For a Cumulative PO, Turbo adds up the totals of the other expenses on the PO, and passes the sum to validation. On an update, it leaves out this expense's stored total, so the old total is not counted twice.
 
-## Payables admin claim is checked before validation
+## Attachment document is server-managed
 
-Lines 844-857
+Lines 863-871
 
-Asked as: payables admin check; payables admin error; payables claim failed; validation claim error
+Asked as: attachment ignored on save; client attachment dropped; missing reason attachment cleared; attachment server controlled
 
-Before validating an expense, Turbo checks whether the user holds the payables admin claim (payables_admin). It passes the result to the validation. If the check fails, the save fails with 'error checking payables_admin claim'.
-
-## Attachment document is managed by Turbo
-
-Lines 859-867
-
-Asked as: attachment document client value; receipt flag wrong; new expense receipt reset; attachment checks failing
-
-A new expense, or one with the attachment explicitly removed, starts with no attachment document and no missing-receipt reason. On an update without removal, these keep their stored values. A document value sent by the client cannot satisfy the attachment checks.
-
-## Bookkeeper claim is checked after validation
-
-Lines 874-886
-
-Asked as: book keeper check error; bookkeeper claim failing; attachment changed by bookkeeper; bookkeeper claim after validation
-
-After the expense passes validation, Turbo checks whether the user holds the bookkeeper claim (book_keeper). If the check fails, the save fails with 'error checking book_keeper claim'. The result affects how the attachment document is resolved.
+Turbo ignores a client-supplied attachment_document and attachment_missing_reason. On a new expense, or when the attachment is removed on purpose, it clears both. On other updates it keeps the stored values.
 
 ## Attachment handling by payment type and intent
 
-Lines 888-909
+Lines 892-913
 
-Asked as: receipt rules by payment type; no receipt needed; missing receipt reason cleared; receipt kept or removed
+Asked as: receipt not needed payment type; attachment kept on update; upload receipt expense; attachment cleared payment type
 
-Payment types that skip attachments never keep a document or a missing reason. An explicit empty attachment with no new file and no source expense removes the document and the reason. A new file or a source expense links a document and clears the missing reason. Otherwise an update keeps the original document, and a new expense has none.
-
-## Expense of a type with no attachment never keeps a document
-
-Lines 889-894
-
-Asked as: receipt on card expense; no attachment payment type; document removed automatically; skip receipt payment
-
-For payment types that skip attachments (expensePaymentTypeSkipsAttachment), Turbo clears the attachment document and the attachment missing reason. The expense accepts no document relation.
+For payment types that skip attachments, Turbo clears the document and the missing reason. Removing the attachment on purpose clears both. A new file or a source_expense links a document. With no attachment input, an update keeps the original document and a new expense gets none.

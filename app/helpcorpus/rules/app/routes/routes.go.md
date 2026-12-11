@@ -1,132 +1,292 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/routes.go","sha256":"4202f12d57f3c5118cd4bcf2c28424f0e24d331ffc33956087c7154a5f3895cc","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/routes.go","sha256":"c92b18d36801ef725635c33996b494d9275c27ab9ec9490c328627e96c98a558","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/routes.go
 
-## Expenses, purchase orders and vendors refuse changes when expenses editing is off
+## Expenses, purchase orders and vendors blocked when expenses editing is off
 
 Lines 14-31
 
-Asked as: expenses read only; cannot edit expenses; purchase orders locked; vendor changes blocked; expenses editing disabled
+Asked as: editing turned off; can't edit expenses; expenses feature flag off; purchase order action blocked; expenses editing disabled error
 
-When the expenses editing feature flag is off, requireExpensesEditing refuses any action on the expenses, purchase_orders or vendors collections. Turbo shows the message from ErrExpensesEditingDisabled. Other collections pass this check.
+When the expenses editing feature flag is off, Turbo refuses actions on expenses, purchase orders and vendors with the message from ErrExpensesEditingDisabled. Other collections skip this check. The check is applied here to the purchase order approve, reject, cancel, close, make cumulative, revise and group create/preview routes.
 
-## Time editing refuses changes when time editing is off
+## Time editing refused when time feature flag is off
 
 Lines 33-43
 
-Asked as: cannot edit timesheet; time editing locked; time changes blocked; timesheets read only; time editing disabled
+Asked as: can't edit timesheets; time editing locked; time changes blocked; time feature flag off; timesheet edits not allowed
 
-When the time editing feature flag is off, requireTimeEditing refuses the action. Turbo shows the message from ErrTimeEditingDisabled.
+When the time editing feature flag is off, Turbo refuses with the message from ErrTimeEditingDisabled. This helper is defined here but is not applied to any route in this file.
 
 ## Reports need the report claim
 
 Lines 45-54
 
-Asked as: cannot open report; report access denied; not allowed to view reports; report permission missing; no access to reports
+Asked as: can't open reports; report access denied; not authorized to view this report; no permission for payroll report; reports locked for me
 
-A person without the report claim cannot open a report. Turbo shows "you are not authorized to view this report".
+A person without the report claim cannot use any /api/reports report (payroll, weekly time, expense, receipts, payables spreadsheet, branch mismatches, active jobs). Turbo refuses with "you are not authorized to view this report".
 
-## KPI reports need the kpi claim
+## KPI reports need the KPI claim
 
 Lines 56-65
 
-Asked as: kpi report denied; cannot see kpi reports; kpi access missing; kpi not authorized; kpi permission needed
+Asked as: KPI report not allowed; can't see KPI reports; KPI access denied; no KPI permission; KPI reports blocked
 
-A person without the kpi claim cannot open a KPI report. Turbo shows "you are not authorized to view KPI reports".
+A person without the kpi claim cannot view KPI reports such as the employee branch hours report. Turbo refuses with "you are not authorized to view KPI reports".
 
-## Turbo checks the expenditure kinds configuration at startup
+## Turbo refuses to start with invalid expenditure kinds config
 
-Lines 89-91
+Lines 88-91
 
-Asked as: server won't start; expenditure kinds error; startup config failed; server fails to boot; expenditure config invalid
+Asked as: server won't start; expenditure kinds config error; turbo fails to boot; startup validation failed; config check stops server
 
-When the server starts, Turbo validates the expenditure kinds configuration (ValidateExpenditureKindsConfig). If the check fails, the server does not start.
+When Turbo starts serving, it validates the expenditure kinds configuration. If the check fails, the server does not start.
 
 ## Version endpoint is public
 
 Lines 93-105
 
-Asked as: app version without login; version number check; build number endpoint; which version is running; git commit id
+Asked as: api version without login; app version endpoint; what version is turbo; build number check; git commit of build
 
-Anyone can call /api/version without signing in. It returns the app name, version, build, full version, git commit, short git commit, git branch and build time.
+Anyone can read /api/version without signing in. It returns the app name, version, build, full version, git commit, git branch and build time.
 
-## Signed-in users only for most Turbo routes
+## Most Turbo API routes require sign-in
 
-Lines 107-463
+Lines 107-139
 
-Asked as: need to sign in; login required for routes; anonymous access blocked; not logged in error; unauthenticated request denied
+Asked as: api needs login; unauthorized api call; not signed in api; api returns 401; api access without sign in
 
-The time sheet, expense, expense uncommit request, absorb proposal, absorb suggestion, absorb history, time amendment, time entry, user, nav, admin profile, purchase order, client, vendor, job, WIP, report, stats, machine secret, attachment audit, currency, rate sheet, claim and work record routes require a signed-in user. The legacy export and radiator routes use machine secrets instead.
+Time sheet, expense, purchase order, client, vendor, job, report, rate sheet, claim, currency and other routes require a signed-in user. The legacy export routes and radiator routes are exceptions: they use machine secrets instead of user sign-in.
 
-## Committers commit time sheets, time amendments and expenses
+## Time sheet actions available
 
-Lines 115-117
+Lines 109-117
 
-Asked as: who can commit; commit timesheet permission; undo commit; withdraw expense commit; request uncommit approval
+Asked as: bundle my timesheet; unbundle timesheet; recall a timesheet; copy timesheet to next week; commit or uncommit timesheet
 
-Committing runs through one route for time sheets, time amendments and expenses. Uncommit is available for time sheets and expenses. Expenses also have uncommit requests that others can approve, decline or cancel.
+Signed-in users can bundle a time sheet for a week, unbundle (recall) it, copy its entries to next week, approve, reject, commit and uncommit it. Commit and uncommit are exposed on the time sheet and time amendment routes (time amendments can only be committed here).
 
-## Time sheet tallies come in four views
-
-Lines 120-123
-
-Asked as: timesheet totals; timesheet counts by status; my sheets summary; pending approval count; shared timesheets count
-
-The time sheet tallies cover the user's own sheets, pending approvals, approved sheets, and sheets shared for review.
-
-## Time sheet tracking is for report holders
-
-Lines 124-131
-
-Asked as: missing timesheets list; timesheet tracking; exclude user from missing sheets; ignore missing timesheet; timesheet exception for week
-
-The time sheet tracking routes are for report holders. They cover counts, a week list, and the missing, ignored and not expected lists. A person can add or remove a missing time sheet exception for a user in a given week.
-
-## Legacy exports use machine secrets, not a user sign-in
+## Legacy export uses machine secrets
 
 Lines 133-136
 
-Asked as: export without login; machine secret export; automated timesheet export; legacy export access; scheduled export key
+Asked as: legacy export without login; export api secret; export with machine secret; legacy export no sign in; export authentication failing
 
-The legacy export routes for time sheets, jobs and expenses do not use user sign-in. They use their own authorization with machine_secrets.
+The legacy export of time sheets, jobs and expenses does not need a user sign-in. It uses custom authentication with machine secrets.
+
+## Expense workflow actions available
+
+Lines 157-172
+
+Asked as: submit my expense; recall expense; copy expense to tomorrow; request expense uncommit; settle or clear expense; missing attachment hash
+
+An expense can be created, updated, submitted, recalled, copied to tomorrow, approved, rejected, committed and uncommitted. A person can also request an uncommit, settle or clear the settlement of an expense, and audit, replace or mark missing its attachment hash.
+
+## Expense tracking and commit queue routes
+
+Lines 173-182
+
+Asked as: expense commit queue; unsettled expenses list; expense tracking counts; settled expenses list; who can settle expenses
+
+Signed-in users reach the expense tracking counts, the org-wide expense commit queue, the unsettled and settled expense lists, and the tracking list by committed week ending. Settling an expense (settle) and clearing its settlement (clear_settlement) are separate actions. This file shows no claim check for them, so the handlers decide who may use them.
+
+## Expense reimbursements by pay period
+
+Lines 183-185
+
+Asked as: expenses repaid on payroll; my reimbursements; expenses by pay period; pay period ending expenses; expenses paid per payroll
+
+A signed-in user can list their own expenses repaid on payroll, grouped by pay period, and open one pay period by its ending date (payPeriodEnding). The routes need sign-in only.
+
+## Expense uncommit request routes
+
+Lines 187-193
+
+Asked as: uncommit requests list; approve uncommit in bulk; decline uncommit request; cancel uncommit request; uncommit reasons
+
+Signed-in users can list expense uncommit requests and the uncommit reasons. They can also approve requests in bulk, decline one request, or cancel one request. These routes need sign-in only. The handlers decide who may approve, decline or cancel.
+
+## Absorb proposals open to everyone, review by absorb holders
+
+Lines 195-203
+
+Asked as: propose duplicate merge; withdraw absorb proposal; decline absorb proposal; suggest merging duplicates; who reviews absorb proposals
+
+Any signed-in person can propose an absorb of duplicates. Staff with absorb access review proposals: they decline them, while the proposer can withdraw. Absorb of clients, contacts, vendors and rate sheets, and undoing an absorb, have their own routes.
+
+## Absorb suggestions and absorb history routes
+
+Lines 205-217
+
+Asked as: probable duplicate clients; dismiss duplicate suggestion; absorb history; absorb retention days; duplicate vendor suggestions
+
+Absorb suggestions (probable duplicate clients and vendors) are listed per collection and can be dismissed. They are meant for absorb holders. Absorb history lists committed absorbs and is kept for ABSORB_HISTORY_RETENTION_DAYS. The routes need sign-in, and the handlers check the absorb access.
+
+## Time amendment commit route
+
+Lines 219-221
+
+Asked as: commit time amendment; amendment commit; approve time amendment; commit an amendment
+
+A time amendment is committed through its own commit action for signed-in users. It uses the same commit handler as time sheets and expenses.
+
+## Time entry, user defaults and navigation badge routes
+
+Lines 223-235
+
+Asked as: download my time csv; copy time entry tomorrow; my user defaults; navigation badges; export my time entries
+
+Signed-in users can copy a time entry to tomorrow and download their own time entries as CSV. They can read their user defaults and their navigation badges.
+
+## Admin profile routes
+
+Lines 237-247
+
+Asked as: admin profile save; toggle identity active; clear authorized provider; identity list admin; save profile with claims
+
+Signed-in users reach the admin profile routes: the identity list, the active toggle targets, save with claims, limited save, set active, identity read and save, and clearing an authorized provider. The handlers decide who may use each one.
+
+## Purchase order read routes
+
+Lines 249-262
+
+Asked as: list pending purchase orders; search purchase orders; PO close blockers; approval limits list; see PO expenses
+
+Signed-in users can list pending and visible purchase orders, search them, and see a PO's expenses and close blockers. They can list approvers, second approvers, approval limits and PO groups. Reading does not need expenses editing to be on.
 
 ## Purchase order changes need expenses editing on
 
-Lines 259-281
+Lines 264-285
 
-Asked as: cannot approve po; po approval blocked; cannot close purchase order; po changes locked; cannot revise po
+Asked as: approve purchase order; close a PO; revise purchase order; make PO cumulative; create PO group
 
-These purchase order actions are refused when the expenses editing flag is off: approve, reject, cancel, close, make cumulative, revise, and previewing or creating a PO group. Viewing, searching and listing POs still work. The legacy PO create and edit routes are outside this check.
+The purchase order approve, reject, cancel, close, make-cumulative, revise, group preview and group create actions require a signed-in user and the expenses editing flag to be on. Reading purchase orders (pending, visible, search, groups) does not use this flag check. The legacy purchase order routes do not use this flag check either.
 
-## WIP reports come in three modes
+## Legacy purchase order routes skip the editing flag
 
-Lines 350-354
+Lines 282-286
 
-Asked as: wip report views; work in progress report; wip by branch; wip by division; my wip report
+Asked as: legacy purchase order edit; create legacy PO; update legacy PO; old PO form; legacy PO ignores editing flag
 
-The WIP report has three routes: my, branch and division.
+A signed-in user can open a legacy PO for edit, create one and update one. The expenses editing check from lines 264-272 does not guard these routes. This file shows no other check.
 
-## Report routes check the report claim
+## Client routes
 
-Lines 356-375
+Lines 288-299
 
-Asked as: payroll report denied; weekly report access; receipts report blocked; payables report not showing; branch mismatch report access
+Asked as: list clients; client notes; replace invoicing profile; absorb clients; contact usage check
 
-Every route under /api/reports requires the report claim. This covers payroll, weekly, receipts and payables reports, the time entry branch mismatches report, and the active jobs report.
+Signed-in users can list clients, read notes, time divisions and rate sheets, and check the usage of a contact or invoicing profile. They can replace an invoicing profile, absorb clients and undo an absorb. The handlers decide who may do each.
 
-## KPI report routes check the kpi claim
+## Client contact absorb routes
 
-Lines 377-385
+Lines 301-304
 
-Asked as: employee branch hours denied; kpi employee hours; kpi branch report access; employee hours report blocked
+Asked as: merge client contacts; absorb a contact; undo contact merge; contact absorb access
 
-The employee branch hours report under /api/kpi/reports requires the kpi claim.
+A signed-in user can absorb client contacts into a target and undo an absorb. The handlers check the absorb access.
 
-## Branch hours report checks access for the requested branch
+## Vendor routes
 
-Lines 387-395
+Lines 306-313
 
-Asked as: branch hours forbidden; cannot see branch hours; branch hours access denied; hours for other branch; branch report permission
+Asked as: change vendor currency; vendor default currency; absorb vendors; merge vendors; undo vendor merge
 
-The branch hours report runs requireBranchHoursAccess with the branch query parameter before it returns data. The rule for that check is in another file.
+Signed-in users can list vendors, set a vendor's default currency, absorb vendors and undo an absorb. These vendor routes do not use the expenses editing check from this file.
+
+## Job routes
+
+Lines 318-353
+
+Asked as: create a job; job WIP details; close a job; adopt subjobs; change job client
+
+Signed-in users reach the job routes: create, upsert, details, notes, time, staff, division, expense and PO summaries, WIP, rate sheets, set status, set number, change client, adopt subjobs, close and validate proposal. This file checks only sign-in, so the handlers decide who may do each.
+
+## WIP reports by mode
+
+Lines 355-359
+
+Asked as: WIP report my jobs; WIP by branch; WIP by division; WIP report modes
+
+Signed-in users can open the WIP report in three modes: my, branch and division.
+
+## Report routes need report claim
+
+Lines 361-380
+
+Asked as: payables spreadsheet access; receipts report permission; active jobs report access; reports route forbidden; branch mismatch report access
+
+Every route under /api/reports needs the report claim. This includes payroll, weekly time and expense reports, receipts, payables spreadsheets, branch mismatches and active jobs. Without the claim Turbo refuses with "you are not authorized to view this report".
+
+## Employee branch hours KPI report
+
+Lines 382-390
+
+Asked as: employee branch hours report; branch hours KPI; employee hours by branch; KPI reports path
+
+The employee branch hours report is under /api/kpi/reports. It needs the KPI claim. Without it Turbo refuses with "you are not authorized to view KPI reports".
+
+## Branch hours report has its own access check
+
+Lines 392-400
+
+Asked as: branch hours access denied; can't see branch hours; branch query parameter; branch hours permission
+
+The branch hours report requires sign-in and passes the requested branch (the "branch" query parameter) to requireBranchHoursAccess before it runs. The rule for who passes is in another file.
+
+## Machine secrets and stats routes
+
+Lines 407-411
+
+Asked as: list machine secrets; create machine secret; machine secret admin only; stats routes access
+
+Machine secrets can be listed and created through /api/machine_secrets, which the comment says is for admins only. The check itself is not in this file.
+
+## Attachment audit routes
+
+Lines 413-420
+
+Asked as: attachment audit; delete orphan attachments; missing attachments csv; refresh attachment audit; orphaned attachments report
+
+Signed-in users reach the attachment audit routes: list targets, view a run, refresh, delete orphans, and download the missing and orphaned CSV reports. The handlers decide who may use them.
+
+## Currency routes
+
+Lines 422-428
+
+Asked as: reload exchange rates; currency backfill; delete a currency; currency init status; list currencies
+
+Signed-in users can list currencies, see the init status, reload rates, start a backfill and delete a currency. The handlers decide who may do each.
+
+## Rate sheet routes and who may use them
+
+Lines 430-449
+
+Asked as: rate sheet rollout; delete rate sheet; activate rate sheet; compare rate sheets; who can roll out rates
+
+Rate sheet routes cover create, compare, activate, deactivate, rename, rollout, delete and absorb. The comments say a job claim is required, delete is for admins on an inactive sheet that nothing uses, and rollout is for admins. The checks themselves are in other files.
+
+## Claims management routes
+
+Lines 451-457
+
+Asked as: bulk assign claim; list assignable users; claim detail admin; give someone a claim; list claims
+
+Signed-in users can list claims, list assignable users, and bulk assign a claim. The comment says the claim detail route needs the admin claim.
+
+## Work record routes
+
+Lines 459-462
+
+Asked as: list work records; open work record; work record by ID; find work record
+
+Signed-in users can list work records and open one by its work record ID.
+
+## Rate sheet entry update needs admin claim
+
+Lines 464-467
+
+Asked as: edit rate sheet entry; update rate entry; change a rate sheet rate; rate entry admin only
+
+Updating a rate sheet entry is a PUT route for signed-in users. A comment says it needs the admin claim. The handler enforces this.

@@ -1,44 +1,52 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/hooks/profiles.go","sha256":"8892fc9feef12da5a6fcb1450e0c9d3524d4563785ca4032b0160302be1f9e60","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/hooks/profiles.go","sha256":"be078412170f70c3c80a43fe5bea8b7c752b0123604bbe07f3c4ae5ae469f52a","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/hooks/profiles.go
 
-## Profile default division must be an active division
+## Block submission fields cannot be written through the profile API
 
-Lines 12-18
+Lines 11-42
 
-Asked as: default division inactive; can't save profile division; division not active error; wrong default division
+Asked as: cannot change submission block; block submissions field locked; use submission block controls; profile api won't save cover; do not accept submissions error
 
-When a profile is created or updated, Turbo checks the default division (default_division) with EnsureActiveDivision. If the check fails, Turbo rejects the save with the error from that check. The exact rule and message live in EnsureActiveDivision, which is not in this file.
+Turbo refuses a profile create or update that sets or changes a block submissions field (do_not_accept_submissions, cover, block_set_by, block_set, cover_set_by, cover_set, block_notice_sent). The message is "use the submission block controls to change this". These fields change only through the submission block route.
+
+## Profile must have an active default division
+
+Lines 64-70
+
+Asked as: default division inactive; profile default division error; can't save default division; division not active profile; default_division refused
+
+When a profile is created or updated, Turbo checks the default division (default_division) with EnsureActiveDivision. A refusal is reported on the default_division field. The exact test and message are in EnsureActiveDivision, which is in another file.
 
 ## Profile manager must be an active user
 
-Lines 23-34
+Lines 75-87
 
-Asked as: manager not active; manager is inactive; can't set manager; manager account disabled
+Asked as: profile manager not active; manager must be active user; set manager fails; manager user inactive error; can't assign profile manager
 
-When a profile has a manager, Turbo checks that the manager is an active user. If not, it refuses the save with "manager must be an active user" (manager_not_active). A profile with no manager skips this check.
+When a profile is saved with a manager, Turbo refuses it if the manager is not an active user. The message is "manager must be an active user". A profile with no manager skips this check.
 
 ## Profile manager must hold the tapr claim
 
-Lines 36-45
+Lines 88-97
 
-Asked as: manager missing tapr; manager no tapr access; tapr claim manager; can't pick this manager
+Asked as: manager missing tapr; manager no tapr claim; tapr permission manager error; manager can't be assigned profile; manager lacks tapr
 
-When a profile has a manager, the manager must have the tapr claim. Otherwise Turbo refuses the save with "manager must have tapr claim" (invalid_manager). The active check runs first, so an inactive manager gets the not-active message.
+When a profile is saved with a manager, the manager must have the tapr claim. Otherwise Turbo refuses with "manager must have tapr claim". The active check runs before the claim check.
 
-## Profile alternate manager must be an active user
+## Alternate manager must be an active user
 
-Lines 47-58
+Lines 99-110
 
-Asked as: alternate manager inactive; backup manager not active; alt manager can't save; second manager disabled
+Asked as: alternate manager inactive; backup manager not active; alternate manager save error; alternate manager user disabled; can't set alternate manager
 
-When a profile has an alternate manager (alternate_manager), that person must be an active user. Otherwise Turbo refuses the save with "alternate manager must be an active user" (alternate_manager_not_active). The alternate manager is optional, and an empty value skips the checks.
+When a profile is saved with an alternate manager (alternate_manager), Turbo refuses it if that person is not an active user. The message is "alternate manager must be an active user". A profile with no alternate manager skips this check.
 
-## Profile alternate manager must hold the tapr claim
+## Alternate manager must hold the tapr claim
 
-Lines 60-69
+Lines 112-121
 
-Asked as: backup manager no tapr; alternate manager claim; alt manager lacks access; second manager tapr error
+Asked as: alternate manager no tapr; backup manager tapr claim; alternate manager permission error; alternate manager lacks tapr; second manager tapr missing
 
-When a profile has an alternate manager, that person must have the tapr claim. Otherwise Turbo refuses the save with "alternate manager must have tapr claim" (invalid_alternate_manager). This check runs after the active check.
+When a profile is saved with an alternate manager, that person must have the tapr claim. Otherwise Turbo refuses with "alternate manager must have tapr claim".

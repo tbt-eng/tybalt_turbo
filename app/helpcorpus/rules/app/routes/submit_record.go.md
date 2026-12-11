@@ -1,100 +1,108 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/submit_record.go","sha256":"7ce44c00d9d8f46a055172aa3d56175dc8523d9c429cc855fa59e854a7a4b725","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/submit_record.go","sha256":"e10090b5893060ea68941b9e3e29e6c854a28904f12eeee7fb086a27b5bf2ecd","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/submit_record.go
 
-## Only the owner can submit a time sheet or expense
+## Submitting depends on expense editing being enabled
 
-Lines 45-57
+Lines 27-29
 
-Asked as: not authorized to submit; submit someone else's timesheet; can't submit my colleague's expense; 403 submit record; wrong owner submit
+Asked as: expense editing disabled; cannot submit expenses; expenses editing turned off; submit button not working
 
-Turbo refuses to submit a record unless the caller owns it, and answers "you are not authorized to submit this record" (403). For a time sheet the owner is the person in uid. For an expense the owner is the person in creator.
+Before any submission, Turbo calls requireExpensesEditing for the collection. If that check returns an error, the submission stops with that error. The rule of that check is in another file.
 
-## A submitted record cannot be submitted again
+## Submitting a record that does not exist is refused
 
-Lines 59-66
+Lines 41-48
 
-Asked as: submitted twice; already submitted; submit button greyed out; resubmit timesheet; sent it again
+Asked as: record not found; submit missing record; wrong record id; error fetching record
 
-When a record is already submitted, Turbo refuses with "this record is already submitted" (400).
+When no record has the given ID in the collection, Turbo refuses the submission. The message starts with 'error fetching record:' and ends with the lookup error.
 
-## Rejected records cannot be submitted
+## Only the record's owner can submit it
 
-Lines 68-75
+Lines 50-62
 
-Asked as: rejected can't submit; resubmit rejected expense; rejected timesheet won't submit; fix and resubmit rejected
+Asked as: submit someone else's record; not my timesheet; cannot submit colleague's expense; not authorized to submit
 
-When a record has a rejected date, Turbo refuses to submit it and answers "rejected records cannot be submitted" (400).
+Turbo refuses a submit when the person is not the owner of the record. The message is "you are not authorized to submit this record". Turbo checks the creator (creator) on an expense and the owner (uid) on any other record, such as a time sheet.
 
-## Submit checks that the linked purchase order is active
+## Already submitted record cannot be submitted again
 
-Lines 77-83
+Lines 64-71
 
-Asked as: purchase order not active; PO closed can't submit; linked PO invalid; submit fails because of PO; purchase order lookup error
+Asked as: submitted twice; already sent; submit again; resubmit timesheet
 
-Before submitting, Turbo checks the purchase order on the record with validateExpensePurchaseOrderIsActive. A failed check returns 400 with that check's own error. A failed purchase order lookup (purchase_order_lookup_error) returns 500. The exact rules for an active PO are in another file.
+When a time sheet or expense is already submitted, Turbo refuses to submit it again. The message is 'this record is already submitted'.
 
-## Expense submit needs a valid currency
+## Rejected record cannot be submitted
 
-Lines 85-93
+Lines 73-80
 
-Asked as: currency not found on expense; expense currency missing; currency lookup failed submit; can't find currency to submit
+Asked as: rejected timesheet won't submit; rejected expense resubmit; send rejected record again; rejected cannot submit
 
-When an expense is submitted, Turbo looks up its currency. If the lookup fails, Turbo refuses with "referenced currency not found" (400).
+When a time sheet or expense has a rejected date, Turbo refuses to submit it. The message is 'rejected records cannot be submitted'.
 
-## Expense submit checks the foreign currency rate
+## Linked purchase order must be active to submit
 
-Lines 94-97
+Lines 82-88
 
-Asked as: exchange rate invalid submit; foreign rate error; bad conversion rate expense; currency rate rejected
+Asked as: purchase order closed; PO not active; expired purchase order; submit fails PO
 
-On submit, Turbo runs validatePositiveForeignCurrencyRate on the expense's currency. If it fails, Turbo returns that error (400). The rate rule itself is in another file.
+Before submitting, Turbo checks that the record's purchase order is active through validateExpensePurchaseOrderIsActive. If the check fails, the submission is refused with that error. The rule itself is in another file. A failed PO lookup is reported as a server error.
 
-## Foreign-currency expenses need a settled total before submit
+## Expense currency must exist and have a valid rate
 
-Lines 99-106
+Lines 90-102
 
-Asked as: settled amount missing; need settled total to submit; foreign expense won't submit; enter settled amount before submit; zero settled total
+Asked as: currency missing; exchange rate invalid; currency not found; bad conversion rate
 
-For an expense with payment type "Expense" in a currency other than the home currency, the settled total (settled_total) must be above 0. Otherwise Turbo refuses with "settled total is required before submitting a foreign-currency expense" (400).
+When submitting an expense, Turbo looks up its currency. If it is not found, the message is 'referenced currency not found'. Turbo also runs validatePositiveForeignCurrencyRate on the currency and refuses with that error if it fails; that rule is in another file.
+
+## Foreign-currency Expense needs a settled total before submitting
+
+Lines 104-111
+
+Asked as: settled amount missing; foreign expense zero total; enter settled amount; no settled total
+
+For an expense whose currency is not the home currency and whose payment type is 'Expense', the settled total (settled_total) must be greater than 0. Otherwise the message is 'settled total is required before submitting a foreign-currency expense'. A settled total of 0 is refused.
 
 ## Settled total must be within tolerance of the total
 
-Lines 107-118
+Lines 112-122
 
-Asked as: settled total doesn't match; settled amount out of tolerance; settled total too different; amount differs from settled; settled range error
+Asked as: settled total mismatch; amount differs too much; settled amount off; total doesn't match settlement
 
-For a foreign-currency expense with payment type "Expense", Turbo checks that the settled total is within tolerance of the total for that currency. If it is not, Turbo refuses with code settled_total_out_of_range and a tolerance message (400). The tolerance value comes from another file.
+For a foreign-currency expense with payment type 'Expense', Turbo compares the settled total with the total using IsSettledTotalWithinTolerance. If it is outside the tolerance, the submission is refused with the message from SettledTotalToleranceMessage. The tolerance values are in another file.
 
-## Expense without a PO is checked against a limit on submit
+## Expense no-PO limit is checked on submit
 
-Lines 120-128
+Lines 125-133
 
-Asked as: expense over limit without PO; no PO expense limit; expense too large no purchase order; limit exceeded submitting expense
+Asked as: no PO limit exceeded; expense over limit without PO; limit for expenses without purchase order; too large without PO
 
-When an expense is submitted, Turbo runs validateExpenseNoPurchaseOrderLimit using the currency and the settled total. If it fails, Turbo returns that error (400). The limit's value is in another file.
+When submitting an expense, Turbo runs validateExpenseNoPurchaseOrderLimit with the expense's currency and settled total. If it fails, the submission is refused with that error. The limit is defined in another file.
 
-## Submitting sets the record to submitted
+## Manager's block can refuse an expense submission
 
-Lines 131-153
+Lines 136-147
 
-Asked as: submit successful; timesheet sent to approval; record marked submitted; did submit work
+Asked as: manager blocked expense; expense refused by manager; submission rejected by approver; approver refused my expense
 
-A successful submit sets submitted to true. Turbo then answers "Record submitted successfully".
+When submitting an expense, Turbo routes it to an approver with routeExpenseSubmission. If the manager's block refuses it, the submission fails with code SubmissionRefusedCode and the refusal's message. Turbo then sends a notification about the refusal (notifySubmissionRefused). Other routing errors are returned as they are.
 
-## Expense is auto-approved when the owner is also the approver
+## Expense approves itself when its owner is its approver
 
-Lines 133-135
+Lines 151-156
 
-Asked as: expense auto approved; approve my own expense; my own manager approver; self approval expense; approved myself on submit
+Asked as: expense auto approved; approve my own expense; my own manager; self approval
 
-When the expense's uid and its approver are both the submitting user, Turbo sets approved to the current time on submit. This applies to expenses only, not time sheets.
+On submit, if an expense's uid and its approver are both the person submitting, Turbo sets its approved date to the current time. The approver is the one that routing chose. This applies only to expenses, not time sheets.
 
-## Expense submit is blocked when expense editing is off
+## Submitting marks the record submitted
 
-Lines 26-28
+Lines 153-188
 
-Asked as: can't submit expense editing off; expenses locked; expense editing disabled; submit blocked expenses closed; expense submissions turned off
+Asked as: record marked submitted; submission confirmed; did my submit work; successfully sent
 
-Before anything else, Turbo runs requireExpensesEditing for the collection. If it returns an error, the submit stops with that error. Its conditions are defined in another file.
+A successful submission sets submitted to true and saves the record. Turbo replies 'Record submitted successfully' together with the routing result for expenses.
