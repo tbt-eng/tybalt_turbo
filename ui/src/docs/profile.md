@@ -34,7 +34,7 @@ If you cover for a blocked manager, Turbo tells HR to choose another cover for t
 
 ## When you block submissions
 
-Turbo moves the time sheets and expenses that wait for you to your cover. New submissions from your staff go to your cover. If your cover can't approve, Turbo refuses the submissions and tells HR. When you stop, the moved items stay with your cover.
+Turbo moves the time sheets and expenses that wait for you to your cover. New submissions from your staff go to your cover. If your cover can't approve, Turbo refuses the submissions and tells HR. When you stop, the moved items stay with your cover. A banner on every page shows who covers.
 
 ## Your defaults
 

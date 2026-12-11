@@ -71,6 +71,9 @@ interface StoreState {
     maxAge: number;
     lastRefresh: Date;
   };
+  // The signed-in user's own submission block: whether they block
+  // submissions and who covers. MessageBar shows a banner from it.
+  submissionBlock: { blocked: boolean; cover: string; coverName: string };
   error: ClientResponseError | null;
   errorMessages: ErrorMessage[];
   noticeMessages: NoticeMessage[];
@@ -83,6 +86,9 @@ const createStore = () => {
     default_branch: string;
     default_expense_payment_type: string;
     allow_personal_reimbursement: boolean;
+    do_not_accept_submissions: boolean;
+    cover: string;
+    cover_name: string;
   };
   type AttentionCountsResponse = Record<string, number>;
   type MaybeAbortError = Partial<ClientResponseError> & {
@@ -155,6 +161,7 @@ const createStore = () => {
       maxAge: 60 * 1000,
       lastRefresh: new Date(0),
     },
+    submissionBlock: { blocked: false, cover: "", coverName: "" },
     error: null,
     errorMessages: [],
     noticeMessages: [],
@@ -315,6 +322,11 @@ const createStore = () => {
               maxAge: state.allow_personal_reimbursement.maxAge,
               lastRefresh: new Date(),
             },
+            submissionBlock: {
+              blocked: defaults.do_not_accept_submissions ?? false,
+              cover: defaults.cover ?? "",
+              coverName: defaults.cover_name ?? "",
+            },
           };
         });
       } catch (error: unknown) {
@@ -389,6 +401,7 @@ const createStore = () => {
             maxAge: state.allow_personal_reimbursement.maxAge,
             lastRefresh: new Date(0),
           },
+          submissionBlock: { blocked: false, cover: "", coverName: "" },
           attentionCounts: {
             counts: {},
             maxAge: state.attentionCounts.maxAge,
@@ -500,6 +513,12 @@ const createStore = () => {
     }));
   };
 
+  // The submission block editor calls this after the signed-in user saves
+  // their own block, so the banner follows at once.
+  const setSubmissionBlock = (blocked: boolean, cover: string, coverName: string) => {
+    update((state) => ({ ...state, submissionBlock: { blocked, cover, coverName } }));
+  };
+
   // Route guards read claims during load, possibly before the first refresh.
   // Load them only when they are missing or stale.
   const ensureClaims = async () => {
@@ -518,6 +537,7 @@ const createStore = () => {
     dismissNotice,
     toggleShowAllUi,
     setDefaultExpensePaymentType,
+    setSubmissionBlock,
     refreshAttentionCounts,
   };
 };
@@ -543,6 +563,7 @@ const wrappedStore: Readable<StoreState> & {
   dismissNotice: typeof _globalStore.dismissNotice;
   toggleShowAllUi: typeof _globalStore.toggleShowAllUi;
   setDefaultExpensePaymentType: typeof _globalStore.setDefaultExpensePaymentType;
+  setSubmissionBlock: typeof _globalStore.setSubmissionBlock;
   refreshAttentionCounts: typeof _globalStore.refreshAttentionCounts;
 } = {
   subscribe: (run: Subscriber<StoreState>, invalidate?: () => void) => {
@@ -560,6 +581,7 @@ const wrappedStore: Readable<StoreState> & {
   dismissNotice: _globalStore.dismissNotice,
   toggleShowAllUi: _globalStore.toggleShowAllUi,
   setDefaultExpensePaymentType: _globalStore.setDefaultExpensePaymentType,
+  setSubmissionBlock: _globalStore.setSubmissionBlock,
   refreshAttentionCounts: _globalStore.refreshAttentionCounts,
 };
 

@@ -10,6 +10,8 @@
   import DSField from "./DSField.svelte";
   import DSHelp from "./DSHelp.svelte";
   import { managers } from "$lib/stores/managers";
+  import { authStore } from "$lib/stores/auth";
+  import { globalStore } from "$lib/stores/global";
   import { shortDate } from "$lib/utilities";
   import { getApiErrorMessage } from "$lib/errors";
   import {
@@ -95,6 +97,13 @@
       errors = {};
       reset(result.state);
       summary = submissionBlockSaveSummary(result);
+      if (uid === $authStore?.model?.id) {
+        globalStore.setSubmissionBlock(
+          result.state.do_not_accept_submissions,
+          result.state.cover?.id ?? "",
+          result.state.cover?.name ?? "",
+        );
+      }
     } catch (error: unknown) {
       errors = error instanceof ClientResponseError ? (error.data?.data ?? {}) : {};
       if (Object.keys(errors).length === 0) {

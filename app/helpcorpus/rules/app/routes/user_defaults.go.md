@@ -1,28 +1,28 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/user_defaults.go","sha256":"98eb4720b786b95e203a244dec3ff37b1ab088a2a2c5c261661ddd9d1ea5f79c","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/user_defaults.go","sha256":"d9d738d55093f667b6f3da31064f50d6c922c8fc397059e76192c9eb20143f85","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/user_defaults.go
 
-## User defaults come from the signed-in user's own profile
+## Submission block banner shows cover and cover name
 
-Lines 20-37
+Lines 16-42
 
-Asked as: my default division; default role not showing; which branch am I set to; my own defaults only; defaults from my profile
+Asked as: submission block banner; cover name blank; who is my cover; do not accept submissions
 
-Turbo returns the default division, default role, default branch, default expense payment type and the personal reimbursement setting for the signed-in user only. The user's profile supplies the division, role and payment type. The admin profile supplies the branch and the reimbursement setting.
+Turbo returns whether the person blocks submissions (do_not_accept_submissions), the id of their cover, and the cover's name (given name and surname, trimmed). The cover and cover name are blank when the person has no cover set, for example while the block is off.
 
-## Missing profile gives empty defaults and no personal reimbursement
+## User defaults come from profile and admin profile
 
-Lines 25-32
+Lines 25-53
 
-Asked as: defaults are blank; empty default branch; no personal reimbursement allowed; missing profile defaults; reimbursement option greyed out
+Asked as: my default division; default expense payment type; my default branch; personal reimbursement permission
 
-When a user has no profile or no admin profile, or a value is empty, Turbo returns an empty text for the default division, role, expense payment type (default_expense_payment_type) and branch (default_branch). It returns false for allow_personal_reimbursement, so personal reimbursement is not allowed by default.
+Turbo returns the signed-in person's own defaults: default division, default role and default expense payment type come from their profile. Default branch (default_branch) and the personal reimbursement permission (allow_personal_reimbursement) come from their admin profile. It returns only the requester's own record.
 
-## Loading user defaults can fail
+## Missing defaults come back blank or false
 
-Lines 38-40
+Lines 30-45
 
-Asked as: failed to load user defaults; defaults won't load; user defaults error; can't load my defaults; defaults error message
+Asked as: defaults are empty; no profile defaults; blank default branch; missing default role
 
-When Turbo cannot load the defaults, it returns the error "failed to load user defaults".
+When a person has no profile or admin profile, or a field is empty, Turbo returns a blank value for the division, role, payment type and branch. The personal reimbursement permission and the do-not-accept-submissions flag then default to false (0).

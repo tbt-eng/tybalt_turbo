@@ -957,3 +957,19 @@ func TestSubmissionBlockEdgeCases(t *testing.T) {
 		}
 	})
 }
+
+func TestSubmissionBlockUserDefaults(t *testing.T) {
+	app := testutils.SetupTestApp(t)
+	// Gina blocks submissions and Dave covers: the banner reads this.
+	res := sbAs(t, app, "sb_gina@test.com", http.MethodGet, "/api/users/defaults", "")
+	mustStatus(t, res, http.StatusOK)
+	if body := sbJSON(t, res); body["do_not_accept_submissions"] != true || body["cover"] != sbDave || body["cover_name"] != "Dave Cover" {
+		t.Fatalf("unexpected defaults for Gina: %v", body)
+	}
+	// Carol does not block.
+	res = sbAs(t, app, sbEmails[sbCarol], http.MethodGet, "/api/users/defaults", "")
+	mustStatus(t, res, http.StatusOK)
+	if body := sbJSON(t, res); body["do_not_accept_submissions"] != false || body["cover"] != "" || body["cover_name"] != "" {
+		t.Fatalf("unexpected defaults for Carol: %v", body)
+	}
+}
