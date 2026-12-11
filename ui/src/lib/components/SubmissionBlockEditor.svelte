@@ -73,9 +73,18 @@
         (blocked && cover !== (block.cover?.id ?? ""))),
   );
 
+  // The server's time is UTC. Show the day in the reader's own time zone.
+  function localDay(when: string): string {
+    const date = new Date(when.replace(" ", "T"));
+    if (Number.isNaN(date.getTime())) return when.slice(0, 10);
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${date.getFullYear()}-${month}-${day}`;
+  }
+
   function setBy(person: SubmissionBlockPerson | null, when: string): string {
     if (!person) return "";
-    return when ? `${person.name}, ${shortDate(when.slice(0, 10), true)}` : person.name;
+    return when ? `${person.name}, ${shortDate(localDay(when), true)}` : person.name;
   }
 
   async function save() {
@@ -108,6 +117,13 @@
       <DSCallout tone="warning" title="Submissions are refused">
         {block.cover?.name ?? "No one"} can't approve now: {block.cover_problem_text}. Staff who
         report to {block.name} can't submit time sheets or expenses until you choose another person.
+      </DSCallout>
+    {/if}
+    {#if block.do_not_accept_submissions && block.covering_for.length > 0}
+      <DSCallout tone="warning" title="A cover is needed">
+        {block.name} covers for {block.covering_for.map((person) => person.name).join(", ")}. Their
+        staff can't submit time sheets or expenses until someone chooses another cover for them.
+        Turbo told HR.
       </DSCallout>
     {/if}
     <DsCheck

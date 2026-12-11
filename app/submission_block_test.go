@@ -455,18 +455,22 @@ func TestSubmissionBlockMovesPendingItems(t *testing.T) {
 		}
 	})
 
-	t.Run("the new cover's own redirected items go back to Alice", func(t *testing.T) {
+	t.Run("the new cover's own items stay with the previous cover", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
 		sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, true, sbDave)
-		// Bob's pending items moved to Dave. Making Bob cover
-		// returns them to Alice, because nobody approves their own work.
+		// Bob's pending items moved to Dave. Making Bob the cover leaves
+		// them with Dave, who can approve them: nobody approves their own
+		// work, and Alice is away.
 		sbExpectApprover(t, app, "time_sheets", sbTSBobPending, sbDave, sbAlice)
 		response := sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, true, sbBob)
-		sbExpectApprover(t, app, "time_sheets", sbTSBobPending, sbAlice, "")
-		sbExpectApprover(t, app, "expenses", sbExBobPending, sbAlice, "")
+		sbExpectApprover(t, app, "time_sheets", sbTSBobPending, sbDave, sbAlice)
+		sbExpectApprover(t, app, "expenses", sbExBobPending, sbDave, sbAlice)
 		sbExpectApprover(t, app, "time_sheets", sbTSCarolPending, sbBob, sbAlice)
-		if ts, ex := sbCounts(t, response, "kept"); ts != 1 || ex != 1 {
-			t.Fatalf("kept = %v time sheets, %v expenses; want 1 and 1", ts, ex)
+		if ts, ex := sbCounts(t, response, "kept"); ts != 0 || ex != 0 {
+			t.Fatalf("kept = %v time sheets, %v expenses; want none", ts, ex)
+		}
+		if ts, ex := sbCounts(t, response, "moved"); ts != 1 || ex != 1 {
+			t.Fatalf("moved = %v time sheets, %v expenses; want 1 and 1", ts, ex)
 		}
 	})
 
@@ -769,6 +773,187 @@ func TestSubmissionBlockApprovalAndCounts(t *testing.T) {
 			if result.Count != 1 {
 				t.Fatalf("%s reminders for Dave = %d, want 1", code, result.Count)
 			}
+		}
+	})
+}
+
+// sbCountCode counts the notifications with a template code sent to uid.
+func sbCountCode(t testing.TB, app *tests.TestApp, code string, uid string) int {
+	t.Helper()
+	var result struct {
+		Count int `db:"count"`
+	}
+	if err := app.DB().NewQuery(`
+		SELECT COUNT(*) AS count
+		FROM notifications n
+		JOIN notification_templates t ON n.template = t.id
+		WHERE t.code = {:code} AND n.recipient = {:uid}
+	`).Bind(dbx.Params{"code": code, "uid": uid}).One(&result); err != nil {
+		t.Fatal(err)
+	}
+	return result.Count
+}
+
+// sbSetActive is a test-time change to fixture data: it makes uid active or
+// inactive on their admin profile.
+func sbSetActive(t testing.TB, app *tests.TestApp, uid string, active bool) {
+	t.Helper()
+	adminProfile, err := app.FindFirstRecordByData("admin_profiles", "uid", uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	adminProfile.Set("active", active)
+	if err := app.SaveNoValidate(adminProfile); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSubmissionBlockEdgeCases(t *testing.T) {
+	t.Run("a cover who blocks tells HR and the manager they cover for", func(t *testing.T) {
+		app := testutils.SetupTestApp(t)
+		sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, true, "")
+		sbExpectApprover(t, app, "time_sheets", sbTSCarolPending, sbBob, sbAlice)
+
+		// Bob covers for Alice and now blocks too.
+		response := sbSetBlock(t, app, sbEmails[sbBob], sbBob, true, sbDave)
+		state := response["state"].(map[string]any)
+		coveringFor := state["covering_for"].([]any)
+		if len(coveringFor) != 1 || coveringFor[0].(map[string]any)["id"] != sbAlice {
+			t.Fatalf("covering_for = %v, want Alice", coveringFor)
+		}
+		// HR and Alice are told at once, before any submission is refused.
+		if hr, alice := sbCountNotices(t, app, sbHana), sbCountNotices(t, app, sbAlice); hr != 1 || alice != 1 {
+			t.Fatalf("notices: hr %d, alice %d; want 1 each", hr, alice)
+		}
+		// Turbo never follows a second block: the items that Bob holds for
+		// Alice stay with Bob, and Bob's own staff's items go to Dave.
+		sbExpectApprover(t, app, "time_sheets", sbTSCarolPending, sbBob, sbAlice)
+		sbExpectApprover(t, app, "time_sheets", sbTSBeaPending, sbDave, sbBob)
+
+		// Carol is refused, and the notice is not sent a second time.
+		res := sbAs(t, app, sbEmails[sbCarol], http.MethodPost, "/api/time_sheets/"+sbWeek+"/bundle", "")
+		mustStatus(t, res, http.StatusBadRequest)
+		if hr := sbCountNotices(t, app, sbHana); hr != 1 {
+			t.Fatalf("hr got %d notices, want 1", hr)
+		}
+
+		// HR chooses Dave for Alice: the items that Bob held for her move.
+		sbSetBlock(t, app, sbEmails[sbHana], sbAlice, true, sbDave)
+		sbExpectApprover(t, app, "time_sheets", sbTSCarolPending, sbDave, sbAlice)
+	})
+
+	t.Run("a stored alternate_manager who can no longer approve doesn't stop a profile save", func(t *testing.T) {
+		app := testutils.SetupTestApp(t)
+		// Test-time change to fixture data: Carol's alternate_manager is
+		// Erin, who is inactive. The profile hook refuses that choice, so the
+		// test writes it directly to model Erin going inactive afterwards.
+		carol := sbProfile(t, app, sbCarol)
+		carol.Set("alternate_manager", sbErin)
+		if err := app.SaveNoValidate(carol); err != nil {
+			t.Fatal(err)
+		}
+		path := "/api/collections/profiles/records/" + carol.Id
+		res := sbAs(t, app, sbEmails[sbCarol], http.MethodPatch, path, `{"manager":"`+sbDave+`","alternate_manager":"`+sbErin+`"}`)
+		mustStatus(t, res, http.StatusOK)
+		if got := sbProfile(t, app, sbCarol).GetString("manager"); got != sbDave {
+			t.Fatalf("manager = %q, want Dave", got)
+		}
+		// Choosing such a person is still refused.
+		res = sbAs(t, app, sbEmails[sbCarol], http.MethodPatch, path, `{"alternate_manager":"`+sbFrank+`"}`)
+		mustStatus(t, res, http.StatusBadRequest)
+	})
+
+	t.Run("an expense draft saved under an earlier manager goes to the current manager", func(t *testing.T) {
+		app := testutils.SetupTestApp(t)
+		// Test-time change to fixture data: Carol's manager becomes Dave
+		// after she saved a draft that waits on Alice.
+		carol := sbProfile(t, app, sbCarol)
+		carol.Set("manager", sbDave)
+		if err := app.SaveNoValidate(carol); err != nil {
+			t.Fatal(err)
+		}
+		sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, true, "")
+
+		res := sbAs(t, app, sbEmails[sbCarol], http.MethodPost, "/api/expenses/"+sbExCarolDraft+"/submit", "")
+		mustStatus(t, res, http.StatusOK)
+		if body := sbJSON(t, res); body["approver"] != sbDave || body["redirected"] != false {
+			t.Fatalf("unexpected submit response %v", body)
+		}
+		sbExpectApprover(t, app, "expenses", sbExCarolDraft, sbDave, "")
+	})
+
+	t.Run("a rejection tells the cover who holds the item, not the blocked manager", func(t *testing.T) {
+		app := testutils.SetupTestApp(t)
+		sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, true, "")
+		// Hana stands in for a committer who rejects the items that Bob
+		// now holds for Alice.
+		expense := sbRecord(t, app, "expenses", sbExCarolPending)
+		if err := notifications.QueueExpenseRejectedNotifications(app, expense, sbHana, "wrong job"); err != nil {
+			t.Fatal(err)
+		}
+		sheet := sbRecord(t, app, "time_sheets", sbTSCarolPending)
+		if err := notifications.QueueTimesheetRejectedNotifications(app, sheet, sbHana, "wrong job"); err != nil {
+			t.Fatal(err)
+		}
+		for _, code := range []string{"expense_rejected", "timesheet_rejected"} {
+			if got := sbCountCode(t, app, code, sbBob); got != 1 {
+				t.Fatalf("%s: Bob got %d notices, want 1", code, got)
+			}
+			if got := sbCountCode(t, app, code, sbCarol); got != 1 {
+				t.Fatalf("%s: Carol got %d notices, want 1", code, got)
+			}
+			if got := sbCountCode(t, app, code, sbAlice); got != 0 {
+				t.Fatalf("%s: Alice got %d notices, want none", code, got)
+			}
+		}
+	})
+
+	t.Run("HR and the manager are told again when the same cover's problem comes back", func(t *testing.T) {
+		app := testutils.SetupTestApp(t)
+		sbExpectRefused(t, app)
+		if hr := sbCountNotices(t, app, sbHana); hr != 1 {
+			t.Fatalf("hr got %d notices, want 1", hr)
+		}
+		// Erin is active again: Mike's time sheet goes to her, and the
+		// mark is cleared.
+		sbSetActive(t, app, sbErin, true)
+		res := sbAs(t, app, sbEmails[sbMike], http.MethodPost, "/api/time_sheets/"+sbWeek+"/bundle", "")
+		mustStatus(t, res, http.StatusOK)
+		sbExpectApprover(t, app, "time_sheets", sbBundledSheet(t, app, sbMike).Id, sbErin, sbMona)
+		if !sbProfile(t, app, sbMona).GetDateTime("block_notice_sent").IsZero() {
+			t.Fatal("a submission that the cover receives must clear block_notice_sent")
+		}
+		// Erin goes inactive again: the next refusal sends a new notice.
+		sbSetActive(t, app, sbErin, false)
+		res = sbAs(t, app, sbEmails[sbMike], http.MethodPost, "/api/expenses/"+sbExMikeDraft+"/submit", "")
+		mustStatus(t, res, http.StatusBadRequest)
+		if hr, mona := sbCountNotices(t, app, sbHana), sbCountNotices(t, app, sbMona); hr != 2 || mona != 2 {
+			t.Fatalf("notices: hr %d, mona %d; want 2 each", hr, mona)
+		}
+	})
+
+	t.Run("a notice that could not be sent is tried again at the next refusal", func(t *testing.T) {
+		app := testutils.SetupTestApp(t)
+		// Test-time change to fixture data: the notice is turned off in
+		// app_config, so nothing is sent.
+		if _, err := app.DB().NewQuery(`UPDATE app_config SET value=json_set(value, '$.` + sbNoticeCode + `', json('false')) WHERE key='notifications'`).Execute(); err != nil {
+			t.Fatal(err)
+		}
+		sbExpectRefused(t, app)
+		if got := sbCountNotices(t, app, sbHana); got != 0 {
+			t.Fatalf("hr got %d notices with the notice turned off", got)
+		}
+		if !sbProfile(t, app, sbMona).GetDateTime("block_notice_sent").IsZero() {
+			t.Fatal("block_notice_sent must stay blank when nothing was sent")
+		}
+		// Turned on again, the next refusal sends it.
+		if _, err := app.DB().NewQuery(`UPDATE app_config SET value=json_set(value, '$.` + sbNoticeCode + `', json('true')) WHERE key='notifications'`).Execute(); err != nil {
+			t.Fatal(err)
+		}
+		res := sbAs(t, app, sbEmails[sbMike], http.MethodPost, "/api/expenses/"+sbExMikeDraft+"/submit", "")
+		mustStatus(t, res, http.StatusBadRequest)
+		if got := sbCountNotices(t, app, sbHana); got != 1 {
+			t.Fatalf("hr got %d notices, want 1", got)
 		}
 	})
 }

@@ -201,6 +201,8 @@
 
 {#if data.editing && item.uid}
   <div class="p-2">
-    <SubmissionBlockEditor uid={item.uid} />
+    {#key item.uid}
+      <SubmissionBlockEditor uid={item.uid} />
+    {/key}
   </div>
 {/if}

@@ -96,8 +96,15 @@ func ProcessProfile(app core.App, e *core.RecordRequestEvent) error {
 		}
 	}
 
+	// alternate_manager is checked only when it is set or changed. It does
+	// nothing on its own, and a person who doesn't approve time sheets can't
+	// see it, so a stored value that has since gone inactive or lost tapr
+	// must not stop the save of the rest of the profile. The submission
+	// block checks the cover when the block is saved.
 	alternateManagerUID := e.Record.GetString("alternate_manager")
-	if alternateManagerUID != "" {
+	alternateManagerChanged := e.Record.IsNew() || e.Record.Original() == nil ||
+		e.Record.Original().GetString("alternate_manager") != alternateManagerUID
+	if alternateManagerUID != "" && alternateManagerChanged {
 		// Check that alternate manager is active
 		active, err := utilities.IsUserActive(app, alternateManagerUID)
 		if err != nil {

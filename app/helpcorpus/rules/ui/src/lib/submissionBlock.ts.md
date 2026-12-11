@@ -1,52 +1,68 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"ui/src/lib/submissionBlock.ts","sha256":"09b479336f7bf7201c8d5117725ba989f4728f4028e1ce6ae0faec48df617946","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"ui/src/lib/submissionBlock.ts","sha256":"caeb963f3d24298a99bb406ecca14088871121598329a31516e487c34a7efe8a","model":"claude-sonnet-5-5"} -->
 
 # Rules in ui/src/lib/submissionBlock.ts
 
-## Candidates for cover are active approvers who are not blocked
+## Cover who can no longer approve
 
-Lines 20-29
+Lines 20-22
 
-Asked as: who can be cover; cover candidates; who can I pick as cover; blocked approver can't cover; cover not approving anymore
+Asked as: cover can no longer approve; cover lost approval rights; cover not an approver anymore; cover problem warning
 
-The people who can be chosen as cover are active approvers who are not blocked themselves. The server provides this list (candidates). The state also reports a cover_problem when the current cover can no longer approve.
+The block state reports a cover_problem when the cover can no longer approve. The field is empty when the cover can approve.
 
-## Saving a submission block clears the cover when the block is off
+## Who can be chosen as cover
 
-Lines 43-52
+Lines 27-28
 
-Asked as: cover still set after unblock; turned off block but cover stays; remove cover when block off; block off cover cleared; cover left over
+Asked as: who can be my cover; choose a cover approver; cover dropdown empty; pick someone to cover
 
-When a manager saves the submission block (do_not_accept_submissions), Turbo sends the cover only if the block is on. If the block is off, Turbo sends an empty cover, so no cover stays set.
+The people who may cover are active approvers who are not blocked themselves.
 
-## Block save summary says what moved to the cover
+## Cover who is also blocked leaves staff unable to submit
 
-Lines 54-71
+Lines 29-31
 
-Asked as: how many moved to cover; what got moved to cover; moved count summary; sheets and expenses moved; save message counts
+Asked as: staff cannot submit; can't submit timesheets; blocked cover stops submissions; cover is blocked too
 
-After a save, Turbo says how many time sheets and expenses moved to the cover, as "Moved X to <cover>." It names a count only if it is above 0, and it uses the singular for 1. It joins time sheets and expenses with "and".
+If a cover is blocked too, the staff of the manager they cover cannot submit. Someone must choose another cover for that manager. The state lists these managers as covering_for.
 
-## Block save summary says what stayed with the manager
+## Cover is sent only when the manager is blocked
 
-Lines 72-77
+Lines 46-55
 
-Asked as: my items went back to me; why did my submissions stay with me; cover's own items stayed; items not forwarded to cover; nobody approves their own
+Asked as: cover not saved; blocking off keeps cover; turning off block cover; cover sent on save
 
-When some items stayed, Turbo says "<items> from <cover> stayed with <manager>, because nobody approves their own." An item that the cover submitted stays with the manager, because no one approves their own item.
+When a manager turns on blocking (do_not_accept_submissions), the save request sends the chosen cover. When blocking is off, Turbo sends an empty cover, so no cover is kept.
 
-## Block save summary when block is off or nothing moved
+## Save summary says what moved to the cover
 
-Lines 78-80
+Lines 57-74
 
-Asked as: submissions accepted again message; summary after turning block off; where do submissions go now; block on nothing moved message; submissions go to cover message
+Asked as: how many items moved; what moved to cover; save summary counts; moved items message
 
-When the block is off, the summary ends with "Submissions are accepted again." When the block is on and nothing moved or stayed, the summary says "Submissions go to <cover>."
+After a block is saved, Turbo says how many time sheets and expenses moved to the cover. It says "Moved X to <cover>." and counts only time sheets and expenses above zero.
 
-## Submitter notice when item goes to the manager's cover
+## Cover's own items stay with the manager
 
-Lines 92-99
+Lines 75-80
 
-Asked as: my timesheet was redirected; why did my expense go to someone else; submitter notice sent to approver; isn't accepting submissions message; my sheet went to another approver
+Asked as: cover's own expenses stayed; my items not moved; cover submissions still with me; why didn't my items move
 
-When a time sheet or expense is redirected to the cover, Turbo shows the submitter: "<manager> isn't accepting submissions. Your <item> was sent to <approver>." When the item goes to the manager, Turbo shows no notice.
+Items that the cover submitted stay with the blocked manager. The summary says they stayed "because nobody approves their own."
+
+## Save summary when blocking ends or nothing moved
+
+Lines 81-83
+
+Asked as: submissions accepted again; block turned off message; where do submissions go now; nothing moved after save
+
+When the manager turns blocking off, the summary adds "Submissions are accepted again." When blocking is on and nothing moved or stayed, it says "Submissions go to <cover>."
+
+## Submitter notice when item goes to the cover
+
+Lines 95-103
+
+Asked as: why was my timesheet redirected; notice my expense went elsewhere; submission sent to another approver; manager not accepting submissions
+
+When a time sheet or expense goes to the cover, Turbo shows the submitter a notice: "<manager> isn't accepting submissions. Your <item> was sent to <approver>." When it goes to the manager, Turbo shows no notice.

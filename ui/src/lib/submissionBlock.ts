@@ -26,6 +26,9 @@ export type SubmissionBlockState = {
   cover_set: string;
   // The people who may cover: active approvers who aren't blocked.
   candidates: SubmissionBlockCandidate[];
+  // Blocked managers that this person covers for while blocked too. Their
+  // staff can't submit until someone chooses another cover for them.
+  covering_for: SubmissionBlockPerson[];
 };
 
 export type SubmissionBlockCounts = { time_sheets: number; expenses: number };

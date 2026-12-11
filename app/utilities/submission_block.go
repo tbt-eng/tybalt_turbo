@@ -165,6 +165,13 @@ func RouteSubmission(app core.App, submitterUID string, managerUID string) (Subm
 			Problem:     problem,
 		}
 	}
+	// The cover can approve now, so a later problem is a new one: HR and the
+	// manager are told again.
+	if !profile.GetDateTime("block_notice_sent").IsZero() {
+		if err := ClearBlockNotice(app, managerUID); err != nil {
+			return route, err
+		}
+	}
 	route.Approver = coverUID
 	route.Redirected = true
 	route.ReassignedFrom = managerUID
@@ -195,7 +202,8 @@ func UserDisplayName(app core.App, uid string) string {
 // manager's cover can't approve. It returns true for the one caller
 // that should send the notice: the mark is set only where it was blank, in one
 // statement, so two refused submissions at once send one notice. Saving a new
-// cover, or turning the block off, clears the mark.
+// cover, turning the block off, a submission that the cover receives, or a
+// notice that could not be sent clears the mark (ClearBlockNotice).
 func ClaimBlockNotice(app core.App, managerUID string) (bool, error) {
 	result, err := app.DB().NewQuery(`
 		UPDATE profiles
@@ -215,4 +223,15 @@ func ClaimBlockNotice(app core.App, managerUID string) (bool, error) {
 		return false, err
 	}
 	return affected == 1, nil
+}
+
+// ClearBlockNotice removes the mark that ClaimBlockNotice set, so the next
+// refused submission tells HR and the manager again.
+func ClearBlockNotice(app core.App, managerUID string) error {
+	_, err := app.DB().NewQuery(`
+		UPDATE profiles
+		SET block_notice_sent = ''
+		WHERE uid = {:uid}
+	`).Bind(dbx.Params{"uid": managerUID}).Execute()
+	return err
 }

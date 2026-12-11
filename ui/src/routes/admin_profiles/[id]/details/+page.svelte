@@ -160,7 +160,9 @@
     </section>
 
     {#if (isAdmin || hasHrClaim) && data.item.uid}
-      <SubmissionBlockEditor uid={data.item.uid} />
+      {#key data.item.uid}
+        <SubmissionBlockEditor uid={data.item.uid} />
+      {/key}
     {/if}
 
     {#if isAdmin}

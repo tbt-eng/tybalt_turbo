@@ -48,7 +48,13 @@ func QueueTimesheetRejectedNotifications(app core.App, timesheet *core.Record, r
 		return fmt.Errorf("error finding rejector profile: %v", err)
 	}
 
-	managerUID := employeeProfile.GetString("manager")
+	// The approver of the time sheet is told. That is the employee's manager,
+	// or the manager's cover while the manager blocks submissions. A time
+	// sheet with no approver falls back to the manager.
+	managerUID := timesheet.GetString("approver")
+	if managerUID == "" {
+		managerUID = employeeProfile.GetString("manager")
+	}
 
 	data := map[string]any{
 		"EmployeeName":    employeeName,
@@ -117,7 +123,13 @@ func QueueExpenseRejectedNotifications(app core.App, expense *core.Record, rejec
 		return fmt.Errorf("error finding rejector profile: %v", err)
 	}
 
-	managerUID := employeeProfile.GetString("manager")
+	// The approver of the expense is told. That is the employee's manager,
+	// or the manager's cover while the manager blocks submissions. An expense
+	// with no approver falls back to the manager.
+	managerUID := expense.GetString("approver")
+	if managerUID == "" {
+		managerUID = employeeProfile.GetString("manager")
+	}
 
 	data := map[string]any{
 		"EmployeeName":    employeeName,
@@ -346,11 +358,13 @@ func QueueAbsorbProposalOutcomeNotification(app core.App, proposal *core.Record)
 // active hr claim holder. HR gets a link to the manager's admin profile, where
 // HR chooses a new cover; the manager gets a link to their profile.
 //
-// The caller sends this once per problem (utilities.ClaimBlockNotice).
-func QueueCoverUnavailableNotifications(app core.App, managerUID string, coverUID string, problem string) error {
+// The caller sends this once per problem (utilities.ClaimBlockNotice). It
+// returns how many notifications it created, so the caller can send again
+// later when none went out.
+func QueueCoverUnavailableNotifications(app core.App, managerUID string, coverUID string, problem string) (int, error) {
 	managerName, _, err := getProfileDisplayName(app, managerUID)
 	if err != nil {
-		return fmt.Errorf("error finding blocked manager profile: %v", err)
+		return 0, fmt.Errorf("error finding blocked manager profile: %v", err)
 	}
 	coverName := utilities.UserDisplayName(app, coverUID)
 	if coverName == "" {
@@ -368,7 +382,7 @@ func QueueCoverUnavailableNotifications(app core.App, managerUID string, coverUI
 		WHERE c.name = 'hr' AND ap.active = 1
 		ORDER BY uc.uid
 	`).All(&hrRows); err != nil {
-		return fmt.Errorf("error finding hr claim holders: %v", err)
+		return 0, fmt.Errorf("error finding hr claim holders: %v", err)
 	}
 	hrRecipients := []string{}
 	for _, row := range hrRows {
@@ -399,5 +413,5 @@ func QueueCoverUnavailableNotifications(app core.App, managerUID string, coverUI
 		"manager_uid", managerUID,
 		"created_count", created,
 	)
-	return nil
+	return created, nil
 }

@@ -1,116 +1,132 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/utilities/submission_block.go","sha256":"10bf469ce01f909dade980db9fa72460a275e3a7d46a414f5f17dcc00f840009","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/utilities/submission_block.go","sha256":"02c60ee9ed077670c71287c54dde58b085f418cd00a9de2fd9bbd845bc48027b","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/utilities/submission_block.go
 
-## Block's cover rule: who approves is decided by the approver field
+## Cover must be active, approve time sheets and not be blocked
 
-Lines 14-20
+Lines 22-83
 
-Asked as: who approves while manager blocked; manager away who signs off; change approver when manager out; items waiting on manager moved
+Asked as: no cover chosen; cover not approving; cover can't approve time sheets; manager covering for themselves; cover is inactive
 
-A manager who blocks submissions (do_not_accept_submissions) chooses a cover. Turbo sets the approver of each time sheet or expense to the cover when it is submitted. Turbo also moves the items already waiting on the manager when the block is saved. Who may approve is still decided by the approver field alone.
+Cover can receive a blocked manager's submissions only if they are chosen, active, hold the time sheet approval claim (tapr) and are not blocked themselves. Otherwise Turbo records a reason: missing, inactive, no_tapr or blocked. A save of the block also refuses the manager as their own cover (self).
 
-## Refusal message when manager is blocked and cover cannot approve
+## Refusal message when blocked manager's cover can't approve
 
 Lines 31-33
 
-Asked as: submission refused manager blocked; manager not accepting submissions error; error manager_blocked_cover_unavailable; can't submit, contact HR
+Asked as: submission refused manager blocked; manager not accepting submissions; error manager_blocked_cover_unavailable; can't submit, manager blocked; contact HR submission refused
 
-Turbo refuses the submission with the message "<Manager name> isn't accepting submissions and the person covering for them can't approve right now. Please contact HR." When the manager has no name on their profile, Turbo uses "Your manager". The error code is manager_blocked_cover_unavailable.
+When the manager is blocked and the cover can't approve, Turbo refuses the submission with error code manager_blocked_cover_unavailable. The message is "<Manager name> isn't accepting submissions and the person covering for them can't approve right now. Please contact HR." It says "Your manager" if the name is blank.
 
-## Cover problem wording
+## Plain-words reasons why cover can't approve
 
-Lines 37-51
+Lines 35-51
 
-Asked as: why cover can't approve; cover not allowed to approve; covering manager can't sign off; reason cover rejected
+Asked as: why cover can't approve; no one covering for manager; cover not accepting submissions; cover no longer active; reason cover unavailable
 
-Turbo describes why a cover can't approve in these words: "no one is chosen to cover", "they are no longer active", "they can no longer approve time sheets", "they aren't accepting submissions themselves", or "a manager can't cover for themselves". The last reason applies when a manager is saved as their own cover.
+Turbo describes the problems in words: 'no one is chosen to cover', 'they are no longer active', 'they can no longer approve time sheets', 'they aren't accepting submissions themselves', and 'a manager can't cover for themselves'.
 
-## Cover who cannot approve: reasons
+## User with no profile is not blocked
 
-Lines 57-83
+Lines 85-96
 
-Asked as: cover rejected my timesheet; no cover chosen error; cover lacks approver permission; cover blocked too why
+Asked as: user without profile blocked; no profile blocked check; new user blocked status; profile missing do not accept
 
-A cover cannot receive submissions if no cover is chosen, the cover is no longer active, the cover lacks the time sheet approver claim (tapr), or the cover has blocked submissions themselves. Turbo checks these in that order when the item is submitted.
+When Turbo checks whether someone is blocked (do_not_accept_submissions) and they have no profile, it treats them as not blocked.
 
-## Turbo does not follow the cover of a blocked cover
+## Turbo never follows the cover of a blocked cover
 
-Lines 75-81
+Lines 110-112
 
-Asked as: cover also not accepting submissions; blocked cover passes to their cover; backup manager also blocking
+Asked as: cover is also blocked; blocked cover passes on; submission bounced from cover; cover's cover approval
 
-If the cover has blocked submissions too, Turbo refuses the submission as a problem with the cover. It does not pass the item on to the cover's own cover.
+If the cover is themselves blocked, Turbo does not pass the item on to their cover. It refuses the submission.
 
-## No redirect without a manager profile or block
+## Refusal message names the manager or says 'Your manager'
 
-Lines 88-96
+Lines 113-126
 
-Asked as: no manager profile submission; block off goes to manager; timesheet not redirected to cover
+Asked as: refusal message shows my name; says your manager; blank manager name error; who is not accepting submissions
 
-If the manager has no profile, or the block is off, the item goes to the manager. A user with no profile counts as not blocked.
+When a submission is refused because the manager is blocked and their cover can't approve, Turbo shows: "<name> isn't accepting submissions and the person covering for them can't approve right now. Please contact HR." The name is the manager's given name and surname. When the name is blank, Turbo says "Your manager" instead (SubmissionRefusal).
 
-## Submission refused when cover cannot approve
-
-Lines 120-167
-
-Asked as: submission refused cover unavailable; can't submit, manager blocked; HR contact cover can't approve
-
-When the manager has blocked submissions and the cover cannot approve, Turbo refuses the submission. It shows: "<Manager name> isn't accepting submissions and the person covering for them can't approve right now. Please contact HR." It says "Your manager" if the manager has no name. The error code is manager_blocked_cover_unavailable.
-
-## Items with no manager skip routing
+## Manager's own submission is not covered by their block
 
 Lines 136-140
 
-Asked as: no manager approver blank; timesheet with no manager; approver empty on expense
+Asked as: manager submitting own time sheet; manager's own submission blocked; no manager set on submission; block doesn't move my approval
 
-When an item has no manager, Turbo leaves the approver empty and does not apply any block. The approver stays the manager given to Turbo.
+When the submitter is the manager, or no manager is given, the item stays with that manager. The block does not redirect it.
 
-## Manager's own submission is not covered by the block
+## Manager without profile or with no block gets no redirect
 
-Lines 138-140
+Lines 141-150
 
-Asked as: manager submitting own timesheet; my own expenses as manager; manager's own claim approver
+Asked as: manager block off still goes; no profile manager approval; manager not blocked routing; approval goes to manager normally
 
-When the submitter is the manager, or the item has no manager, Turbo does not redirect it. The approver stays as it was.
+If the manager has no profile, or the block is off, the item goes to the manager as usual.
 
-## Submission goes to cover when manager blocks submissions
+## Blocked manager's submissions go to their cover
 
-Lines 148-171
+Lines 148-178
 
-Asked as: submission sent to cover; timesheet went to someone else; manager not accepting, who gets it
+Asked as: manager blocked, sent to cover; submission moved to cover; blocked manager's approvals reassigned; cover receives manager's submissions
 
-When a manager has blocked submissions (do_not_accept_submissions), Turbo sets the approver of a submitted time sheet or expense to the manager's cover. Turbo records the manager as the person it was reassigned from (Redirected, ReassignedFrom).
+When the manager has the block on and the cover can approve, Turbo sets the item's approver to the cover. It records the manager as the person it was reassigned from.
 
 ## Cover's own submission stays with the manager
 
 Lines 151-155
 
-Asked as: cover submits own timesheet; covering person's own expense; cover's own claim stays with manager
+Asked as: cover submitting own time sheet; cover's own submission goes to manager; covering manager sends own work; who approves cover's timesheet
 
-When the submitter is the manager's cover, the item stays with the manager even if the block is on, because nobody approves their own work. Turbo does not check the cover's eligibility in this case.
+When the submitter is the manager's cover, the item stays with the blocked manager, because nobody approves their own work. Turbo does not check the cover in this case.
 
-## Manager display name format
+## Blocked manager with a cover problem: submission refused, not redirected
 
-Lines 174-180
+Lines 156-167
 
-Asked as: manager name shown wrong; how manager name displays; name order in message
+Asked as: submission refused not redirected; manager blocked and cover unavailable; refused submission reason cover; item not sent to manager
 
-Turbo shows a manager's name in the refusal message as given name then surname, with extra spaces trimmed.
+When the manager has the block on and the cover can't approve, Turbo refuses the submission (SubmissionRefusal). The refusal carries the manager, the cover and the reason (Problem). The item is not sent to the manager.
 
-## Block notice is sent once per blocked manager
+## Successful redirect clears the notice mark
 
-Lines 194-217
+Lines 168-174
 
-Asked as: why did HR get email; blocked manager notified twice; block notice sent
+Asked as: notice flag cleared after redirect; block notice reset; notified HR again after fix; notice mark removed cover ok
 
-Turbo marks (block_notice_sent) that HR and the blocked manager were told that the cover can't approve. Only the first of several simultaneous refused submissions sends the notice, and only while the block is on and the mark is blank. Saving a new cover or turning the block off clears the mark.
+When a blocked manager's cover can approve and a notice mark (block_notice_sent) is set, Turbo clears it. A later problem then notifies HR and the manager again.
 
-## Saving a new cover or turning off the block clears the notice mark
+## Redirected submission records the manager it was reassigned from
 
-Lines 194-198
+Lines 175-178
 
-Asked as: reset notice after new cover; notify HR again; turned off block notification
+Asked as: reassigned from which manager; redirected submission approver; who was submission moved from; route marked redirected
 
-Turbo sends the notice to HR and the blocked manager only once. Saving a new cover or turning the block off clears the mark, so a later problem can send a new notice.
+When a blocked manager's submission goes to the cover, Turbo sets the approver to the cover. It marks the route as redirected and records the manager as the person it was reassigned from (ReassignedFrom).
+
+## Display name is given name and surname
+
+Lines 181-199
+
+Asked as: name shows wrong order; display name first last; name blank on profile; user name format
+
+Turbo shows a person's name as the given name and the surname, with spaces trimmed. A user with no profile has a blank name.
+
+## Only one notice is sent for a refused cover
+
+Lines 201-226
+
+Asked as: duplicate notice to HR; HR emailed many times; manager notified repeatedly; multiple refusal emails sent
+
+Turbo sets the notice mark only if the block is on and the mark is blank. This happens in one statement, so only one of several simultaneous refused submissions sends the notice to HR and the manager.
+
+## Notice mark is cleared so the next refusal notifies again
+
+Lines 201-237
+
+Asked as: notify HR again; notice not sent again; resend block notice; reset notification after saving cover
+
+Clearing the notice mark makes the next refused submission tell HR and the manager again. Saving a new cover, turning the block off, a submission the cover receives, or a notice that could not be sent also clears it.

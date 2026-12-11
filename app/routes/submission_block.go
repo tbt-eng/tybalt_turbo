@@ -54,7 +54,9 @@ type submissionBlockCandidate struct {
 // submissionBlockState is a person's block. cover_problem says why
 // cover can no longer approve ("" when it can), so a page can warn
 // before anyone submits. candidates are the people who may be chosen as
-// cover.
+// cover. covering_for lists the blocked managers that this person covers
+// for while this person is blocked too: Turbo refuses the submissions of
+// those managers' staff, because it never follows a second block.
 type submissionBlockState struct {
 	UID                    string                     `json:"uid"`
 	Name                   string                     `json:"name"`
@@ -69,6 +71,7 @@ type submissionBlockState struct {
 	CoverSetBy             *submissionBlockPerson     `json:"cover_set_by"`
 	CoverSet               string                     `json:"cover_set"`
 	Candidates             []submissionBlockCandidate `json:"candidates"`
+	CoveringFor            []submissionBlockPerson    `json:"covering_for"`
 }
 
 type submissionBlockCounts struct {
@@ -146,6 +149,17 @@ func createSaveSubmissionBlockHandler(app core.App) func(e *core.RequestEvent) e
 		})
 		if err != nil {
 			return submissionBlockResponseError(e, err)
+		}
+		// A person who covers for a blocked manager is now blocked too, so
+		// that manager's staff can't submit. Tell HR and the manager now, not
+		// at the first refused submission. The notice goes once per manager.
+		for _, covered := range response.State.CoveringFor {
+			notifySubmissionRefused(app, &utilities.SubmissionRefusal{
+				ManagerUID:  covered.ID,
+				ManagerName: covered.Name,
+				CoverUID:    uid,
+				Problem:     utilities.CoverBlocked,
+			})
 		}
 		return e.JSON(http.StatusOK, response)
 	}
@@ -281,9 +295,11 @@ const pendingFilter = `submitted = true && approved = "" && rejected = "" && com
 // coverUID. It moves the items that wait on the manager directly, and,
 // when cover changed from previousUID, the items that an earlier
 // move or redirect gave to previousUID. Items assigned to previousUID for
-// other reasons, such as previousUID's own staff, stay. coverUID's own
-// items go to, or stay with, the manager, because nobody approves their own
-// work; kept counts them. Items that wait on the manager because the manager
+// other reasons, such as previousUID's own staff, stay. Nobody approves
+// their own work, so coverUID's own items don't move to coverUID: those that
+// wait on the manager stay there, and kept counts them; those that
+// previousUID holds stay with previousUID, who can approve them, and are not
+// counted. Items that wait on the manager because the manager
 // covers for another blocked manager stay too: they belong to that block.
 //
 // An expense that a bookkeeper entered for someone else goes to the
@@ -307,25 +323,20 @@ func moveBlockedItems(app core.App, managerUID string, coverUID string, previous
 			return moved, kept, err
 		}
 		for _, record := range records {
-			count := &moved
 			if record.GetString("uid") == coverUID {
-				count = &kept
 				if record.GetString("approver") == managerUID {
-					count.add(collection)
-					continue
+					kept.add(collection)
 				}
-				record.Set("approver", managerUID)
-				record.Set("reassigned_from", "")
-			} else {
-				record.Set("approver", coverUID)
-				record.Set("reassigned_from", managerUID)
+				continue
 			}
+			record.Set("approver", coverUID)
+			record.Set("reassigned_from", managerUID)
 			// Only the approver changes; legacy values elsewhere in the
 			// record must not stop the move.
 			if err := app.SaveNoValidate(record); err != nil {
 				return moved, kept, err
 			}
-			count.add(collection)
+			moved.add(collection)
 		}
 	}
 	return moved, kept, nil
@@ -355,7 +366,7 @@ func dateString(record *core.Record, field string) string {
 }
 
 func loadSubmissionBlockState(app core.App, uid string) (submissionBlockState, error) {
-	state := submissionBlockState{UID: uid, Candidates: []submissionBlockCandidate{}}
+	state := submissionBlockState{UID: uid, Candidates: []submissionBlockCandidate{}, CoveringFor: []submissionBlockPerson{}}
 	profile, err := findProfileByUID(app, uid)
 	if err != nil {
 		return state, err
@@ -378,6 +389,13 @@ func loadSubmissionBlockState(app core.App, uid string) (submissionBlockState, e
 			return state, err
 		}
 		state.CoverProblemText = utilities.CoverProblemText(state.CoverProblem)
+		covered, err := app.FindRecordsByFilter("profiles", "do_not_accept_submissions = true && cover = {:uid}", "surname,given_name,uid", 0, 0, dbx.Params{"uid": uid})
+		if err != nil {
+			return state, err
+		}
+		for _, other := range covered {
+			state.CoveringFor = append(state.CoveringFor, submissionBlockPerson{ID: other.GetString("uid"), Name: utilities.ProfileDisplayName(other)})
+		}
 	}
 	if err := app.DB().NewQuery(submissionBlockCandidatesQuery).Bind(dbx.Params{"uid": uid}).All(&state.Candidates); err != nil {
 		return state, err
@@ -396,9 +414,10 @@ func submissionBlockResponseError(e *core.RequestEvent, err error) error {
 // routeExpenseSubmission sets the approver of an expense that is being
 // submitted. An expense that goes to the submitter's manager goes to the
 // manager's cover when the manager is blocked
-// (utilities.RouteSubmission). An expense redirected earlier and then
-// recalled goes back to the manager once the block is off. Otherwise the
-// approver that the draft save set stays. A bookkeeper-entered expense goes
+// (utilities.RouteSubmission). Otherwise it goes to the manager, whatever
+// approver the draft holds: a draft saved under an earlier manager, or
+// redirected and then recalled, must not go to a person who is no longer
+// the manager and may be blocked. A bookkeeper-entered expense goes
 // to its creator and is not routed. On failure it returns the status to
 // answer with; a refusal is a *utilities.SubmissionRefusal.
 func routeExpenseSubmission(app core.App, record *core.Record) (utilities.SubmissionRoute, int, error) {
@@ -421,8 +440,8 @@ func routeExpenseSubmission(app core.App, record *core.Record) (utilities.Submis
 		record.Set("reassigned_from", next.ReassignedFrom)
 		return next, 0, nil
 	}
-	if !next.Blocked && record.GetString("reassigned_from") == "" {
-		return route, 0, nil
+	if record.GetString("approver") == managerUID && record.GetString("reassigned_from") == "" {
+		return next, 0, nil
 	}
 	active, err := utilities.IsUserActive(app, managerUID)
 	if err != nil {
@@ -460,7 +479,8 @@ func submissionRouteResponse(app core.App, route utilities.SubmissionRoute) map[
 
 // notifySubmissionRefused tells HR and the blocked manager, once, that the
 // manager's cover can't approve. It runs after the refused
-// submission's transaction, so the mark it sets is kept.
+// submission's transaction, so the mark it sets is kept. When no notice goes
+// out, it removes the mark so that a later refusal sends one.
 func notifySubmissionRefused(app core.App, refusal *utilities.SubmissionRefusal) {
 	claimed, err := utilities.ClaimBlockNotice(app, refusal.ManagerUID)
 	if err != nil {
@@ -470,7 +490,14 @@ func notifySubmissionRefused(app core.App, refusal *utilities.SubmissionRefusal)
 	if !claimed {
 		return
 	}
-	if err := notifications.QueueCoverUnavailableNotifications(app, refusal.ManagerUID, refusal.CoverUID, refusal.Problem); err != nil {
+	created, err := notifications.QueueCoverUnavailableNotifications(app, refusal.ManagerUID, refusal.CoverUID, refusal.Problem)
+	if err != nil {
 		app.Logger().Error("error queueing the submission block notice", "manager_uid", refusal.ManagerUID, "error", err)
+	}
+	if err != nil || created == 0 {
+		// Nobody was told, so the next refused submission must try again.
+		if clearErr := utilities.ClearBlockNotice(app, refusal.ManagerUID); clearErr != nil {
+			app.Logger().Error("error clearing the submission block notice mark", "manager_uid", refusal.ManagerUID, "error", clearErr)
+		}
 	}
 }
