@@ -51,7 +51,7 @@ func TestSubmissionBlockMigrationClearsLegacyBlocks(t *testing.T) {
 	if profiles.UpdateRule == nil || !strings.Contains(*profiles.UpdateRule, "@request.body.cover:changed = false") {
 		t.Fatal("the profiles update rule must refuse cover")
 	}
-	enabled, err := utilities.IsNotificationFeatureEnabled(app, "submission_block_alternate_unavailable")
+	enabled, err := utilities.IsNotificationFeatureEnabled(app, "submission_cover_unavailable")
 	if err != nil || !enabled {
 		t.Fatalf("the notice must be enabled: %v", err)
 	}

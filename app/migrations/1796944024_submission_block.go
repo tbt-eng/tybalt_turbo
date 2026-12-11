@@ -42,11 +42,11 @@ uid = @request.auth.id &&
 @request.body.uid:changed = false`
 
 var submissionBlockEmails = []projectWorkflowEmail{
-	{"sbaltunavail001", "submission_block_alternate_unavailable", "Tells HR and a blocked manager that the person covering for the manager can no longer approve",
+	{"sbaltunavail001", "submission_cover_unavailable", "Tells HR and a blocked manager that the person covering for the manager can no longer approve",
 		"{{.ManagerName}}'s staff can't submit time sheets or expenses",
 		`Hello {{.RecipientName}},
 
-{{.ManagerName}} isn't accepting submissions. {{.AlternateName}} covers for {{.ManagerName}}, but can't approve now: {{.Reason}}.
+{{.ManagerName}} isn't accepting submissions. {{.CoverName}} covers for {{.ManagerName}}, but can't approve now: {{.Reason}}.
 
 Until someone chooses a new person to cover, {{.ManagerName}}'s staff can't submit time sheets or expenses. Turbo refuses them and tells the staff to contact HR.
 

@@ -21,63 +21,63 @@ import (
 
 // Reasons that cover can't approve. Empty means it can.
 const (
-	BlockAlternateMissing  = "missing"
-	BlockAlternateInactive = "inactive"
-	BlockAlternateNoTapr   = "no_tapr"
-	BlockAlternateBlocked  = "blocked"
-	BlockAlternateSelf     = "self"
+	CoverMissing  = "missing"
+	CoverInactive = "inactive"
+	CoverNoTapr   = "no_tapr"
+	CoverBlocked  = "blocked"
+	CoverSelf     = "self"
 )
 
 // SubmissionRefusedCode is the error code of a submission refused because
 // the manager is blocked and their cover can't approve.
-const SubmissionRefusedCode = "manager_blocked_alternate_unavailable"
+const SubmissionRefusedCode = "manager_blocked_cover_unavailable"
 
-// BlockAlternateProblemText says in plain words why cover can't
+// CoverProblemText says in plain words why cover can't
 // approve.
-func BlockAlternateProblemText(problem string) string {
+func CoverProblemText(problem string) string {
 	switch problem {
-	case BlockAlternateMissing:
+	case CoverMissing:
 		return "no one is chosen to cover"
-	case BlockAlternateInactive:
+	case CoverInactive:
 		return "they are no longer active"
-	case BlockAlternateNoTapr:
+	case CoverNoTapr:
 		return "they can no longer approve time sheets"
-	case BlockAlternateBlocked:
+	case CoverBlocked:
 		return "they aren't accepting submissions themselves"
-	case BlockAlternateSelf:
+	case CoverSelf:
 		return "a manager can't cover for themselves"
 	}
 	return ""
 }
 
-// BlockAlternateProblem returns why alternateUID can't receive submissions
+// CoverProblem returns why coverUID can't receive submissions
 // now, or "" when they can. They must be active, hold tapr and not be blocked
 // themselves. This is the check at submit time; a save of the block also
 // refuses the manager themselves.
-func BlockAlternateProblem(app core.App, alternateUID string) (string, error) {
-	if alternateUID == "" {
-		return BlockAlternateMissing, nil
+func CoverProblem(app core.App, coverUID string) (string, error) {
+	if coverUID == "" {
+		return CoverMissing, nil
 	}
-	active, err := IsUserActive(app, alternateUID)
+	active, err := IsUserActive(app, coverUID)
 	if err != nil {
 		return "", err
 	}
 	if !active {
-		return BlockAlternateInactive, nil
+		return CoverInactive, nil
 	}
-	hasTapr, err := HasClaimByUserID(app, alternateUID, "tapr")
+	hasTapr, err := HasClaimByUserID(app, coverUID, "tapr")
 	if err != nil {
 		return "", err
 	}
 	if !hasTapr {
-		return BlockAlternateNoTapr, nil
+		return CoverNoTapr, nil
 	}
-	blocked, err := IsSubmissionBlocked(app, alternateUID)
+	blocked, err := IsSubmissionBlocked(app, coverUID)
 	if err != nil {
 		return "", err
 	}
 	if blocked {
-		return BlockAlternateBlocked, nil
+		return CoverBlocked, nil
 	}
 	return "", nil
 }
@@ -111,10 +111,10 @@ type SubmissionRoute struct {
 // blocked and their cover can't approve. Turbo never follows the
 // cover of a blocked cover.
 type SubmissionRefusal struct {
-	ManagerUID   string
-	ManagerName  string
-	AlternateUID string
-	Problem      string
+	ManagerUID  string
+	ManagerName string
+	CoverUID    string
+	Problem     string
 }
 
 func (r *SubmissionRefusal) Error() string {
@@ -149,23 +149,23 @@ func RouteSubmission(app core.App, submitterUID string, managerUID string) (Subm
 		return route, nil
 	}
 	route.Blocked = true
-	alternateUID := profile.GetString("cover")
-	if alternateUID == submitterUID {
+	coverUID := profile.GetString("cover")
+	if coverUID == submitterUID {
 		return route, nil
 	}
-	problem, err := BlockAlternateProblem(app, alternateUID)
+	problem, err := CoverProblem(app, coverUID)
 	if err != nil {
 		return route, err
 	}
 	if problem != "" {
 		return route, &SubmissionRefusal{
-			ManagerUID:   managerUID,
-			ManagerName:  ProfileDisplayName(profile),
-			AlternateUID: alternateUID,
-			Problem:      problem,
+			ManagerUID:  managerUID,
+			ManagerName: ProfileDisplayName(profile),
+			CoverUID:    coverUID,
+			Problem:     problem,
 		}
 	}
-	route.Approver = alternateUID
+	route.Approver = coverUID
 	route.Redirected = true
 	route.ReassignedFrom = managerUID
 	return route, nil

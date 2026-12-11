@@ -56,19 +56,19 @@ type submissionBlockCandidate struct {
 // before anyone submits. candidates are the people who may be chosen as
 // cover.
 type submissionBlockState struct {
-	UID                       string                     `json:"uid"`
-	Name                      string                     `json:"name"`
-	IsApprover                bool                       `json:"is_approver"`
-	DoNotAcceptSubmissions    bool                       `json:"do_not_accept_submissions"`
-	AlternateManager          *submissionBlockPerson     `json:"alternate_manager"`
-	BlockAlternate            *submissionBlockPerson     `json:"cover"`
-	BlockAlternateProblem     string                     `json:"cover_problem"`
-	BlockAlternateProblemText string                     `json:"cover_problem_text"`
-	BlockSetBy                *submissionBlockPerson     `json:"block_set_by"`
-	BlockSet                  string                     `json:"block_set"`
-	BlockAlternateSetBy       *submissionBlockPerson     `json:"cover_set_by"`
-	BlockAlternateSet         string                     `json:"cover_set"`
-	Candidates                []submissionBlockCandidate `json:"candidates"`
+	UID                    string                     `json:"uid"`
+	Name                   string                     `json:"name"`
+	IsApprover             bool                       `json:"is_approver"`
+	DoNotAcceptSubmissions bool                       `json:"do_not_accept_submissions"`
+	AlternateManager       *submissionBlockPerson     `json:"alternate_manager"`
+	Cover                  *submissionBlockPerson     `json:"cover"`
+	CoverProblem           string                     `json:"cover_problem"`
+	CoverProblemText       string                     `json:"cover_problem_text"`
+	BlockSetBy             *submissionBlockPerson     `json:"block_set_by"`
+	BlockSet               string                     `json:"block_set"`
+	CoverSetBy             *submissionBlockPerson     `json:"cover_set_by"`
+	CoverSet               string                     `json:"cover_set"`
+	Candidates             []submissionBlockCandidate `json:"candidates"`
 }
 
 type submissionBlockCounts struct {
@@ -87,7 +87,7 @@ type submissionBlockSaveResponse struct {
 
 type saveSubmissionBlockRequest struct {
 	DoNotAcceptSubmissions *bool  `json:"do_not_accept_submissions"`
-	BlockAlternate         string `json:"cover"`
+	Cover                  string `json:"cover"`
 }
 
 // requireSubmissionBlockAccess lets the person, hr and admin through.
@@ -136,7 +136,7 @@ func createSaveSubmissionBlockHandler(app core.App) func(e *core.RequestEvent) e
 		}
 		var response submissionBlockSaveResponse
 		err := app.RunInTransaction(func(txApp core.App) error {
-			moved, kept, err := saveSubmissionBlock(txApp, e.Auth.Id, uid, *req.DoNotAcceptSubmissions, strings.TrimSpace(req.BlockAlternate))
+			moved, kept, err := saveSubmissionBlock(txApp, e.Auth.Id, uid, *req.DoNotAcceptSubmissions, strings.TrimSpace(req.Cover))
 			if err != nil {
 				return err
 			}
@@ -171,7 +171,7 @@ func findProfileByUID(app core.App, uid string) (*core.Record, error) {
 // cover, and moves the items that wait on uid. actorUID is who
 // saved it. Turning the block on without a cover uses the person's
 // alternate_manager.
-func saveSubmissionBlock(app core.App, actorUID string, uid string, on bool, alternateUID string) (submissionBlockCounts, submissionBlockCounts, error) {
+func saveSubmissionBlock(app core.App, actorUID string, uid string, on bool, coverUID string) (submissionBlockCounts, submissionBlockCounts, error) {
 	moved := submissionBlockCounts{}
 	kept := submissionBlockCounts{}
 	profile, err := findProfileByUID(app, uid)
@@ -179,11 +179,11 @@ func saveSubmissionBlock(app core.App, actorUID string, uid string, on bool, alt
 		return moved, kept, err
 	}
 	wasOn := profile.GetBool("do_not_accept_submissions")
-	oldAlternate := profile.GetString("cover")
+	oldCover := profile.GetString("cover")
 	now := types.NowDateTime()
 
 	if !on {
-		if alternateUID != "" {
+		if coverUID != "" {
 			return moved, kept, submissionBlockFieldError(http.StatusBadRequest, "cover", "cover_without_block",
 				"Choose who receives submissions only while submissions are blocked.")
 		}
@@ -211,18 +211,18 @@ func saveSubmissionBlock(app core.App, actorUID string, uid string, on bool, alt
 			return moved, kept, submissionBlockFieldError(http.StatusBadRequest, "do_not_accept_submissions", "not_an_approver",
 				"Only a person who approves time sheets can block submissions.")
 		}
-		if alternateUID == "" {
-			alternateUID = profile.GetString("alternate_manager")
+		if coverUID == "" {
+			coverUID = profile.GetString("alternate_manager")
 		}
 	}
-	if alternateUID == "" {
+	if coverUID == "" {
 		return moved, kept, submissionBlockFieldError(http.StatusBadRequest, "cover", "required",
 			"Choose who receives submissions while they are blocked.")
 	}
-	if wasOn && alternateUID == oldAlternate {
+	if wasOn && coverUID == oldCover {
 		return moved, kept, nil
 	}
-	if err := validateBlockAlternate(app, uid, alternateUID); err != nil {
+	if err := validateCover(app, uid, coverUID); err != nil {
 		return moved, kept, err
 	}
 
@@ -231,7 +231,7 @@ func saveSubmissionBlock(app core.App, actorUID string, uid string, on bool, alt
 		profile.Set("block_set_by", actorUID)
 		profile.Set("block_set", now)
 	}
-	profile.Set("cover", alternateUID)
+	profile.Set("cover", coverUID)
 	profile.Set("cover_set_by", actorUID)
 	profile.Set("cover_set", now)
 	profile.Set("block_notice_sent", "")
@@ -241,34 +241,34 @@ func saveSubmissionBlock(app core.App, actorUID string, uid string, on bool, alt
 
 	previous := ""
 	if wasOn {
-		previous = oldAlternate
+		previous = oldCover
 	}
-	return moveBlockedItems(app, uid, alternateUID, previous)
+	return moveBlockedItems(app, uid, coverUID, previous)
 }
 
-// validateBlockAlternate refuses a cover who can't receive
+// validateCover refuses a cover who can't receive
 // submissions: the manager themselves, an inactive person, a person without
 // tapr or a person who is blocked themselves.
-func validateBlockAlternate(app core.App, managerUID string, alternateUID string) error {
-	if alternateUID == managerUID {
+func validateCover(app core.App, managerUID string, coverUID string) error {
+	if coverUID == managerUID {
 		return submissionBlockFieldError(http.StatusBadRequest, "cover", "cover_self",
 			"Choose another person. A manager can't cover for themselves.")
 	}
-	if _, err := app.FindRecordById("users", alternateUID); err != nil {
+	if _, err := app.FindRecordById("users", coverUID); err != nil {
 		return submissionBlockFieldError(http.StatusBadRequest, "cover", "not_found", "This person doesn't exist.")
 	}
-	problem, err := utilities.BlockAlternateProblem(app, alternateUID)
+	problem, err := utilities.CoverProblem(app, coverUID)
 	if err != nil {
 		return err
 	}
 	codes := map[string]string{
-		utilities.BlockAlternateInactive: "cover_not_active",
-		utilities.BlockAlternateNoTapr:   "cover_not_approver",
-		utilities.BlockAlternateBlocked:  "cover_blocked",
+		utilities.CoverInactive: "cover_not_active",
+		utilities.CoverNoTapr:   "cover_not_approver",
+		utilities.CoverBlocked:  "cover_blocked",
 	}
 	if code, ok := codes[problem]; ok {
 		return submissionBlockFieldError(http.StatusBadRequest, "cover", code,
-			"Choose another person: "+utilities.BlockAlternateProblemText(problem)+".")
+			"Choose another person: "+utilities.CoverProblemText(problem)+".")
 	}
 	return nil
 }
@@ -278,23 +278,23 @@ func validateBlockAlternate(app core.App, managerUID string, alternateUID string
 const pendingFilter = `submitted = true && approved = "" && rejected = "" && committed = ""`
 
 // moveBlockedItems gives the pending items of a blocked manager to
-// alternateUID. It moves the items that wait on the manager directly, and,
+// coverUID. It moves the items that wait on the manager directly, and,
 // when cover changed from previousUID, the items that an earlier
 // move or redirect gave to previousUID. Items assigned to previousUID for
-// other reasons, such as previousUID's own staff, stay. alternateUID's own
+// other reasons, such as previousUID's own staff, stay. coverUID's own
 // items go to, or stay with, the manager, because nobody approves their own
 // work; kept counts them. Items that wait on the manager because the manager
 // covers for another blocked manager stay too: they belong to that block.
 //
 // An expense that a bookkeeper entered for someone else goes to the
 // bookkeeper, not to a manager, so it never moves.
-func moveBlockedItems(app core.App, managerUID string, alternateUID string, previousUID string) (submissionBlockCounts, submissionBlockCounts, error) {
+func moveBlockedItems(app core.App, managerUID string, coverUID string, previousUID string) (submissionBlockCounts, submissionBlockCounts, error) {
 	moved := submissionBlockCounts{}
 	kept := submissionBlockCounts{}
 	for _, collection := range []string{"time_sheets", "expenses"} {
 		filter := pendingFilter + ` && ((approver = {:manager} && reassigned_from = "")`
 		params := dbx.Params{"manager": managerUID}
-		if previousUID != "" && previousUID != alternateUID {
+		if previousUID != "" && previousUID != coverUID {
 			filter += ` || (approver = {:previous} && reassigned_from = {:manager})`
 			params["previous"] = previousUID
 		}
@@ -308,7 +308,7 @@ func moveBlockedItems(app core.App, managerUID string, alternateUID string, prev
 		}
 		for _, record := range records {
 			count := &moved
-			if record.GetString("uid") == alternateUID {
+			if record.GetString("uid") == coverUID {
 				count = &kept
 				if record.GetString("approver") == managerUID {
 					count.add(collection)
@@ -317,7 +317,7 @@ func moveBlockedItems(app core.App, managerUID string, alternateUID string, prev
 				record.Set("approver", managerUID)
 				record.Set("reassigned_from", "")
 			} else {
-				record.Set("approver", alternateUID)
+				record.Set("approver", coverUID)
 				record.Set("reassigned_from", managerUID)
 			}
 			// Only the approver changes; legacy values elsewhere in the
@@ -367,17 +367,17 @@ func loadSubmissionBlockState(app core.App, uid string) (submissionBlockState, e
 	}
 	state.DoNotAcceptSubmissions = profile.GetBool("do_not_accept_submissions")
 	state.AlternateManager = submissionBlockPersonFor(app, profile.GetString("alternate_manager"))
-	state.BlockAlternate = submissionBlockPersonFor(app, profile.GetString("cover"))
+	state.Cover = submissionBlockPersonFor(app, profile.GetString("cover"))
 	state.BlockSetBy = submissionBlockPersonFor(app, profile.GetString("block_set_by"))
 	state.BlockSet = dateString(profile, "block_set")
-	state.BlockAlternateSetBy = submissionBlockPersonFor(app, profile.GetString("cover_set_by"))
-	state.BlockAlternateSet = dateString(profile, "cover_set")
+	state.CoverSetBy = submissionBlockPersonFor(app, profile.GetString("cover_set_by"))
+	state.CoverSet = dateString(profile, "cover_set")
 	if state.DoNotAcceptSubmissions {
-		state.BlockAlternateProblem, err = utilities.BlockAlternateProblem(app, profile.GetString("cover"))
+		state.CoverProblem, err = utilities.CoverProblem(app, profile.GetString("cover"))
 		if err != nil {
 			return state, err
 		}
-		state.BlockAlternateProblemText = utilities.BlockAlternateProblemText(state.BlockAlternateProblem)
+		state.CoverProblemText = utilities.CoverProblemText(state.CoverProblem)
 	}
 	if err := app.DB().NewQuery(submissionBlockCandidatesQuery).Bind(dbx.Params{"uid": uid}).All(&state.Candidates); err != nil {
 		return state, err
@@ -470,7 +470,7 @@ func notifySubmissionRefused(app core.App, refusal *utilities.SubmissionRefusal)
 	if !claimed {
 		return
 	}
-	if err := notifications.QueueBlockAlternateUnavailableNotifications(app, refusal.ManagerUID, refusal.AlternateUID, refusal.Problem); err != nil {
+	if err := notifications.QueueCoverUnavailableNotifications(app, refusal.ManagerUID, refusal.CoverUID, refusal.Problem); err != nil {
 		app.Logger().Error("error queueing the submission block notice", "manager_uid", refusal.ManagerUID, "error", err)
 	}
 }

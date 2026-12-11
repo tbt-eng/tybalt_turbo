@@ -30,7 +30,7 @@
 
   let block = $state<SubmissionBlockState | null>(null);
   let blocked = $state(false);
-  let alternate = $state("");
+  let cover = $state("");
   let errors = $state<Record<string, { message: string }>>({});
   let saving = $state(false);
   let summary = $state("");
@@ -39,7 +39,7 @@
   function reset(next: SubmissionBlockState) {
     block = next;
     blocked = next.do_not_accept_submissions;
-    alternate = next.cover?.id ?? "";
+    cover = next.cover?.id ?? "";
   }
 
   onMount(async () => {
@@ -55,9 +55,9 @@
   // Turning the block on offers the person's Alternate Manager, if they can
   // cover.
   $effect(() => {
-    if (!block || !blocked || alternate !== "") return;
+    if (!block || !blocked || cover !== "") return;
     const standing = block.alternate_manager?.id ?? "";
-    if (block.candidates.some((candidate) => candidate.id === standing)) alternate = standing;
+    if (block.candidates.some((candidate) => candidate.id === standing)) cover = standing;
   });
 
   // The picker searches the managers index, so it offers the manager records
@@ -70,7 +70,7 @@
   const changed = $derived(
     block !== null &&
       (blocked !== block.do_not_accept_submissions ||
-        (blocked && alternate !== (block.cover?.id ?? ""))),
+        (blocked && cover !== (block.cover?.id ?? ""))),
   );
 
   function setBy(person: SubmissionBlockPerson | null, when: string): string {
@@ -82,7 +82,7 @@
     saving = true;
     summary = "";
     try {
-      const result = await saveSubmissionBlock(uid, blocked, alternate);
+      const result = await saveSubmissionBlock(uid, blocked, cover);
       errors = {};
       reset(result.state);
       summary = submissionBlockSaveSummary(result);
@@ -118,7 +118,7 @@
     />
     {#if blocked && $managers.index !== null}
       <DSPicker
-        bind:value={alternate}
+        bind:value={cover}
         items={candidateManagers}
         index={$managers.index}
         {errors}

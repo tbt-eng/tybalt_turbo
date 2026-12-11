@@ -70,8 +70,8 @@ const (
 	sbExMikeDraft       = "sbexmikedraft01"
 
 	sbWeek          = "2024-09-14"
-	sbNoticeCode    = "submission_block_alternate_unavailable"
-	sbRefusedCode   = "manager_blocked_alternate_unavailable"
+	sbNoticeCode    = "submission_cover_unavailable"
+	sbRefusedCode   = "manager_blocked_cover_unavailable"
 	sbBlockEndpoint = "/api/submission_block/"
 )
 
@@ -127,9 +127,9 @@ func sbJSON(t testing.TB, res *httptest.ResponseRecorder) map[string]any {
 }
 
 // sbSetBlock saves uid's block as the user with email and expects success.
-func sbSetBlock(t testing.TB, app *tests.TestApp, email string, uid string, on bool, alternate string) map[string]any {
+func sbSetBlock(t testing.TB, app *tests.TestApp, email string, uid string, on bool, cover string) map[string]any {
 	t.Helper()
-	body, _ := json.Marshal(map[string]any{"do_not_accept_submissions": on, "cover": alternate})
+	body, _ := json.Marshal(map[string]any{"do_not_accept_submissions": on, "cover": cover})
 	res := sbAs(t, app, email, http.MethodPost, sbBlockEndpoint+uid, string(body))
 	mustStatus(t, res, http.StatusOK)
 	return sbJSON(t, res)
@@ -291,11 +291,11 @@ func TestSubmissionBlockProfileSave(t *testing.T) {
 			sbFrank: "cover_not_approver",
 			sbGina:  "cover_blocked",
 		}
-		for alternate, code := range cases {
-			res := sbAs(t, app, sbEmails[sbAlice], http.MethodPost, sbBlockEndpoint+sbAlice, `{"do_not_accept_submissions":true,"cover":"`+alternate+`"}`)
+		for cover, code := range cases {
+			res := sbAs(t, app, sbEmails[sbAlice], http.MethodPost, sbBlockEndpoint+sbAlice, `{"do_not_accept_submissions":true,"cover":"`+cover+`"}`)
 			mustStatus(t, res, http.StatusBadRequest)
 			if !strings.Contains(res.Body.String(), `"code":"`+code+`"`) {
-				t.Fatalf("cover %s: want %s, got %s", alternate, code, res.Body.String())
+				t.Fatalf("cover %s: want %s, got %s", cover, code, res.Body.String())
 			}
 		}
 		if sbProfile(t, app, sbAlice).GetBool("do_not_accept_submissions") {
@@ -695,7 +695,7 @@ func TestSubmissionBlockRefusing(t *testing.T) {
 }
 
 func TestSubmissionBlockApprovalAndCounts(t *testing.T) {
-	t.Run("the alternate can approve and reject moved and redirected items, and the manager can't", func(t *testing.T) {
+	t.Run("the cover can approve and reject moved and redirected items, and the manager can't", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
 		sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, true, "")
 		mustStatus(t, sbAs(t, app, sbEmails[sbCarol], http.MethodPost, "/api/time_sheets/"+sbWeek+"/bundle", ""), http.StatusOK)
@@ -728,7 +728,7 @@ func TestSubmissionBlockApprovalAndCounts(t *testing.T) {
 		mustStatus(t, sbAs(t, app, sbEmails[sbBob], http.MethodPost, "/api/expenses/"+sbExCarolDraft+"/approve", ""), http.StatusOK)
 	})
 
-	t.Run("reminders and nav badges count moved items for the alternate", func(t *testing.T) {
+	t.Run("reminders and nav badges count moved items for the cover", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
 		badges := func(email string) map[string]any {
 			res := sbAs(t, app, email, http.MethodGet, "/api/nav/badges", "")

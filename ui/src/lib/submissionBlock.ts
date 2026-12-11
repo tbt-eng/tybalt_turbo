@@ -43,11 +43,11 @@ export function loadSubmissionBlock(uid: string): Promise<SubmissionBlockState> 
 export function saveSubmissionBlock(
   uid: string,
   blocked: boolean,
-  blockAlternate: string,
+  cover: string,
 ): Promise<SubmissionBlockSaveResult> {
   return pb.send(`/api/submission_block/${uid}`, {
     method: "POST",
-    body: { do_not_accept_submissions: blocked, cover: blocked ? blockAlternate : "" },
+    body: { do_not_accept_submissions: blocked, cover: blocked ? cover : "" },
   });
 }
 
@@ -65,18 +65,18 @@ function itemCount(counts: SubmissionBlockCounts): string {
 // The result of a save in words: what moved to the covering person, and what
 // stayed because it is that person's own.
 export function submissionBlockSaveSummary(result: SubmissionBlockSaveResult): string {
-  const alternate = result.state.cover?.name ?? "";
+  const cover = result.state.cover?.name ?? "";
   const lines: string[] = [];
   const moved = itemCount(result.moved);
-  if (moved) lines.push(`Moved ${moved} to ${alternate}.`);
+  if (moved) lines.push(`Moved ${moved} to ${cover}.`);
   const kept = itemCount(result.kept);
   if (kept) {
     lines.push(
-      `${kept} from ${alternate} stayed with ${result.state.name}, because nobody approves their own.`,
+      `${kept} from ${cover} stayed with ${result.state.name}, because nobody approves their own.`,
     );
   }
   if (!result.state.do_not_accept_submissions) lines.push("Submissions are accepted again.");
-  else if (lines.length === 0) lines.push(`Submissions go to ${alternate}.`);
+  else if (lines.length === 0) lines.push(`Submissions go to ${cover}.`);
   return lines.join(" ");
 }
 
