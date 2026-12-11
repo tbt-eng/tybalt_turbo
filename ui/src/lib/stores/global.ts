@@ -73,7 +73,8 @@ interface StoreState {
   };
   // The signed-in user's own submission block: whether they block
   // submissions and who covers. MessageBar shows a banner from it.
-  submissionBlock: { blocked: boolean; cover: string; coverName: string };
+  // coverProblem says why the cover can't approve now; blank when they can.
+  submissionBlock: { blocked: boolean; cover: string; coverName: string; coverProblem: string };
   error: ClientResponseError | null;
   errorMessages: ErrorMessage[];
   noticeMessages: NoticeMessage[];
@@ -89,6 +90,7 @@ const createStore = () => {
     do_not_accept_submissions: boolean;
     cover: string;
     cover_name: string;
+    cover_problem: string;
   };
   type AttentionCountsResponse = Record<string, number>;
   type MaybeAbortError = Partial<ClientResponseError> & {
@@ -161,7 +163,7 @@ const createStore = () => {
       maxAge: 60 * 1000,
       lastRefresh: new Date(0),
     },
-    submissionBlock: { blocked: false, cover: "", coverName: "" },
+    submissionBlock: { blocked: false, cover: "", coverName: "", coverProblem: "" },
     error: null,
     errorMessages: [],
     noticeMessages: [],
@@ -326,6 +328,7 @@ const createStore = () => {
               blocked: defaults.do_not_accept_submissions ?? false,
               cover: defaults.cover ?? "",
               coverName: defaults.cover_name ?? "",
+              coverProblem: defaults.cover_problem ?? "",
             },
           };
         });
@@ -401,7 +404,7 @@ const createStore = () => {
             maxAge: state.allow_personal_reimbursement.maxAge,
             lastRefresh: new Date(0),
           },
-          submissionBlock: { blocked: false, cover: "", coverName: "" },
+          submissionBlock: { blocked: false, cover: "", coverName: "", coverProblem: "" },
           attentionCounts: {
             counts: {},
             maxAge: state.attentionCounts.maxAge,
@@ -515,8 +518,16 @@ const createStore = () => {
 
   // The submission block editor calls this after the signed-in user saves
   // their own block, so the banner follows at once.
-  const setSubmissionBlock = (blocked: boolean, cover: string, coverName: string) => {
-    update((state) => ({ ...state, submissionBlock: { blocked, cover, coverName } }));
+  const setSubmissionBlock = (
+    blocked: boolean,
+    cover: string,
+    coverName: string,
+    coverProblem: string,
+  ) => {
+    update((state) => ({
+      ...state,
+      submissionBlock: { blocked, cover, coverName, coverProblem },
+    }));
   };
 
   // Route guards read claims during load, possibly before the first refresh.

@@ -113,6 +113,7 @@
           result.state.do_not_accept_submissions,
           result.state.cover?.id ?? "",
           result.state.cover?.name ?? "",
+          result.state.cover_problem_text,
         );
       }
     } catch (error: unknown) {

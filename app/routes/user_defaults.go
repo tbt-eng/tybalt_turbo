@@ -2,6 +2,7 @@ package routes
 
 import (
 	"net/http"
+	"tybalt/utilities"
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
@@ -20,6 +21,10 @@ type userDefaultsResponse struct {
 	DoNotAcceptSubmissions bool   `json:"do_not_accept_submissions" db:"do_not_accept_submissions"`
 	Cover                  string `json:"cover" db:"cover"`
 	CoverName              string `json:"cover_name" db:"cover_name"`
+	// CoverProblem says in plain words why the cover can't approve now, so
+	// the banner can warn that the user's staff can't submit. Blank when the
+	// cover can approve or the block is off.
+	CoverProblem string `json:"cover_problem" db:"-"`
 }
 
 func createGetUserDefaultsHandler(app core.App) func(e *core.RequestEvent) error {
@@ -48,6 +53,13 @@ func createGetUserDefaultsHandler(app core.App) func(e *core.RequestEvent) error
 		}).One(&result)
 		if err != nil {
 			return e.Error(http.StatusInternalServerError, "failed to load user defaults", err)
+		}
+		if result.DoNotAcceptSubmissions {
+			problem, err := utilities.CoverProblem(app, result.Cover)
+			if err != nil {
+				return e.Error(http.StatusInternalServerError, "failed to load user defaults", err)
+			}
+			result.CoverProblem = utilities.CoverProblemText(problem)
 		}
 
 		return e.JSON(http.StatusOK, result)

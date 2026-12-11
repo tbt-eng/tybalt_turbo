@@ -1015,6 +1015,15 @@ func TestSubmissionBlockUserDefaults(t *testing.T) {
 	if body := sbJSON(t, res); body["do_not_accept_submissions"] != true || body["cover"] != sbDave || body["cover_name"] != "Dave Cover" {
 		t.Fatalf("unexpected defaults for Gina: %v", body)
 	}
+	if body := sbJSON(t, res); body["cover_problem"] != "" {
+		t.Fatalf("Dave can approve, but cover_problem = %v", body["cover_problem"])
+	}
+	// Mona's cover is inactive: the banner warns.
+	res = sbAs(t, app, sbEmails[sbMona], http.MethodGet, "/api/users/defaults", "")
+	mustStatus(t, res, http.StatusOK)
+	if body := sbJSON(t, res); body["cover_problem"] != "they are no longer active" {
+		t.Fatalf("cover_problem for Mona = %v", body["cover_problem"])
+	}
 	// Carol does not block.
 	res = sbAs(t, app, sbEmails[sbCarol], http.MethodGet, "/api/users/defaults", "")
 	mustStatus(t, res, http.StatusOK)

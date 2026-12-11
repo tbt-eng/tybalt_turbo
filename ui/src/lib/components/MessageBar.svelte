@@ -12,7 +12,8 @@
   //
   // Above those it shows one banner that can't be dismissed: a person who
   // approves time sheets (tapr), blocks submissions and has a cover sees who
-  // receives their staff's submissions, for as long as the block is on.
+  // receives their staff's submissions, for as long as the block is on. When
+  // the cover can't approve, it warns that their staff can't submit.
   //
   // This decides what to show; DSMessageBar decides how it looks. The two are
   // separate because DS components own all colour and styling and hold no app
@@ -31,12 +32,21 @@
 </script>
 
 {#if showBlock}
-  <DSMessageBar tone="info">
-    You aren't accepting submissions. Your staff's time sheets and expenses go to
-    {block.coverName || "your cover"}.
-    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- same link as the layout's profile link -->
-    <a class="link" href={`/profile/${$authStore?.model?.id}`}>Change</a>
-  </DSMessageBar>
+  {#if block.coverProblem}
+    <DSMessageBar tone="danger">
+      You aren't accepting submissions, and {block.coverName || "your cover"} can't approve now:
+      {block.coverProblem}. Your staff can't submit time sheets or expenses.
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- same link as the layout's profile link -->
+      <a class="link" href={`/profile/${$authStore?.model?.id}`}>Choose another cover</a>
+    </DSMessageBar>
+  {:else}
+    <DSMessageBar tone="info">
+      You aren't accepting submissions. Your staff's time sheets and expenses go to
+      {block.coverName || "your cover"}.
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- same link as the layout's profile link -->
+      <a class="link" href={`/profile/${$authStore?.model?.id}`}>Change</a>
+    </DSMessageBar>
+  {/if}
 {/if}
 
 {#each $globalStore.errorMessages as error (error.id)}
