@@ -1,284 +1,300 @@
 <!-- A model wrote this file from the source. Do not edit it: run `go run ./cmd/helprules` in app/. -->
-<!-- helprules {"source":"app/routes/submission_block.go","sha256":"3ca56566e686e0e0d512580a50f3d0e7241ca58e5a86c7ceb0610c8974f8fb9a","model":"claude-sonnet-5-5"} -->
+<!-- helprules {"source":"app/routes/submission_block.go","sha256":"da47b34fefb6645ef14cd53e69306dd89065370317fd5059a07456e0466d2b3f","model":"claude-sonnet-5-5"} -->
 
 # Rules in app/routes/submission_block.go
 
-## Block fields change only through the submission block routes
+## Submission block is changed only through its own routes
 
-Lines 19-25
+Lines 19-29
 
-Asked as: who changed my block; record who blocked me; block set by whom; submission block audit trail
+Asked as: who can change my submission block; profile update refuses block fields; block set through profile; change block without its own route
 
-A manager turns the block on or off (do_not_accept_submissions) and chooses the cover through the submission block routes. The server records who set the block and when, and who set the cover and when.
+A manager turns the submission block (do_not_accept_submissions) on or off and chooses a cover through the submission block routes only. The profiles update rule refuses both fields. The server records who set the block and when.
 
-## Turning the submission block on or off does not require a cover change notice to staff
+## Saving a block moves waiting items to the cover
 
 Lines 26-29
 
-Asked as: unblock items still with cover; my timesheets didn't come back; turn off block items; submissions back to me after unblock
+Asked as: what happens to pending timesheets when blocked; move waiting items to cover; items sent to cover when I block; blocked items go to cover
 
-Turning the block off does not move any time sheets or expenses back from the cover to the manager. Items moved earlier stay with the cover.
+Saving the block moves the time sheets and expenses that wait on the manager to the cover, in the same transaction. Submissions made while the block is on go to the cover at submit time. Turning the block off moves nothing back.
 
-## Only signed-in users can use the submission block routes
+## Submission block routes need a signed-in user
 
-Lines 33-38
+Lines 30-38
 
-Asked as: block page signed out; submission block without login; not logged in block request; block needs sign in
+Asked as: submission block not signed in; block route login required; trailing spaces in uid; block api unauthorized
 
-Turbo requires a signed-in user (the users collection) for both the view and the save of a submission block. A request without sign-in is refused.
-
-## Turbo never follows a second block
-
-Lines 54-75
-
-Asked as: cover is also blocked; covering manager blocked too; submissions refused for cover; blocked cover can't receive
-
-A manager's cover who is also blocked cannot receive that manager's staff's submissions, because Turbo never follows a second block. Turbo refuses those submissions. The block state shows the problem in cover_problem and cover_problem_text, and lists the blocked managers in covering_for.
-
-## Save response lists moved and kept items
-
-Lines 82-89
-
-Asked as: how many items moved; items moved count after save; how many expenses transferred; save result item counts
-
-After a save, Turbo returns the block state, the number of time sheets and expenses it moved to the cover, and the number of the cover's own items that it left with the manager.
+The submission block routes (GET and POST /api/submission_block/{uid}) require a signed-in user (the users collection). Turbo also trims spaces from the uid in the path.
 
 ## Who can view or change a submission block
 
 Lines 96-111
 
-Asked as: change someone else's submissions; hr block other staff; why can't I block my staff; admin change another's block
+Asked as: view someone else's submission block; HR change another person's block; you can't change submissions for this person; admin edit submission block for someone
 
-A person can view and change their own submission block. HR (the hr claim) and admin (the admin claim) can view and change another person's. Anyone else gets the message "you can't change submissions for this person".
+A person can view and change their own submission block. HR (the hr claim) and admin (the admin claim) can do the same for another person. Anyone else gets the message "you can't change submissions for this person".
 
-## Viewing a submission block needs the same access as changing it
-
-Lines 113-125
-
-Asked as: view colleague's block status; can't see someone's block; block view permission denied; open another person's block
-
-A GET on a person's submission block checks access first. Only that person, HR (the hr claim) or an admin (the admin claim) passes. Anyone else gets "you can't change submissions for this person". An allowed request returns the block state.
-
-## Saving a block checks access before the request body
-
-Lines 127-139
-
-Asked as: block save permission error; forbidden before validation; save block access refused; not owner saving block
-
-A POST that saves a submission block checks who is asking before it reads the body. A person who is not the owner, HR or an admin gets the access refusal. The "send do_not_accept_submissions and, when it is true, cover" message appears only for an allowed person.
-
-## Save request must say whether the block is on
+## Save needs the block on/off setting
 
 Lines 133-139
 
-Asked as: missing do_not_accept_submissions error; block save refused no flag; send do_not_accept message; block request without on off
+Asked as: save block without on off; do_not_accept_submissions missing; send cover and block flag; block save refused missing setting
 
-A save without do_not_accept_submissions is refused with the message "send do_not_accept_submissions and, when it is true, cover".
+Saving a submission block without do_not_accept_submissions is refused with the message "send do_not_accept_submissions and, when it is true, cover".
 
-## Saving the submission block runs in one transaction
+## Saving a block is one transaction
 
 Lines 140-152
 
-Asked as: block save half done; some items not moved; partial save rolled back; save failed nothing moved
+Asked as: block save partly failed; changes rolled back when block fails; block save transaction; some block changes not kept
 
-Turbo saves the block and moves the pending time sheets and expenses in one transaction. If any step fails, nothing is saved or moved.
+Saving the block, moving the waiting items and reloading the state happen in one transaction. If any step fails, none of the changes are kept.
 
-## Covering for a blocked manager while blocked sends one notice
+## Save notifies about blocked managers this person covers
 
 Lines 153-163
 
-Asked as: duplicate notice to HR; email about blocked manager; notified HR twice; cover notice sent again
+Asked as: notice about blocked managers; cover blocked notification; managers I cover blocked alert; repeat notice to manager
 
-When a person who covers for a blocked manager is blocked too, Turbo notifies HR and that manager. It sends one notice per manager and then marks it as sent. If no notice goes out, Turbo clears the mark so that a later refusal tries again.
+After a save, if the person now covers for blocked managers while blocked themselves, Turbo sends a notice about each manager, with the problem 'cover blocked'. Each manager's notice goes only once, until the notice mark is cleared.
 
-## Person without a profile is refused
+## Profile must exist for the block
 
 Lines 176-182
 
-Asked as: no profile block error; this person has no profile; can't block without profile; profile missing block
+Asked as: no profile block error; This person has no profile; can't view submission block no profile; missing profile for block
 
 If the person has no profile, viewing or saving the block fails with "This person has no profile."
 
-## Cover is refused when the block is off
+## Cannot turn block off with a cover chosen
 
 Lines 199-203
 
-Asked as: choose cover while unblocked; cover set with block off; cover refused unblocked; why cover not allowed
+Asked as: turn off block and pick cover; cover with block off refused; choose cover only while blocked; unblock with cover set
 
-Turning the block off or leaving it off while a cover is given is refused with "Choose who receives submissions only while submissions are blocked."
+When a request turns the block off and names a cover, Turbo refuses it with 'Choose who receives submissions only while submissions are blocked.'
 
-## Turning the block off clears the cover and moves nothing back
+## Turning the block off moves nothing back
 
-Lines 204-217
+Lines 199-217
 
-Asked as: unblock removes cover; stop blocking clears cover; turning off resets cover; unblocking clears notice
+Asked as: unblocking does not return items; items stay with cover after unblock; get my items back after block off; items not returned when unblocked
 
-Turning the block off clears the cover, who set it and when, and the notice mark. It records who turned the block off and when. Items that already moved to the cover stay with the cover. Turning off a block that is already off changes nothing.
+Turning a block off does not return items to the manager. Items already moved to the cover stay with the cover.
 
-## Only approvers of time sheets can turn on the block
+## Turning off a block that is already off changes nothing
+
+Lines 204-206
+
+Asked as: unblock already unblocked person; turn off block already off; switching off an open block; block off no change
+
+Turning the block off for a person whose block is already off does nothing and gives no error.
+
+## Turning the block off clears cover and notice
+
+Lines 207-216
+
+Asked as: clear cover when unblocking; block off clears cover and notice; who turned off block recorded; unblock saves without validation
+
+Turning the block off clears the cover, who set the cover and when, and the block notice mark. Turbo records the person who turned it off and the time as the block setter. It saves without full field validation.
+
+## Moving items to cover does not touch validation of other fields
+
+Lines 214-216
+
+Asked as: profile save fails on name space; old field value blocks save; validation stops cover change; name with space save error
+
+When Turbo saves the profile or moves an item to the cover, it saves without validation. Old values in other fields, such as a name with a space, do not stop the change. Only the block fields or the approver change.
+
+## Only a time sheet approver can turn the block on
 
 Lines 219-227
 
-Asked as: can't block submissions; not allowed to block; only approvers can block; block button not allowed
+Asked as: only approvers can block; block without tapr claim; I cannot turn on block; who may block submissions
 
-Turning on a block that was off requires the person to hold the tapr claim. Otherwise Turbo says "Only a person who approves time sheets can block submissions."
+A person without the tapr claim cannot turn on the block. Turbo refuses with 'Only a person who approves time sheets can block submissions.' The check runs only when the block was off.
 
 ## Cover defaults to the alternate manager
 
-Lines 228-231
+Lines 228-230
 
-Asked as: alternate manager as cover; default cover when blocking; who gets submissions by default; blocked uses alternate manager
+Asked as: default cover when blocking; alternate manager used as cover; no cover chosen when blocking; blocked with automatic cover
 
-When a block is turned on with no cover chosen, Turbo uses the person's alternate manager (alternate_manager). This default applies only when the block was off.
+When the block is turned on without a cover, Turbo uses the person's alternate manager (alternate_manager) as the cover. This default applies only when the block was off.
 
-## A blocked person must have a cover
+## A block needs a cover
 
 Lines 232-235
 
-Asked as: block without cover error; must choose who receives submissions; blank cover when blocked; no cover no alternate manager
+Asked as: block without cover refused; need someone to receive submissions; no cover no alternate manager; choose who receives submissions while blocked
 
-If no cover is chosen and no alternate manager is set, Turbo refuses with "Choose who receives submissions while they are blocked." This also applies when a person with the block already on saves an empty cover.
+If no cover is given and no alternate manager supplies one, Turbo refuses with 'Choose who receives submissions while they are blocked.'
 
-## Saving the same cover while blocked does nothing
+## Saving the same cover again changes nothing
 
 Lines 236-238
 
-Asked as: saving same cover again; resave cover no change; cover unchanged already blocked; same cover nothing happens
+Asked as: same cover saved again; resave cover no change; cover already set nothing happens; same cover twice
 
-If the block is already on and the chosen cover is the current cover, Turbo changes nothing and moves nothing.
+When the block is already on and the cover is the same as the current cover, Turbo does nothing and moves no items.
 
-## Saving the block records who and when
+## Saving a block records who and when
 
 Lines 243-254
 
-Asked as: who set block and when; block date recorded; cover change keeps original setter; block audit date
+Asked as: who set my block and when; record cover setter; block notice cleared on save; when was cover set
 
-Saving a block records who set it and when, and who set the cover and when. Changing only the cover on a block that is already on keeps the original block setter and date. Saving also clears the notice mark.
+Turning the block on sets the block setter and time only when it was off. Every save that sets a cover records the cover setter and time. It also clears the block notice mark, so a new notice can go out.
 
-## Saving a block moves pending items to the cover
+## A manager cannot cover for themselves
 
-Lines 256-343
+Lines 267-270
 
-Asked as: pending timesheets moved to cover; approvals go to cover when blocked; pending expenses moved; reassigned from manager
+Asked as: cover myself; manager as own cover; choose another person can't cover; pick myself as cover
 
-Saving a block moves the manager's pending time sheets and expenses to the cover in the same transaction. Pending means submitted but not approved, rejected or committed. Each moved item records the manager in reassigned_from. When the cover changes, items that the earlier cover received from the manager also move to the new cover.
+Choosing the manager as their own cover is refused with 'Choose another person. A manager can't cover for themselves.'
 
-## A cover must be able to receive submissions
+## Cover must be an existing user
 
-Lines 263-288
+Lines 271-273
 
-Asked as: can't pick this cover; manager can't cover themselves; cover is inactive; cover doesn't exist
+Asked as: cover not a user; cover doesn't exist; unknown cover person; invalid cover name
 
-Turbo refuses a manager as their own cover: "Choose another person. A manager can't cover for themselves." It refuses a cover that does not exist: "This person doesn't exist." It refuses a cover who is inactive, lacks the tapr claim, or is blocked. For those it says "Choose another person: " followed by the reason.
+A cover who is not a user is refused with 'This person doesn't exist.'
 
-## Cover's own items stay with the manager
+## Cover must be active, an approver and not blocked
 
-Lines 294-303
+Lines 274-287
 
-Asked as: cover's own timesheets not moved; cover's own expenses stay; covering person's items kept; previous cover items stay
+Asked as: cover inactive or blocked; cover not approver; choose another person reason; cover is leaving or lacks tapr
 
-Time sheets and expenses that the cover submitted themselves are not moved to the cover, because nobody approves their own work. Those that wait on the manager stay there, and the save response counts them as kept. Items that the previous cover holds stay with the previous cover and are not counted.
+Turbo refuses a cover who is inactive, lacks the tapr claim, or is blocked themselves. The message is 'Choose another person: ' followed by the reason. The codes are cover_not_active, cover_not_approver and cover_blocked.
 
-## Items redirected from another blocked manager stay
+## Which items move to the cover
 
-Lines 294-303
+Lines 290-323
 
-Asked as: items from other blocked manager; covering items not moved; redirected items stay put; items from second block
+Asked as: which items move to cover; pending timesheets and expenses moved; old cover items redirected; approved items stay put
 
-Only items that wait on the manager with no reassigned_from move. Items that wait on the manager because the manager covers for another blocked manager stay, because they belong to that block.
+Only pending items move: submitted, and not approved, rejected or committed. These are time sheets and expenses that wait on the manager. When the cover changes, items previously redirected from the manager to the old cover also move. Items assigned to the old cover for other reasons stay.
 
-## Bookkeeper-entered expenses never move
+## Cover's own items stay and are counted as kept
 
-Lines 304-306
+Lines 294-304
 
-Asked as: bookkeeper entered expense; expense entered for someone else; bookkeeper expense goes to bookkeeper; expense never moves to cover
+Asked as: cover's own items; new cover submissions stay; items kept by cover; cover submitted timesheet not moved
 
-An expense that a bookkeeper entered for someone else goes to the bookkeeper and never moves to a cover.
+Items submitted by the new cover are not moved, because nobody approves their own work. Those that wait on the manager stay there and are counted as kept. Those held by the previous cover stay with that person and are not counted.
 
-## Block state leaves unset people and dates blank
+## Expenses entered by a bookkeeper never move
 
-Lines 353-366
+Lines 306-322
 
-Asked as: empty cover field; no date shown on block; alternate manager blank; block state null person
+Asked as: bookkeeper entered expense block; expense by bookkeeper not moved; someone else entered my expense; creator expense stays with bookkeeper
 
-The block state returns no person (null) for the alternate manager, cover, or the person who set the block or cover, when none is set. It returns an empty string for a block or cover date that was never set.
+An expense that a bookkeeper entered for someone else goes to the bookkeeper, so a block never moves it. Only expenses with no creator or created by the owner move.
 
-## Block state shows cover problems and who is covered
+## Items held for another blocked manager stay
 
-Lines 368-404
+Lines 328-341
 
-Asked as: cover can no longer approve; cover problem warning; block page warning cover; who may be chosen as cover
+Asked as: manager covers another blocked manager; chained block items; second block items stay; items held for other blocked manager
 
-The block page shows a cover problem when the current cover can no longer approve. It lists the blocked managers this person covers for. It lists the people who may be chosen as cover.
+Items that wait on the manager because the manager covers another blocked manager stay in place while that block is on with this manager as cover. Turbo never follows a second block. Once that block ends or changes cover, they move like the rest.
 
-## Block state lists people who cover for this person
+## Moved items record the original manager
 
-Lines 386-399
+Lines 348-355
 
-Asked as: who I cover for; managers I cover for; list of blocked managers covered; people covered by me
+Asked as: who was original approver; reassigned from manager; record original manager on item; moved item shows old manager
 
-When a person is blocked, the block state lists the other blocked managers who chose this person as their cover (covering_for), sorted by surname, given name and uid. It lists none when the person is not blocked.
+A moved item gets the cover as its approver and the blocked manager as its reassigned_from. Only the approver changes, and the save skips full validation.
 
-## Expense submission goes to the manager's cover when blocked
+## Moving items counts moved items per type
 
-Lines 423-442
+Lines 356-385
 
-Asked as: expense sent to cover; expense redirected to cover; expense went to someone else; blocked manager expense routing
+Asked as: how many items moved; moved and kept counts; save response counts; how many timesheets moved to cover
 
-When a person submits an expense, Turbo routes it to the manager's cover if the manager is blocked (utilities.RouteSubmission). It records the manager in reassigned_from. The response tells the submitter that it was redirected, to whom, and from whom.
+The save response reports how many time sheets and expenses moved to the cover (moved) and how many of the cover's own items stayed with the manager (kept).
 
-## Bookkeeper-entered expense is not routed
+## Date shows blank when never set
 
-Lines 424-432
+Lines 394-400
 
-Asked as: bookkeeper expense approver; entered expense for another person; expense for someone not routed; bookkeeper submit expense approver
+Asked as: block date blank; cover set date empty; no date for block; date never set shows blank
 
-An expense that someone entered for another person keeps its approver on submit, with no routing to the manager. A submitter with no profile gets "no profile found for uid".
+The block set and cover set dates show as empty when the profile has no value.
 
-## Expense submission refused when submitter has no profile
+## Block state shows cover problems and covered managers
 
-Lines 429-432
+Lines 402-438
 
-Asked as: no profile found for uid; expense submit no profile; submitter has no profile; can't submit expense no profile
+Asked as: cover problem on block state; who I cover for list; blocked managers I cover; candidates for cover
 
-Turbo refuses to submit an expense whose submitter has no profile, with the message "no profile found for uid".
+For a blocked person, the block state shows why the cover can no longer approve (cover_problem), if any. It also lists the blocked managers this person covers. It lists the people who may be chosen as cover.
 
-## Expense submission always resets approver to the current manager
+## Block state shows approver status, alternate manager and who set it
 
-Lines 443-462
+Lines 402-419
 
-Asked as: expense approver changed to my manager; approver not an active user; manager lacks tapr expense; approver must have tapr
+Asked as: block status details; am I an approver; alternate manager in block state; who set my block
 
-If the manager is not blocked, Turbo sets the expense's approver to the submitter's current manager, whatever approver the draft held. It clears reassigned_from. Turbo refuses with "the approver (your manager) is not an active user" if the manager is inactive. It refuses with "the approver must have the tapr claim" if the manager lacks tapr.
+A person's submission block state includes whether they approve time sheets (is_approver, the tapr claim), their alternate manager, their cover, and who set the block and the cover and when. The state also lists the people who may be chosen as cover (candidates).
 
-## Expense submission refused when manager is inactive
+## Covered managers listed only while this person is blocked
 
-Lines 443-452
+Lines 420-433
 
-Asked as: approver not active user; expense rejected inactive manager; manager inactive expense; why expense refused manager gone
+Asked as: people covering for me; covering_for list empty; list of managers I cover; why my cover cannot approve
 
-When Turbo does not redirect an expense to a cover and the expense does not already sit with the current manager, it refuses an inactive manager with the message "the approver (your manager) is not an active user".
+A blocked person's state lists the blocked managers who have chosen them as cover (covering_for), sorted by surname, then given name. A person who is not blocked gets an empty list. The state also shows any problem with their own cover (cover_problem).
 
-## Expense submission refused when manager lacks tapr
+## Expense submission from a bookkeeper is not routed
 
-Lines 453-459
+Lines 457-462
 
-Asked as: approver must have tapr; manager has no tapr claim; expense manager lacks approval claim; can't submit expense no approval rights
+Asked as: bookkeeper expense routing; expense keeps approver on submit; expense entered for me not routed; submitting expense someone else created
 
-When Turbo does not redirect an expense to a cover and the expense does not already sit with the current manager, it refuses a manager without the time sheet approval claim (tapr) with "the approver must have the tapr claim".
+An expense created by someone other than its owner keeps its approver and is not routed when it is submitted.
 
-## Submission response says where the item went
+## Expense submission needs a profile
 
-Lines 465-478
+Lines 463-466
 
-Asked as: who approves my expense; was my expense redirected; where did my submission go; submitted to whom
+Asked as: expense submit no profile; no profile found for uid; expense fails no profile; can't submit expense profile missing
 
-After a submission, Turbo reports the approver and the approver's name, and whether it was redirected. When redirected, it also reports the manager whose block caused it.
+Submitting an expense for a person without a profile fails with 'no profile found for uid'.
 
-## Cover notices are sent after the save, once per manager
+## Expense goes to the manager's cover when the manager is blocked
 
-Lines 484-502
+Lines 467-476
 
-Asked as: cover notice sent twice; notice to HR and manager; block notice not sent; retry cover notice
+Asked as: expense sent to cover; manager blocked expense redirect; expense approver changed to cover; expense goes to cover on submit
 
-Turbo sends the cover notice to HR and the blocked manager only once, and marks it (block_notice_sent). If no notice is queued or queueing fails, Turbo clears the mark so that a later refusal tries again.
+When an expense is submitted and the manager's block redirects it, Turbo sets the approver to the cover and records the manager as reassigned_from.
+
+## Expense submission always goes to the current manager
+
+Lines 477-496
+
+Asked as: expense wrong approver on submit; manager changed approver reset; inactive approver expense; approver must have tapr
+
+If the draft's approver is not the current manager, or the draft was redirected, Turbo resets the approver to the current manager and clears reassigned_from. This also applies to a draft saved under an earlier manager. It refuses if the manager is inactive ('the approver (your manager) is not an active user') or lacks tapr ('the approver must have the tapr claim').
+
+## Submitter is told where the item went
+
+Lines 499-512
+
+Asked as: where did my submission go; who received my item; submit response approver name; item was redirected notice
+
+The submit response gives the approver and the approver's name. It says whether the item was redirected. When it was, it gives the original manager and name.
+
+## Notice is retried when nobody was told
+
+Lines 518-537
+
+Asked as: HR notice not sent; retry blocked manager notice; notice mark stuck; no notification queued
+
+When a notice to HR and the blocked manager queues no notifications or fails, Turbo clears the mark. The next refused submission then tries again.

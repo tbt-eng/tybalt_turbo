@@ -70,12 +70,12 @@ No rule. Nobody can do this through the API, except a PocketBase superuser.
 | `_imported` | bool |  |
 | `default_expense_payment_type` | select | values ["OnAccount","Expense","CorporateCreditCard","Allowance","FuelCard","Mileage","PersonalReimbursement"]; maxSelect 1 |
 | `default_role` | relation | maxSelect 1; to `rate_roles` |
-| `cover` | relation | maxSelect 1; to `users` |
-| `block_set_by` | relation | maxSelect 1; to `users` |
-| `block_set` | date |  |
-| `cover_set_by` | relation | maxSelect 1; to `users` |
-| `cover_set` | date |  |
-| `block_notice_sent` | date |  |
+| `cover` | relation | maxSelect 1; to `users`; hidden |
+| `block_set_by` | relation | maxSelect 1; to `users`; hidden |
+| `block_set` | date | hidden |
+| `cover_set_by` | relation | maxSelect 1; to `users`; hidden |
+| `cover_set` | date | hidden |
+| `block_notice_sent` | date | hidden |
 
 ## Indexes: profiles
 

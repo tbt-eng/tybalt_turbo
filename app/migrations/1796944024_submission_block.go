@@ -20,6 +20,9 @@ import (
 //
 // The block fields change only through the submission block route
 // (routes/submission_block.go), so the profiles update rule refuses them.
+// They are hidden too: any signed-in user can view a profile, and who covers,
+// who set the block and when are for the person, HR and admin, who read them
+// through that route. do_not_accept_submissions stays readable, as before.
 //
 // do_not_accept_submissions came from legacy Tybalt, and Turbo never read it.
 // A block now needs a cover, which no profile has yet, and a block
@@ -74,12 +77,12 @@ func init() {
 			return err
 		}
 		profiles.Fields.Add(
-			&core.RelationField{Id: "relation1796944024", Name: "cover", CollectionId: users.Id, MaxSelect: 1},
-			&core.RelationField{Id: "relation1796944025", Name: "block_set_by", CollectionId: users.Id, MaxSelect: 1},
-			&core.DateField{Id: "date1796944026", Name: "block_set"},
-			&core.RelationField{Id: "relation1796944027", Name: "cover_set_by", CollectionId: users.Id, MaxSelect: 1},
-			&core.DateField{Id: "date1796944028", Name: "cover_set"},
-			&core.DateField{Id: "date1796944029", Name: "block_notice_sent"},
+			&core.RelationField{Id: "relation1796944024", Name: "cover", Hidden: true, CollectionId: users.Id, MaxSelect: 1},
+			&core.RelationField{Id: "relation1796944025", Name: "block_set_by", Hidden: true, CollectionId: users.Id, MaxSelect: 1},
+			&core.DateField{Id: "date1796944026", Name: "block_set", Hidden: true},
+			&core.RelationField{Id: "relation1796944027", Name: "cover_set_by", Hidden: true, CollectionId: users.Id, MaxSelect: 1},
+			&core.DateField{Id: "date1796944028", Name: "cover_set", Hidden: true},
+			&core.DateField{Id: "date1796944029", Name: "block_notice_sent", Hidden: true},
 		)
 		profiles.UpdateRule = types.Pointer(submissionBlockProfileUpdateRule)
 		if err := app.Save(profiles); err != nil {

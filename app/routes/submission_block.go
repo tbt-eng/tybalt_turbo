@@ -300,15 +300,17 @@ const pendingFilter = `submitted = true && approved = "" && rejected = "" && com
 // wait on the manager stay there, and kept counts them; those that
 // previousUID holds stay with previousUID, who can approve them, and are not
 // counted. Items that wait on the manager because the manager
-// covers for another blocked manager stay too: they belong to that block.
+// covers for another blocked manager stay too, for as long as that block is
+// on with this manager as its cover: they belong to that block.
 //
 // An expense that a bookkeeper entered for someone else goes to the
 // bookkeeper, not to a manager, so it never moves.
 func moveBlockedItems(app core.App, managerUID string, coverUID string, previousUID string) (submissionBlockCounts, submissionBlockCounts, error) {
 	moved := submissionBlockCounts{}
 	kept := submissionBlockCounts{}
+	coversForCache := map[string]bool{}
 	for _, collection := range []string{"time_sheets", "expenses"} {
-		filter := pendingFilter + ` && ((approver = {:manager} && reassigned_from = "")`
+		filter := pendingFilter + ` && (approver = {:manager}`
 		params := dbx.Params{"manager": managerUID}
 		if previousUID != "" && previousUID != coverUID {
 			filter += ` || (approver = {:previous} && reassigned_from = {:manager})`
@@ -323,6 +325,20 @@ func moveBlockedItems(app core.App, managerUID string, coverUID string, previous
 			return moved, kept, err
 		}
 		for _, record := range records {
+			// An item that this manager holds as the cover of another blocked
+			// manager belongs to that block and stays: Turbo never follows a
+			// second block. Once that manager has turned the block off or
+			// chosen another cover, the item is this manager's to approve and
+			// moves like the rest.
+			if origin := record.GetString("reassigned_from"); origin != "" && record.GetString("approver") == managerUID {
+				held, err := coversFor(app, managerUID, origin, coversForCache)
+				if err != nil {
+					return moved, kept, err
+				}
+				if held {
+					continue
+				}
+			}
 			if record.GetString("uid") == coverUID {
 				if record.GetString("approver") == managerUID {
 					kept.add(collection)
@@ -340,6 +356,24 @@ func moveBlockedItems(app core.App, managerUID string, coverUID string, previous
 		}
 	}
 	return moved, kept, nil
+}
+
+// coversFor reports whether coverUID is now the cover of managerUID's active
+// block. cache holds the answers by managerUID for one move.
+func coversFor(app core.App, coverUID string, managerUID string, cache map[string]bool) (bool, error) {
+	if held, ok := cache[managerUID]; ok {
+		return held, nil
+	}
+	held := false
+	profile, err := app.FindFirstRecordByData("profiles", "uid", managerUID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, err
+	}
+	if err == nil {
+		held = profile.GetBool("do_not_accept_submissions") && profile.GetString("cover") == coverUID
+	}
+	cache[managerUID] = held
+	return held, nil
 }
 
 func (c *submissionBlockCounts) add(collection string) {

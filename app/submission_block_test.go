@@ -306,13 +306,17 @@ func TestSubmissionBlockProfileSave(t *testing.T) {
 	t.Run("the owner can't write the block fields through the collection API", func(t *testing.T) {
 		app := testutils.SetupTestApp(t)
 		profile := sbProfile(t, app, sbAlice)
-		for _, body := range []string{
-			`{"do_not_accept_submissions":true}`,
-			`{"cover":"` + sbBob + `"}`,
-			`{"block_set_by":"` + sbBob + `"}`,
+		// do_not_accept_submissions is refused. The other block fields are
+		// hidden, so PocketBase drops them from the request: the update may
+		// succeed, but it must change none of them (checked below).
+		for body, refused := range map[string]bool{
+			`{"do_not_accept_submissions":true}`:                         true,
+			`{"cover":"` + sbBob + `"}`:                                  false,
+			`{"block_set_by":"` + sbBob + `"}`:                           false,
+			`{"do_not_accept_submissions":true,"cover":"` + sbBob + `"}`: true,
 		} {
 			res := sbAs(t, app, sbEmails[sbAlice], http.MethodPatch, "/api/collections/profiles/records/"+profile.Id, body)
-			if res.Code == http.StatusOK {
+			if refused && res.Code == http.StatusOK {
 				t.Fatalf("collection update %s was allowed", body)
 			}
 		}
@@ -840,6 +844,51 @@ func TestSubmissionBlockEdgeCases(t *testing.T) {
 		// HR chooses Dave for Alice: the items that Bob held for her move.
 		sbSetBlock(t, app, sbEmails[sbHana], sbAlice, true, sbDave)
 		sbExpectApprover(t, app, "time_sheets", sbTSCarolPending, sbDave, sbAlice)
+	})
+
+	t.Run("items left by a block that has ended move when the former cover blocks", func(t *testing.T) {
+		app := testutils.SetupTestApp(t)
+		// Alice blocks with Bob as cover, then stops. Carol's items stay
+		// with Bob.
+		sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, true, "")
+		sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, false, "")
+		sbExpectApprover(t, app, "time_sheets", sbTSCarolPending, sbBob, sbAlice)
+		sbExpectApprover(t, app, "expenses", sbExCarolPending, sbBob, sbAlice)
+
+		// Bob now blocks with Dave as cover. Bob no longer covers for
+		// Alice, so the items are his to pass on, and they go to Dave.
+		response := sbSetBlock(t, app, sbEmails[sbBob], sbBob, true, sbDave)
+		sbExpectApprover(t, app, "time_sheets", sbTSCarolPending, sbDave, sbBob)
+		sbExpectApprover(t, app, "expenses", sbExCarolPending, sbDave, sbBob)
+		sbExpectApprover(t, app, "time_sheets", sbTSBeaPending, sbDave, sbBob)
+		if ts, ex := sbCounts(t, response, "moved"); ts != 2 || ex != 2 {
+			t.Fatalf("moved = %v time sheets, %v expenses; want 2 and 2", ts, ex)
+		}
+		if covering := response["state"].(map[string]any)["covering_for"].([]any); len(covering) != 0 {
+			t.Fatalf("covering_for = %v, want none", covering)
+		}
+	})
+
+	t.Run("other users can't read the cover or who set the block from a profile", func(t *testing.T) {
+		app := testutils.SetupTestApp(t)
+		sbSetBlock(t, app, sbEmails[sbAlice], sbAlice, true, "")
+		profile := sbProfile(t, app, sbAlice)
+		for _, email := range []string{sbEmails[sbCarol], sbEmails[sbAlice]} {
+			res := sbAs(t, app, email, http.MethodGet, "/api/collections/profiles/records/"+profile.Id, "")
+			mustStatus(t, res, http.StatusOK)
+			body := sbJSON(t, res)
+			for _, field := range []string{"cover", "cover_set_by", "cover_set", "block_set_by", "block_set", "block_notice_sent"} {
+				if _, ok := body[field]; ok {
+					t.Fatalf("%s can read %s from the profile record: %v", email, field, body[field])
+				}
+			}
+		}
+		// The person still reads them through the block route.
+		res := sbAs(t, app, sbEmails[sbAlice], http.MethodGet, sbBlockEndpoint+sbAlice, "")
+		mustStatus(t, res, http.StatusOK)
+		if cover := sbJSON(t, res)["cover"].(map[string]any); cover["id"] != sbBob {
+			t.Fatalf("block route cover = %v, want Bob", cover)
+		}
 	})
 
 	t.Run("a stored alternate_manager who can no longer approve doesn't stop a profile save", func(t *testing.T) {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { ClientResponseError } from "pocketbase";
   import DSCard from "./DSCard.svelte";
   import DSCallout from "./DSCallout.svelte";
@@ -55,9 +55,18 @@
   });
 
   // Turning the block on offers the person's Alternate Manager, if they can
-  // cover.
+  // cover. It is offered once each time the box is ticked: clearing the
+  // choice to search for another person must not bring it back.
+  let offered = false;
   $effect(() => {
-    if (!block || !blocked || cover !== "") return;
+    if (!block) return;
+    if (!blocked) {
+      offered = false;
+      return;
+    }
+    if (offered) return;
+    offered = true;
+    if (untrack(() => cover) !== "") return;
     const standing = block.alternate_manager?.id ?? "";
     if (block.candidates.some((candidate) => candidate.id === standing)) cover = standing;
   });
