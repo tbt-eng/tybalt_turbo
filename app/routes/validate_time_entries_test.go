@@ -248,3 +248,30 @@ func TestValidateTimeEntries_UntrackedTimeOffRejectsRestrictedLeaveTypes(t *test
 		}
 	}
 }
+
+// A time sheet whose week ends on a payroll year end date is the last week of
+// the year that is ending, so the date before it is the one that applies. The
+// fixtures hold year end dates 2024-01-06 and 2025-01-04.
+func TestPayrollYearEndDateBefore_YearEndWeekBelongsToEndingYear(t *testing.T) {
+	app := testseed.NewSeededTestApp(t)
+	defer app.Cleanup()
+
+	cases := []struct {
+		name       string
+		weekEnding string
+		want       string
+	}{
+		{"week ending on the year end date", "2025-01-04", "2024-01-06"},
+		{"first week of the next year", "2025-01-11", "2025-01-04"},
+		{"mid-year week", "2024-09-14", "2024-01-06"},
+	}
+	for _, tc := range cases {
+		got, err := payrollYearEndDateBefore(app, tc.weekEnding)
+		if err != nil {
+			t.Fatalf("%s: unexpected error: %v", tc.name, err)
+		}
+		if got.Format("2006-01-02") != tc.want {
+			t.Errorf("%s: got %s, want %s", tc.name, got.Format("2006-01-02"), tc.want)
+		}
+	}
+}

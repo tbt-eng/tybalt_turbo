@@ -90,43 +90,13 @@ func createBundleTimesheetHandler(app core.App) func(e *core.RequestEvent) error
 				return fmt.Errorf("error fetching user's admin profile: %v", err)
 			}
 
-			// the payroll_year_end_dates collection stores the dates after which
-			// the PPTO and Vacation balances are reset each year. They are the last
-			// Saturdays of their respective years. The most recent record from this
-			// collection that is less than the weekEnding of the new timesheet is
-			// used to validate the time entries for the new timesheet.This
-			// payroll_year_end_dates date (a Saturday) must be less than the (Sunday)
-			// opening_date value in the admin_profile. If it isn't, then the opening
-			// balances are out of date and the timesheet cannot be submitted until
-			// the opening balances are updated by accounting. This is to prevent the
-			// user from claiming expired time off from a previous year on a timesheet
-			// in the following year. This error is only triggered if PPTO or Vacation
-			// are claimed on this timesheet. The actual check is performed in the
-			// validateTimeEntries function but we load a time_off_reset_date record
-			// here then pass it to that function.
-
-			// get the latest time_off_reset_date record that is less than the or
-			// equal to the week_ending of the new timesheet. We use
-			// FindFirstRecordByFilter because we want to order the results by date in
-			// descending order and limit the results to 1. limit the results to 1.
-			payrollYearEndDatesRecords, err := txApp.FindRecordsByFilter("payroll_year_end_dates", "date <= {:weekEnding}", "-date", 1, 0, dbx.Params{
-				"weekEnding": weekEnding,
-			})
+			// Load the payroll year end date that opens the time-off period this
+			// time sheet falls in. validateTimeEntries compares it with the
+			// opening_date in the admin_profile, and only when PPTO or Vacation is
+			// claimed on this time sheet.
+			payrollYearEndDateAsTime, err := payrollYearEndDateBefore(txApp, weekEnding)
 			if err != nil {
-				return fmt.Errorf("error fetching time off reset dates")
-			}
-			if len(payrollYearEndDatesRecords) == 0 {
-				return fmt.Errorf("no payroll year end dates found for the week ending %v", weekEnding)
-			}
-			payrollYearEndDate := payrollYearEndDatesRecords[0].Get("date")
-			payrollYearEndDateAsTime, err := time.Parse("2006-01-02", payrollYearEndDate.(string))
-			if err != nil {
-				return fmt.Errorf("error parsing time off reset date: %v", err)
-			}
-
-			// verify that the time_off_reset_date is a Saturday
-			if payrollYearEndDateAsTime.Weekday() != time.Saturday {
-				return fmt.Errorf("payroll year end date %s is not a Saturday, contact support", payrollYearEndDate)
+				return err
 			}
 
 			// Validate the time entries as a group
@@ -267,4 +237,42 @@ func createBundleTimesheetHandler(app core.App) func(e *core.RequestEvent) error
 		response["message"] = "Time sheet processed successfully"
 		return e.JSON(http.StatusOK, response)
 	}
+}
+
+// payrollYearEndDateBefore returns the most recent payroll_year_end_dates date
+// that is before weekEnding (a "2006-01-02" string).
+//
+// The payroll_year_end_dates collection stores the dates after which the PPTO
+// and Vacation balances are reset each year. Each is the last Saturday of its
+// payroll year, so a time sheet whose week ends on that Saturday still belongs
+// to the year that is ending. That is why the comparison is strict: with "<="
+// the last week of the year was treated as the first week of the next one, and
+// time off on it was refused until the new opening balances were set.
+//
+// The date returned must not be after the opening_date in the admin_profile.
+// If it is, the opening balances are out of date and a time sheet that claims
+// PPTO or Vacation cannot be submitted until accounting updates them. This
+// stops a user from claiming expired time off from a previous year on a time
+// sheet in the following year.
+func payrollYearEndDateBefore(app core.App, weekEnding string) (time.Time, error) {
+	records, err := app.FindRecordsByFilter("payroll_year_end_dates", "date < {:weekEnding}", "-date", 1, 0, dbx.Params{
+		"weekEnding": weekEnding,
+	})
+	if err != nil {
+		return time.Time{}, fmt.Errorf("error fetching time off reset dates")
+	}
+	if len(records) == 0 {
+		return time.Time{}, fmt.Errorf("no payroll year end dates found for the week ending %v", weekEnding)
+	}
+	payrollYearEndDate := records[0].GetString("date")
+	payrollYearEndDateAsTime, err := time.Parse("2006-01-02", payrollYearEndDate)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("error parsing time off reset date: %v", err)
+	}
+
+	// verify that the payroll year end date is a Saturday
+	if payrollYearEndDateAsTime.Weekday() != time.Saturday {
+		return time.Time{}, fmt.Errorf("payroll year end date %s is not a Saturday, contact support", payrollYearEndDate)
+	}
+	return payrollYearEndDateAsTime, nil
 }
