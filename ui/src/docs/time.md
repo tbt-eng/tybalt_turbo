@@ -45,6 +45,15 @@ You can't recall an approved time sheet. Your manager or a committer can reject 
 | Rejected  | You recall it, edit the entries and submit again.                                        |
 | Committed | It is final.                                                                             |
 
+## Search your time entries
+
+1. Open **Sheets**.
+2. Select the search button beside the download button.
+3. Enter words, and change the dates if necessary.
+4. Select **Search**.
+
+Turbo shows each entry that has all the words in its description, job number, job or client. Select **No job** to show only work without a job.
+
 ## Download your time entries
 
 1. Open **Sheets**.
