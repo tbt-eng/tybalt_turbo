@@ -89,6 +89,12 @@
 
 {#snippet searchBarExtra()}
   <DsActionButton
+    action="/time/entries/search"
+    icon="mdi:text-search"
+    title="Search my time entries"
+    color="neutral"
+  />
+  <DsActionButton
     action={downloadMyTimeEntries}
     icon="mdi:download"
     title="Download my time entries (CSV)"
