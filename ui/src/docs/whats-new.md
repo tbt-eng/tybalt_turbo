@@ -2,6 +2,33 @@
 
 This page is for people who already know Turbo and want a high-level view of recent changes. For details, or to learn how to use Turbo, see the [other Help pages](/docs/start-here).
 
+## December 13 to 19, 2026 (to 1059d6a2)
+
+### Time
+
+- In the last week of the payroll year, you can now claim PPTO and vacation from that year. (v0.3.282)
+
+## December 6 to 12, 2026 (to fd27de0b)
+
+### Time and expenses
+
+- If you approve time sheets and will be away, you can choose a **Cover** to receive your staff's time sheets and expenses. Select **Do Not Accept Submissions** on your profile. HR and admins can do this for you. (v0.3.281)
+- Turbo also moves the time sheets and expenses that wait for you to your cover. A banner on every page shows who covers. (v0.3.281)
+- If your manager has a cover, Turbo tells you who received your time sheet or expense. (v0.3.281)
+
+### Expenses
+
+- Committers can filter the **Commit Queue** by payment type. Turbo keeps the filter after each commit. (v0.3.277)
+- A committed expense now shows who committed it and when. (v0.3.278)
+
+### Rate sheets
+
+- Procurement can't deactivate a rate sheet while a project request that uses it waits for approval or job creation. Turbo lists those requests. (v0.3.279)
+
+### Approval limits
+
+- HR now sets the limits of PO approvers and project approvers. Admins can see the limits but can't change them. (v0.3.280)
+
 ## November 29 to December 5, 2026 (to b02f6f82)
 
 ### Purchase orders
@@ -205,14 +232,3 @@ This page is for people who already know Turbo and want a high-level view of rec
 - **PO Approvers** shows approval limits to PO approvers and staff with report access. (v0.3.112, v0.3.113)
 - An Active project now needs a completion date and a value. The completion date can't come before the award date. (v0.3.116)
 - You can print a PO with a lower amount, and with tax or shipping as extra. (v0.3.117)
-
-## September 20 to 26, 2026 (to 5eb5bb90)
-
-- Job time summaries now use the job's rate sheet. Turbo uses staff default rates when no job rate matches. (v0.3.109, v0.3.110)
-- Each job has a **WIP** tab that compares time, expenses and PO commitments with the project value. (v0.3.111)
-
-## September 13 to 19, 2026 (to af1f7cd8)
-
-- A Recurring PO now closes when a committer commits its last permitted expense. (v0.3.107)
-- Payables staff can't close a PO while its submitted expenses wait for approval or commit. (v0.3.108)
-- The payroll report now lists the newest periods first. (v0.3.106)
